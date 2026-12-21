@@ -1,0 +1,71 @@
+# Working in Open-Project-Site
+
+This repository follows the handbook at
+https://github.com/jasonelias144-svg/policy-handbook. Read its orientation (README.md)
+before your first session here. The rules below add to the handbook; they never
+loosen it.
+
+## Every session
+
+1. Read `STATUS.md` and the open pull requests (handbook P1).
+2. Work on a branch; never push to `main` (P3).
+3. End by pushing, updating `STATUS.md` on your branch, and opening or updating
+   the pull request (P1).
+
+## Who decides
+
+The founder decides what this project is for and who works on it. The technical
+lead (see [current roles](https://github.com/jasonelias144-svg/policy-handbook/blob/main/GOVERNANCE.md#roles)) decides everything about the code, and records an approval on
+every pull request before it merges (P4). Intent questions go to the founder (P5).
+
+## This repository
+
+- **What it is:** the Open Project's public website: one interface to begin
+  exploring the project, its current work and its history.
+- **Run:** no site yet. When there is one, serve the repository root with any
+  static server, for example `python3 -m http.server`.
+- **Test:** `python3 tools/check_links.py` and
+  `python3 -B -m unittest discover -s tools` (must pass before a pull request
+  is marked ready). Page checks join these with the first page.
+- **Merge method:** squash
+- **Release:** GitHub Pages from `main`, once there is a page. The domain, its
+  purchase and its DNS are the founder's.
+- **Data:** none collected. The site is static.
+
+## Rules specific to this repository
+
+- **Static and self-contained.** Plain HTML, CSS and JavaScript, with no build
+  step. No third-party requests: no analytics, trackers, embedded players or
+  fonts from other servers. Fonts and images are served from this repository.
+- **Openly licensed assets only.** Our code and text are CC0. Fonts are under
+  the SIL Open Font License or more permissive; images are our own or openly
+  licensed. Record each third-party asset with its licence in
+  `THIRD_PARTY.md` when it arrives.
+- **Accessible by default.** Body text meets WCAG 2.1 AA contrast (4.5:1) in
+  light and dark mode; everything works from the keyboard; hover content also
+  opens on focus and tap; motion respects reduced-motion settings and pauses
+  off-screen; dark mode follows the system setting. The temperature depth in
+  the [design language](docs/design-language.md) is an enhancement only:
+  nothing depends on seeing it.
+- **The founder's palette rules.** Text is black in light mode and white or
+  light grey in dark mode. Red and blue text never appear together, and red,
+  white and blue never assemble; purple mediates where warm meets cool. A
+  check enforces this once there is a palette.
+- **Claims follow the evidence standard.** Every project figure on the site
+  links to its source in a repository and carries its status (measured, set
+  by the code, predicted, or not checked), worded as the project's reviews
+  found it.
+- **Nothing private.** Record text appears only from reviewed public editions,
+  behind the publication gate. No links to private repositories, Drive or
+  Notion, and no personal details beyond what the founder has made public.
+- **Going live is not outreach.** Publishing the site does not announce it.
+  Outreach waits for the founder's decision.
+
+## Always
+
+- Say who made each change: `Made-by: <name> (AI|human)` in commits, and the
+  "Made by" field in pull requests (P3).
+- No secrets or personal data anywhere in the repository (P8).
+- An AI agent is "they", never "it" (the handbook's writing standard,
+  standards/writing.md; decision 0006).
+- Report outcomes honestly: what you checked, and what you did not.

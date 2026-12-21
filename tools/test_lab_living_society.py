@@ -7,13 +7,15 @@
   except the link to the source on GitHub.
 - Text goes into the page with textContent: no innerHTML, outerHTML,
   insertAdjacentHTML or document.write in the page's own script.
-- The layer starts only after the visitor turns it on, or on a later visit
-  when it was left on, and once "Turn off and forget" is pressed no click
-  reaches it before the page reloads.
-- The page's colours follow the founder's palette rule: text is black in
-  light mode and white or light grey in dark mode, every text colour meets
-  WCAG AA contrast (4.5:1) on both grounds, the purple of focus and
-  suggestions meets 3:1, and no colour is red or blue.
+- In the script's text (not its behaviour, which tests/browser_check.cjs
+  checks in a browser): the layer is started in one place, from "Turn on" or
+  a later visit that left it on, and the click guard is a capture-phase
+  listener set before anything is reset.
+- The page's colours, in lab.css: written only as hex values or tokens; text
+  black in light mode and white or light grey in dark mode; every text
+  colour at WCAG AA contrast (4.5:1) on both grounds; the purple of focus and
+  suggestions at 3:1; no red or blue. Colours set in the HTML or script
+  aren't covered; the page sets none.
 
 Written by Claude (AI), technical lead, 2026-12-21.
 """
@@ -41,7 +43,7 @@ PROTOCOL_RELATIVE = re.compile(r"""["'(=,]\s*//[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+
 # palette checks below see every colour on the page.
 COLOUR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
 RED_OR_BLUE_NAMES = re.compile(r"(?<![-\w])(?:red|darkred|crimson|firebrick|maroon|tomato|indianred|orangered|blue|navy|darkblue|mediumblue|royalblue|dodgerblue|steelblue|cornflowerblue|deepskyblue|skyblue|lightblue|cadetblue|midnightblue|slateblue|powderblue|aqua|cyan)(?![-\w])", re.I)
-HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+HEX = re.compile(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b")
 ALLOWED_URLS = {"https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/lab/living-society"}
 PAGE_FILES = ["index.html", "lab.css", "lab.js"]
 
@@ -91,6 +93,8 @@ class LivingSocietyLab(unittest.TestCase):
 
 def _rgb(hexcode):
     h = hexcode.lstrip("#")
+    if len(h) in (4, 8):
+        h = h[: len(h) * 3 // 4]  # leave out the alpha digits
     if len(h) == 3:
         h = "".join(c * 2 for c in h)
     return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
@@ -177,7 +181,7 @@ class LabPalette(unittest.TestCase):
 
     def test_colours_are_hex_or_tokens(self):
         self.assertIsNone(COLOUR_FUNCTION.search(self.css))
-        props = re.findall(r"(?:color|background|border[-\w]*|outline|box-shadow|fill|stroke)\s*:\s*([^;}]+)", self.css)
+        props = re.findall(r"(?:color|background[-\w]*|border[-\w]*|outline[-\w]*|box-shadow|text-shadow|text-decoration[-\w]*|fill|stroke)\s*:\s*([^;}]+)", self.css)
         for value in props:
             with self.subTest(value=value):
                 self.assertIsNone(RED_OR_BLUE_NAMES.search(value))

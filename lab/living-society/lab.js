@@ -44,9 +44,19 @@ function wasTurnedOn() {
   try { return JSON.parse(raw).enabled === true; } catch (_e) { return false; }
 }
 
+// Wait out a double-click or double tap before reloading: its second half
+// lands on this page, where the guard stops it, and not on the reloaded page.
 function leave() {
   leaving = true;
-  window.location.reload();
+  setTimeout(() => window.location.reload(), 600);
+}
+
+function showStored(raw) {
+  let shown = "Nothing is stored in this browser.";
+  if (raw) {
+    try { shown = JSON.stringify(JSON.parse(raw), null, 2); } catch (_e) { shown = raw; }
+  }
+  $("stored").textContent = shown;
 }
 
 function render() {
@@ -62,7 +72,8 @@ function render() {
         : "On, for this visit only: this browser isn't keeping it.";
   $("turnOn").hidden = on || leaving;
   $("forget").hidden = !(on || leftOver) || leaving;
-  $("responseBox").hidden = !on;
+  // While off, the stored view still shows anything left from an earlier visit.
+  $("responseBox").hidden = !(on || leftOver) || leaving;
   $("carryBox").hidden = !on;
   $("voicesHint").textContent = on
     ? "Open a voice. The layer responds below."
@@ -70,6 +81,10 @@ function render() {
   voiceButtons.forEach((b) => b.setAttribute("aria-disabled", on ? "false" : "true"));
   if (!on) {
     voiceButtons.forEach((b) => b.classList.remove("suggested"));
+    $("nextVoice").textContent = "none yet";
+    $("why").textContent = "the layer is off";
+    $("density").textContent = "none yet";
+    showStored(leftOver);
     return;
   }
   const d = society.engine.getDirectives();
@@ -79,11 +94,7 @@ function render() {
     ? (d.exploreMode ? "something far from what you have been reading" : "something close to what you have been reading")
     : "open a voice first";
   $("density").textContent = answered ? d.density : "none yet";
-  let shown = "Nothing is stored in this browser.";
-  if (raw) {
-    try { shown = JSON.stringify(JSON.parse(raw), null, 2); } catch (_e) { shown = raw; }
-  }
-  $("stored").textContent = shown;
+  showStored(raw);
 }
 
 function start() {

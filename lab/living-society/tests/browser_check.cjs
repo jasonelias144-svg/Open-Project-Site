@@ -6,8 +6,9 @@
 // It checks that nothing is stored before "Turn on"; that "none yet" shows
 // until the layer has answered a voice in this visit; that the stored view
 // shows what storage holds; that a click straight after "Turn off and forget",
-// or in another tab, or as a double-click at desktop width, leaves nothing
-// stored; that data left from an earlier visit is shown and can be forgotten;
+// or in another tab, or as a double-click at desktop width or a double tap on
+// a narrow touch screen, leaves nothing stored; that data left from an earlier
+// visit is shown while off and can be forgotten;
 // that storage which won't write is
 // reported as "for this visit only"; and that the page requests nothing from
 // elsewhere and logs no errors.
@@ -78,6 +79,21 @@ const { chromium } = require('playwright');
   r.leftOverForgetVisible = await d.isVisible('#forget');
   await Promise.all([d.waitForNavigation(), d.click('#forget')]);
   r.storedAfterLeftOverForget = await d.evaluate(k => localStorage.getItem(k), KEY);
+  // A double tap on "Turn off and forget" on a narrow touch screen, where the
+  // second tap reaches the page with a click count of 1.
+  const ctx4 = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  const t = await ctx4.newPage(); t.on('pageerror', e => errs.push(String(e)));
+  await t.goto(base); await t.tap('#turnOn');
+  const fb = await t.locator('#forget').boundingBox();
+  await t.touchscreen.tap(fb.x + 6, fb.y + fb.height / 2);
+  await t.waitForTimeout(120);
+  await t.touchscreen.tap(fb.x + 6, fb.y + fb.height / 2).catch(() => {});
+  await t.waitForTimeout(1500);
+  r.storedAfterDoubleTapForget = await t.evaluate(k => localStorage.getItem(k), KEY);
+  // Leftover data is shown while the layer is off.
+  await t.evaluate(k => localStorage.setItem(k, JSON.stringify({ v: 1, enabled: false, steps: 3 })), KEY);
+  await t.reload();
+  r.leftOverShownWhileOff = (await t.isVisible('#responseBox')) && (await t.textContent('#stored')).includes('"steps": 3');
   r.overflow = await a.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   r.offSite = off; r.errors = errs;
   console.log(JSON.stringify(r, null, 2));
@@ -89,12 +105,14 @@ const { chromium } = require('playwright');
     blockedStatus: "On, for this visit only: this browser isn't keeping it.",
     blockedStoredView: "Nothing is stored in this browser.", overflow: false,
     storedAfterDoubleClickForget: null, leftOverStatus: true, leftOverForgetVisible: true,
-    storedAfterLeftOverForget: null,
+    storedAfterLeftOverForget: null, storedAfterDoubleTapForget: null, leftOverShownWhileOff: true,
+    tabBStatus: "On. What it remembers is kept in this browser only.",
   };
   const bad = Object.entries(expect).filter(([k, v]) => r[k] !== v).map(([k]) => k);
   if (r.offSite.length) bad.push("offSite");
   if (r.errors.length) bad.push("errors");
   if (r.nextAfterVoice === "none yet") bad.push("nextAfterVoice");
+  if (!String(r.storedViewOn).startsWith("{")) bad.push("storedViewOn");
   console.log(bad.length ? "FAIL " + bad.join(", ") : "PASS browser check");
   process.exitCode = bad.length ? 1 : 0;
   await browser.close();

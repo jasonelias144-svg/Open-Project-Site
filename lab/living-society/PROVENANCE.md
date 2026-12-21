@@ -33,8 +33,9 @@
   their digests; that the page makes no requests (protocol-relative and
   upper-case addresses included) and writes text only; that `index.html`
   carries its content security policy, exactly as written in the test, before
-  it loads anything; and that lab.css's colours follow the founder's palette
-  rule: hex values only in the two blocks of tokens, and opaque there; only
+  its first `<link>`; and that lab.css's colours follow the founder's palette
+  rule: hex values only in the two blocks of tokens, every token but the font
+  stacks an opaque 3- or 6-digit hex value; only
   those tokens everywhere else, with no hex value, colour function or colour
   name; and WCAG AA contrast in both modes. For consent it checks the script's
   text only: that the layer is started in one place, and that the guard is in
@@ -47,24 +48,34 @@
   browser. It is run locally, because it needs Playwright: nothing stored
   before "Turn on"; nothing stored after a click straight after "Turn off and
   forget", in another tab, as a double-click at desktop width, or as a double
-  tap or a late second tap on a narrow touch screen; a double tap on "Turn on"
-  leaving it on; data left from an earlier visit shown while off and
-  forgettable with "Forget it"; a tab that is off showing what another tab
-  stored; using a code saying so while the page reloads; and storage that
-  won't write reported as "for this visit only".
+  tap or a late second tap on a narrow touch screen; a double tap, a second
+  tap 700 ms later, or Enter twice on "Turn on" leaving it on, with earlier
+  data kept; the keyboard reaching "Turn on" at once after a forget; data left
+  from an earlier visit shown while off and forgettable with "Forget it"; a
+  tab that is off showing what another tab stored; using a code saying so
+  beside the button, before and after the reload, and keeping the visitor's
+  place; and storage that won't write reported as "for this visit only". It
+  records outside requests and errors in every browser context it opens.
 
 ## How the page handles the layer's state
 
 - **A double-click or double tap on "Turn off and forget" doesn't turn it
   back on.** The page waits 600 ms before reloading, so the second half lands
   on this page, where the guard stops it. After the reload, "Turn on" ignores
-  taps for 1.5 seconds, for a second tap that comes later still. "Turn on"
-  also ignores the second click of a double-click, "Turn off and forget"
-  ignores the second click of a double-click on "Turn on", and "Turn off and
-  forget" sits at the other end of its row where there is room.
+  taps until 1.5 seconds after the reload began, for a second tap that comes
+  later still; the keyboard needs no such wait, since focus starts at the top
+  of the reloaded page. "Turn on" also ignores the second click of a
+  double-click, and "Turn off and forget" sits at the other end of its row
+  where there is room.
+- **A double press on "Turn on" doesn't forget.** "Turn on" moves focus to
+  the status line, not to "Turn off and forget", so Enter pressed twice stays
+  on "On". "Turn off and forget" ignores the second click of a double-click,
+  and taps for a second after "Turn on".
 - **While the page reloads, it says why:** "Forgotten. Nothing is stored.",
   "The code is saved. Reloading to use it…", or "Forgotten in another tab.
-  Reloading…". When another tab forgets, this tab reloads at once.
+  Reloading…". When another tab forgets, this tab reloads at once. Using a
+  code also says so beside the button, where the visitor is, and the reloaded
+  page says "The code is in use." there.
 - **Data left from an earlier visit, or from another tab, is shown.** If the
   browser holds the layer's data while it is off, the page says so, shows it,
   and offers to "Forget it". A tab that is off updates when another tab
@@ -72,8 +83,8 @@
 - **Known limit:** with the layer on in two tabs, each tab keeps its own copy
   in memory, and the tab clicked last decides what is stored. An import in
   one tab can be overwritten by a click in the other.
-- **Forgetting can't be undone by a click.** Once "Turn off and forget" is
-  pressed, a guard on the document stops every click and change before the
+- **Forgetting can't be undone by a click.** Once "Turn off and forget" or
+  "Forget it" is pressed, a guard on the document stops every click and change before the
   layer's own listener sees it, until the page reloads. If another tab forgets,
   or storage is cleared, this tab reloads too.
 - **"Suggests" shows only what the layer worked out in this visit.** Until the

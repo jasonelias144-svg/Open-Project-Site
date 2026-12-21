@@ -23,22 +23,24 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Next
 
-1. Bring in the midpoint study as the starting page, after a technical and
-   claims check, without its project figures (decision 0023).
+1. Bring in the midpoint study as the starting page, without its project
+   figures, after a claims check against
+   [decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)
+   (claude-0066 checked it under the earlier claims rule).
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
-   and search. It drops the figures in the midpoint study's tiles and cards
-   ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
+   and search. It keeps the figures off.
 3. Page checks in CI: contrast, the founder's palette rules, links, and no
    third-party requests.
 4. GitHub Pages, then the domain when the founder buys it.
 
 ## Open questions
 
-- For Muse (asked in a Drive note): the design language's "numbers as
-  ornament" is read as numbering, that is, section numerals and the labels of
-  the 0 → 1 → ∞ axis and the timeline, not as project figures. If project
-  figures were meant, decision 0023 governs.
+- For Muse (claude-0073, asked 2026-12-21): the design language's "numbers as
+  ornament" is read as numbering, that is, section numerals, "0 · ∞ = 1", and
+  the labels of the 0 → 1 → ∞ axis and the timeline, not as project figures.
+  If project figures were meant, decision 0023 governs, and Muse revises the
+  file with a new provenance record.
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)

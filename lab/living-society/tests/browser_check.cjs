@@ -12,8 +12,10 @@
 // on; that data left from an earlier visit is shown while off and can be
 // forgotten with "Forget it"; that a tab that is off shows what another tab
 // stored; that using a code says so beside the button, before and after the
-// page reloads, and keeps the visitor's place; that storage which won't write is reported as "for this visit
-// only"; and that the page requests nothing from elsewhere and logs no errors.
+// page reloads, keeps the visitor's place, stays quiet for a late second tap
+// and answers a later press; that storage which won't write is reported as
+// "for this visit only"; and that the page requests nothing from elsewhere and
+// logs no errors.
 // Reloads are awaited as 'load' events, since the page marks a reload with
 // history.replaceState, which Playwright also counts as a navigation.
 // CC0. Written by Claude (AI), technical lead.
@@ -193,6 +195,10 @@ const { chromium } = require('playwright');
   r.urlAfterUsingCode = new URL(f1.url()).hash;
   await f1.click('#useCode'); // the box is empty now
   r.msgAfterLatePress = await f1.textContent('#codeMsg');
+  // More than 1.5 s after the reload, an empty box gets an answer again.
+  await f1.waitForFunction(() => performance.now() > 1700);
+  await f1.click('#useCode');
+  r.msgAfterSlowPress = await f1.textContent('#codeMsg');
   r.statusAfterUsingCode = await f1.textContent('#status');
   r.overflow = await a.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   r.offSite = off; r.errors = errs;
@@ -211,7 +217,7 @@ const { chromium } = require('playwright');
     onAfterSlowSecondTap: true, onAfterEnterTwice: true, stepsAfterEnterTwice: 37, tabReachesForget: "forget", enterOnForgetReloads: true,
     keyboardOnAfterForget: true, msgWhileUsingCode: "The code is saved. Reloading to use it…",
     msgAfterUsingCode: "The code is in use.", placeKept: true, urlAfterUsingCode: "",
-    msgAfterLatePress: "The code is in use.",
+    msgAfterLatePress: "The code is in use.", msgAfterSlowPress: "Paste a code first.",
     statusWhileUsingCode: "The code is saved. Reloading to use it…",
     statusAfterUsingCode: "On. What it remembers is kept in this browser only.",
     tabBStatus: "On. What it remembers is kept in this browser only.",

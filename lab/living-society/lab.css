@@ -45,8 +45,9 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 1.4rem; margin: 0 0
 .hint { color: var(--grey); font-style: italic; margin-top: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
 .btn { font-family: var(--mono); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); background: transparent; border: 1px solid var(--edge); padding: 10px 14px; min-height: 44px; cursor: pointer; }
-.btn:active { background: var(--line); }
 .btn.solid { background: var(--paper); border-width: 2px; font-weight: 600; }
+/* After .btn.solid, so "Turn on" shows a press too. */
+.btn:active { background: var(--line); }
 .voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 8px; }
 .voice { text-align: left; font: inherit; color: var(--ink); background: var(--stone); border: 1px solid var(--line); padding: 12px; min-height: 44px; cursor: pointer; }
 .voice .name { display: block; font-family: var(--serif); font-size: 1.1rem; }

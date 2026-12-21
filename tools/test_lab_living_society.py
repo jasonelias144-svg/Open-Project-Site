@@ -196,6 +196,8 @@ class LabGuards(unittest.TestCase):
         self.assertIn("-webkit-tap-highlight-color: transparent", self.css)
         self.assertRegex(self.css, r"::selection\s*\{\s*background:\s*var\(--line\)")
         self.assertRegex(self.css, r"\.btn:active\s*\{\s*background:\s*var\(--line\)")
+        # Same specificity as .btn.solid, so it must come after it, or "Turn on" shows no press.
+        self.assertGreater(self.css.index(".btn:active"), self.css.index(".btn.solid"))
 
 
 class LabPalette(unittest.TestCase):

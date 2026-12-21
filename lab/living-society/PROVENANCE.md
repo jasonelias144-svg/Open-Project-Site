@@ -64,17 +64,18 @@
   on this page, where the guard stops it. After the reload, "Turn on" ignores
   presses by mouse or touch until 1.5 seconds after the reload began, for a
   second tap that comes later still; the keyboard needs no such wait, since
-  focus starts at the top of the reloaded page. "Turn on" also ignores the second click of a
-  double-click, and "Turn off and forget" sits at the other end of its row
-  where there is room.
+  focus starts at the top of the reloaded page. "Turn on" also ignores the
+  second click of a double-click, and "Turn off and forget" sits at the other
+  end of its row where there is room.
 - **A double press on "Turn on" doesn't forget.** "Turn on" moves focus to
   the status line, not to "Turn off and forget", so Enter pressed twice stays
   on "On". "Turn off and forget" ignores the second click of a double-click,
   and any press by mouse or touch for a second after "Turn on"; the keyboard
   isn't delayed. A press a second or more later is taken as meant, and
   forgets.
-- **A press shows.** Buttons darken while pressed, in the page's own colours,
-  since the browser's blue tap highlight is turned off.
+- **A press shows.** Every button takes the page's line colour while pressed
+  (darker than the button in light mode, lighter in dark mode), since the
+  browser's blue tap highlight is turned off.
 - **While the page reloads, it says why:** "Forgotten. Nothing is stored.",
   "The code is saved. Reloading to use it…", or "Forgotten in another tab.
   Reloading…". When another tab forgets, this tab reloads at once. Using a
@@ -89,8 +90,8 @@
   one tab can be overwritten by a click in the other.
 - **Forgetting can't be undone by a click.** Once "Turn off and forget" or
   "Forget it" is pressed, a guard on the document stops every click and change
-  before the layer's own listener sees it, until the page reloads. If another tab forgets,
-  or storage is cleared, this tab reloads too. The code boxes have
+  before the layer's own listener sees it, until the page reloads. If another
+  tab forgets, or storage is cleared, this tab reloads too. The code boxes have
   `autocomplete="off"`, so going back to the page after forgetting doesn't
   refill a code the visitor pasted.
 - **"Suggests" shows only what the layer worked out in this visit.** Until the

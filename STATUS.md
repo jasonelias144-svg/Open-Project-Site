@@ -15,9 +15,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 - In review: a lab page for Gemini's Living Society layer
   (`lab/living-society/`), kept apart from the homepage and off until a visitor
   turns it on. Three independent reviews asked for changes to how forgetting
-  works; the fourth, fifth and sixth approved, and every round's notes are
-  fixed, with the browser check and unit tests covering each case. It merges
-  after Muse, Gemini and Codex sign off.
+  works; the fourth to seventh approved. Their notes are made, except one kept
+  as a known limit (a slow second tap a second or more after "Turn on" is
+  taken as meant). It merges after Muse, Gemini and Codex sign off.
 
 ## Now
 

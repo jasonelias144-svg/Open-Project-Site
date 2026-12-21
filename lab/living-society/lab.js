@@ -9,6 +9,8 @@ const voiceButtons = Array.from(document.querySelectorAll("#voiceList button.voi
 const voiceNames = voiceButtons.map((b) => b.querySelector(".name").textContent);
 let society = null;
 let leaving = ""; // once the page is about to reload: what the status says; nothing more is recorded
+let usingCode = false; // that reload is to use a pasted code: the boxes stay where they are
+let turnedOnAt = -Infinity; // when "Turn on" was last pressed, on performance.now()'s clock
 let answered = false; // the layer has answered a voice opened in this visit
 
 // Runs before the layer's own listener on #voiceList (capture phase, on the
@@ -46,8 +48,7 @@ function wasTurnedOn() {
 
 // Wait out a double-click or double tap before reloading: its second half
 // lands on this page, where the guard stops it, and not on the reloaded page.
-// The marker tells the reloaded page that "Turn on" should wait a moment too,
-// for a second tap that comes later still.
+// The marker tells the reloaded page why it was reloaded.
 function leave(message, { wait = 600, marker = "" } = {}) {
   leaving = message;
   render();
@@ -57,9 +58,15 @@ function leave(message, { wait = 600, marker = "" } = {}) {
   }, wait);
 }
 
-// Just reloaded after "Forget it": "Turn on" ignores taps for a moment.
+// Why this page was just reloaded, if it was. The marker comes off the address.
 const justForgot = window.location.hash === "#forgotten";
-if (justForgot) history.replaceState(null, "", window.location.pathname + window.location.search);
+const justUsedCode = window.location.hash === "#code-used";
+if (justForgot || justUsedCode) {
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+// A press from the keyboard has a click count of 0.
+const byPointer = (ev) => ev.detail !== 0;
 
 function showStored(raw) {
   let shown = "Nothing is stored in this browser.";
@@ -73,6 +80,7 @@ function render() {
   const on = Boolean(society);
   const raw = on ? storedRaw() : null;
   const leftOver = on ? null : storedRaw();
+  const clearing = Boolean(leaving) && !usingCode;
   $("status").textContent = leaving
     ? leaving
     : !on
@@ -81,11 +89,12 @@ function render() {
         ? "On. What it remembers is kept in this browser only."
         : "On, for this visit only: this browser isn't keeping it.";
   $("turnOn").hidden = on || Boolean(leaving);
-  $("forget").hidden = !(on || leftOver) || Boolean(leaving);
+  $("forget").hidden = !(on || leftOver) || clearing;
+  $("forget").disabled = Boolean(leaving);
   $("forget").textContent = on ? "Turn off and forget" : "Forget it";
   // While off, the stored view still shows anything left from an earlier visit.
-  $("responseBox").hidden = !(on || leftOver) || Boolean(leaving);
-  $("carryBox").hidden = !on || Boolean(leaving);
+  $("responseBox").hidden = !(on || leftOver) || clearing;
+  $("carryBox").hidden = !on || clearing;
   $("voicesHint").textContent = on
     ? "Open a voice. The layer responds below."
     : "Turn the layer on, then open voices to let it respond. While it is off, these buttons do nothing.";
@@ -113,19 +122,26 @@ function start() {
   society.bus.subscribe("STATE_CHANGED", render);
 }
 
-// A second click of a double-click can land on the reloaded page; ignore it,
-// and ignore taps for a moment after "Forget it" reloaded the page.
+// The second click of a double-click on "forget" can land on the reloaded page;
+// ignore it, and ignore taps until 1.5 s after that reload began. The keyboard
+// needs no such wait: focus starts at the top of a reloaded page.
 $("turnOn").addEventListener("click", (ev) => {
-  if (leaving || ev.detail > 1 || (justForgot && performance.now() < 1500)) return;
+  if (leaving || ev.detail > 1) return;
+  if (justForgot && byPointer(ev) && performance.now() < 1500) return;
+  turnedOnAt = performance.now();
   if (!society) start();
   society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   render();
-  $("forget").focus();
+  // "Turn on" is now hidden. Focus goes to the status, not to "Turn off and
+  // forget", so pressing Enter twice doesn't forget.
+  $("status").focus({ preventScroll: true });
 });
 
-// The second click of a double-click on "Turn on" lands here; ignore it.
+// The second click of a double-click on "Turn on", or a second tap within a
+// second, lands here; ignore it.
 $("forget").addEventListener("click", (ev) => {
   if (leaving || ev.detail > 1) return;
+  if (byPointer(ev) && performance.now() - turnedOnAt < 1000) return;
   leaving = "Forgotten. Nothing is stored.";
   if (society) society.engine.dispatch({ type: "RESET_SOCIETY" });
   const s = storage();
@@ -141,9 +157,14 @@ $("makeCode").addEventListener("click", () => {
 
 $("useCode").addEventListener("click", (ev) => {
   if (!society || leaving || ev.detail > 1) return;
+  const code = $("codeIn").value;
+  if (!code.trim()) { // also a late second tap, after the reload emptied the box
+    if (!justUsedCode) $("codeMsg").textContent = "Paste a code first.";
+    return;
+  }
   let imported;
   try {
-    imported = society.importSpore($("codeIn").value);
+    imported = society.importSpore(code);
   } catch (_e) {
     $("codeMsg").textContent = "That code couldn't be read. Nothing was changed.";
     return;
@@ -159,7 +180,10 @@ $("useCode").addEventListener("click", (ev) => {
     $("codeMsg").textContent = "This browser isn't keeping data, so the code can't be used here.";
     return;
   }
-  leave("The code is saved. Reloading to use it…");
+  // Say so beside the button too: the status can be out of view.
+  usingCode = true;
+  $("codeMsg").textContent = "The code is saved. Reloading to use it…";
+  leave("The code is saved. Reloading to use it…", { marker: "code-used" });
 });
 
 // Forgotten in another tab, or storage cleared: stop here too, at once (there
@@ -173,4 +197,5 @@ window.addEventListener("storage", (ev) => {
 });
 
 if (wasTurnedOn()) start();
+if (justUsedCode && society) $("codeMsg").textContent = "The code is in use.";
 render();

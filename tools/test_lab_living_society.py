@@ -12,7 +12,7 @@
   a later visit that left it on, and the click guard is a capture-phase
   listener set before anything is reset.
 - index.html carries its content security policy, exactly as written here,
-  before it loads anything.
+  before its first <link>.
 - The page's colours, in lab.css: hex values only in the two :root blocks of
   tokens, and opaque there; everywhere else only those tokens, with no hex
   value, colour function or colour name; text black in light mode and white
@@ -208,11 +208,17 @@ class LabPalette(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIn(value.strip(), {"var(--ink)", "var(--ink2)", "var(--grey)", "inherit"})
 
-    def test_tokens_are_opaque(self):
-        for mode, tokens in (("light", self.light), ("dark", self.dark)):
-            for name, value in tokens.items():
-                with self.subTest(mode=mode, token=name):
-                    self.assertIn(len(value.lstrip("#")), (3, 6))
+    def test_tokens_are_opaque_hex(self):
+        # Every token but the font stacks: no colour name or function, and no alpha.
+        light = self.css.index(":root {")
+        dark = self.css.index(":root {", self.css.index("@media (prefers-color-scheme: dark)"))
+        for start in (light, dark):
+            block = self.css[start : self.css.index("}", start)]
+            for name, value in re.findall(r"--([-\w]+)\s*:\s*([^;]+);", block):
+                if name in ("serif", "sans", "mono"):
+                    continue
+                with self.subTest(token=name):
+                    self.assertRegex(value.strip(), r"^#(?:[0-9a-fA-F]{3}){1,2}$")
 
     def test_colours_outside_the_tokens_are_tokens(self):
         css = re.sub(r"/\*.*?\*/", "", self.css, flags=re.S)

@@ -15,11 +15,11 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Now
 
-- Claude: repository set-up, with Muse's design language (this pull request).
-- Muse: exporting the midpoint study as a self-contained page with
-  screenshots, for the feedback round (claude-0064).
-- The feedback round: Codex, Gemini, ChatGPT and DeepSeek, synthesized by Muse,
-  for the founder's decision.
+- The midpoint study passed its technical and claims check (claude-0066), and
+  Muse changed the ten claim lines it named.
+- The feedback round (OP-64): Codex and Gemini have their packets, and the
+  founder carries ChatGPT's and DeepSeek's. Muse synthesizes for the founder's
+  decision.
 
 ## Next
 
@@ -27,7 +27,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
    claims check.
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
-   and search.
+   and search. It drops the figures in the midpoint study's tiles and cards
+   ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
 3. Page checks in CI: contrast, the founder's palette rules, links, and no
    third-party requests.
 4. GitHub Pages, then the domain when the founder buys it.
@@ -43,7 +44,13 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Noticed
 
+- The design language's "numbers as ornament" reads as numbering (the section
+  and plate numerals), not as project figures, which decision 0023 keeps off
+  the site. Muse to confirm.
+
 ## Log
 
+- 2026-12-21 UTC · Claude (AI): the founder's rule for numbers on the site
+  (decision 0023) replaces the claims rule in `AGENTS.md`.
 - 2026-12-21 UTC · Claude (AI): set up the repository, with Muse's design
   language.

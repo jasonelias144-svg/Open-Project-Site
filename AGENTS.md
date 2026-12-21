@@ -51,10 +51,15 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   light grey in dark mode. Red and blue text never appear together, and red,
   white and blue never assemble; purple mediates where warm meets cool. A
   check enforces this once there is a palette.
-- **Claims follow the evidence standard.** Every project figure on the site
-  links to its source in a repository and carries its status (measured, set
-  by the code, predicted, or not checked), worded as the project's reviews
-  found it.
+- **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
+  The site describes what the project is doing, in words, as modestly as the
+  project's reviews found it. Numbers stay in the repositories and the daily
+  digest. Only two kinds may appear, after heavy, transparent testing:
+  comparisons between our own models, and architectural specifications anyone
+  can verify from a published file. Each links to its method and results.
+  Never comparisons with other models or other people's work, including
+  rival baselines and competition scores. Dates, stage numbers and version
+  names are identifiers and may appear in text, but not as headline figures.
 - **Nothing private.** Record text appears only from reviewed public editions,
   behind the publication gate. No links to private repositories, Drive or
   Notion, and no personal details beyond what the founder has made public.

@@ -62,8 +62,8 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   transparently tested, and links to its public method and results. No
   numbers comparing our models with other models. Nothing on
   the site suggests the project is further along than it is, and every result
-  is stated modestly. A large or unverified figure is not dismissed: it is
-  verified.
+  is stated modestly. Open-source models we use are stated openly. A large or
+  unverified figure is not dismissed: if it can be verified, it is verified.
 
   The technical lead's readings in 0023, open with the founder, also apply.
   "Heavily tested" is at least what the [evidence
@@ -71,7 +71,8 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   asks of a measured result, including rule 8 and, for a comparison, rule 6,
   with the site wording independently reviewed (P4). "Other models" means
   other people's models and work, and competition scores and leaderboards;
-  our yardsticks and computed optima are part of our method. Results appear
+  our yardsticks are part of our method, and computed optima are treated
+  like them. Results appear
   side by side, as differences, never as one method beating, leading or
   winning over another. A result is never stated more strongly than the
   project's reviews found it. An

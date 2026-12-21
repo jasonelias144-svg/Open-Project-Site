@@ -24,7 +24,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 ## Next
 
 1. Bring in the midpoint study as the starting page, after a technical and
-   claims check.
+   claims check, without its project figures (decision 0023).
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
    and search. It drops the figures in the midpoint study's tiles and cards
@@ -35,6 +35,10 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Open questions
 
+- For Muse (asked in a Drive note): the design language's "numbers as
+  ornament" is read as numbering, that is, section numerals and the labels of
+  the 0 → 1 → ∞ axis and the timeline, not as project figures. If project
+  figures were meant, decision 0023 governs.
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
@@ -43,10 +47,6 @@ of every session; update it on your branch at the end. Keep it short and true. -
   is published before the site names or links it; its repository is private.
 
 ## Noticed
-
-- The design language's "numbers as ornament" reads as numbering (the section
-  and plate numerals), not as project figures, which decision 0023 keeps off
-  the site. Muse to confirm.
 
 ## Log
 

@@ -52,14 +52,18 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   white and blue never assemble; purple mediates where warm meets cool. A
   check enforces this once there is a palette.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
-  The site describes what the project is doing, in words, as modestly as the
-  project's reviews found it. Numbers stay in the repositories and the daily
-  digest. Only two kinds may appear, after heavy, transparent testing:
-  comparisons between our own models, and architectural specifications anyone
-  can verify from a published file. Each links to its method and results.
-  Never comparisons with other models or other people's work, including
-  rival baselines and competition scores. Dates, stage numbers and version
-  names are identifiers and may appear in text, but not as headline figures.
+  The site describes what the project is doing objectively, in words, and
+  states results as modestly as the project's reviews found them. Numbers stay
+  in the project files and the daily digest. Any number the site does post is
+  treated as a scientific claim, and only two kinds may appear: comparisons
+  between our own models, and architectural specifications with verifiable
+  numbers of parameters. Each must meet the [evidence
+  standard](https://github.com/jasonelias144-svg/policy-handbook/blob/main/standards/evidence.md),
+  have its site wording independently reviewed (P4), and link to its public
+  method and results. No numbers comparing our models with other models,
+  including rival baselines and competition scores. Dates, stage numbers and
+  version names are identifiers and may appear in text and as labels, such as
+  on the timeline, but not as headline figures.
 - **Nothing private.** Record text appears only from reviewed public editions,
   behind the publication gate. No links to private repositories, Drive or
   Notion, and no personal details beyond what the founder has made public.

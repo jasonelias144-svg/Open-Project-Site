@@ -11,11 +11,14 @@
   checks in a browser): the layer is started in one place, from "Turn on" or
   a later visit that left it on, and the click guard is a capture-phase
   listener set before anything is reset.
-- The page's colours, in lab.css: written only as hex values or tokens; text
-  black in light mode and white or light grey in dark mode; every text
-  colour at WCAG AA contrast (4.5:1) on both grounds; the purple of focus and
-  suggestions at 3:1; no red or blue. Colours set in the HTML or script
-  aren't covered; the page sets none.
+- index.html carries its content security policy, exactly as written here,
+  before it loads anything.
+- The page's colours, in lab.css: hex values only in the two :root blocks of
+  tokens, and opaque there; everywhere else only those tokens, with no hex
+  value, colour function or colour name; text black in light mode and white
+  or light grey in dark mode; every text colour at WCAG AA contrast (4.5:1) on
+  both grounds; the purple of focus and suggestions at 3:1; no red or blue.
+  Colours set in the HTML or script aren't covered; the page sets none.
 
 Written by Claude (AI), technical lead, 2026-12-21.
 """
@@ -39,10 +42,30 @@ UNSAFE_HTML = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.writ
 URL = re.compile(r"https?://[^\s\"'<>),]+", re.I)
 # Protocol-relative addresses ("//host/...") load from elsewhere too.
 PROTOCOL_RELATIVE = re.compile(r"""["'(=,]\s*//[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
-# Colours may only be written as hex values or the page's own tokens, so the
-# palette checks below see every colour on the page.
-COLOUR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
-RED_OR_BLUE_NAMES = re.compile(r"(?<![-\w])(?:red|darkred|crimson|firebrick|maroon|tomato|indianred|orangered|blue|navy|darkblue|mediumblue|royalblue|dodgerblue|steelblue|cornflowerblue|deepskyblue|skyblue|lightblue|cadetblue|midnightblue|slateblue|powderblue|aqua|cyan)(?![-\w])", re.I)
+# Colours are written as hex values in the two :root blocks of tokens and as
+# those tokens everywhere else, so the palette checks below see every colour.
+COLOUR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(", re.I)
+CSS_COLOUR_NAMES = (
+    "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown "
+    "burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan "
+    "darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid "
+    "darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet "
+    "deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro "
+    "ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki "
+    "lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow "
+    "lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray "
+    "lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine "
+    "mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise "
+    "mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab "
+    "orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru "
+    "pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown "
+    "seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan "
+    "teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen"
+).split()
+COLOUR_NAME = re.compile(r"(?<![-\w])(?:" + "|".join(CSS_COLOUR_NAMES) + r")(?![-\w])", re.I)
+CSP = ("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' data:; "
+       "style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; "
+       "form-action 'none'\">")
 HEX = re.compile(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b")
 ALLOWED_URLS = {"https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/lab/living-society"}
 PAGE_FILES = ["index.html", "lab.css", "lab.js"]
@@ -62,6 +85,12 @@ class LivingSocietyLab(unittest.TestCase):
                 self.assertIsNone(NETWORK.search(text))
                 self.assertEqual(set(URL.findall(text)) - ALLOWED_URLS, set())
                 self.assertIsNone(PROTOCOL_RELATIVE.search(text))
+
+    def test_content_security_policy(self):
+        html = (LAB / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count("Content-Security-Policy"), 1)
+        self.assertIn(CSP, html)
+        self.assertLess(html.index(CSP), html.index("<link"))
 
     def test_page_script_uses_text_only(self):
         self.assertIsNone(UNSAFE_HTML.search((LAB / "lab.js").read_text(encoding="utf-8")))
@@ -86,7 +115,7 @@ class LivingSocietyLab(unittest.TestCase):
         self.assertRegex(js, r"function guard\(ev\) \{\s*if \(leaving\) \{\s*ev\.stopPropagation\(\);")
         forget = js[js.index('$("forget").addEventListener'):]
         forget = forget[: forget.index("});")]
-        self.assertLess(forget.index("leaving = true;"), forget.index("RESET_SOCIETY"))
+        self.assertLess(forget.index('leaving = "'), forget.index("RESET_SOCIETY"))
         # Forgotten in another tab: this tab reloads too.
         self.assertIn('window.addEventListener("storage"', js)
 
@@ -134,7 +163,7 @@ def _tokens(css):
     light_block = css[css.index(":root {") : css.index("}", css.index(":root {"))]
     dark_start = css.index("@media (prefers-color-scheme: dark)")
     dark_block = css[css.index(":root {", dark_start) : css.index("}", css.index(":root {", dark_start))]
-    pick = lambda block: dict(re.findall(r"--([a-z0-9]+):\s*(#[0-9a-fA-F]{3,6})\s*;", block))
+    pick = lambda block: dict(re.findall(r"--([a-z0-9]+):\s*(#[0-9a-fA-F]{3,8})\s*;", block))
     light = pick(light_block)
     return light, {**light, **pick(dark_block)}
 
@@ -179,12 +208,24 @@ class LabPalette(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIn(value.strip(), {"var(--ink)", "var(--ink2)", "var(--grey)", "inherit"})
 
-    def test_colours_are_hex_or_tokens(self):
-        self.assertIsNone(COLOUR_FUNCTION.search(self.css))
-        props = re.findall(r"(?:color|background[-\w]*|border[-\w]*|outline[-\w]*|box-shadow|text-shadow|text-decoration[-\w]*|fill|stroke)\s*:\s*([^;}]+)", self.css)
-        for value in props:
-            with self.subTest(value=value):
-                self.assertIsNone(RED_OR_BLUE_NAMES.search(value))
+    def test_tokens_are_opaque(self):
+        for mode, tokens in (("light", self.light), ("dark", self.dark)):
+            for name, value in tokens.items():
+                with self.subTest(mode=mode, token=name):
+                    self.assertIn(len(value.lstrip("#")), (3, 6))
+
+    def test_colours_outside_the_tokens_are_tokens(self):
+        css = re.sub(r"/\*.*?\*/", "", self.css, flags=re.S)
+        for start in (css.index(":root {"), css.index(":root {", css.index("@media (prefers-color-scheme: dark)"))):
+            end = css.index("}", start)
+            css = css[:start] + " " * (end - start) + css[end:]
+        self.assertIsNone(COLOUR_FUNCTION.search(css))
+        self.assertEqual(HEX.findall(css), [])
+        for prop, value in re.findall(r"([-\w]+)\s*:\s*([^;{}]+)", css):
+            if prop.startswith("font"):
+                continue
+            with self.subTest(prop=prop, value=value):
+                self.assertIsNone(COLOUR_NAME.search(value))
 
     def test_no_red_or_blue(self):
         for code in HEX.findall(self.css):

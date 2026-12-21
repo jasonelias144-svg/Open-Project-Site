@@ -6,12 +6,15 @@
 // It checks that nothing is stored before "Turn on"; that "none yet" shows
 // until the layer has answered a voice in this visit; that the stored view
 // shows what storage holds; that a click straight after "Turn off and forget",
-// or in another tab, or as a double-click at desktop width or a double tap on
-// a narrow touch screen, leaves nothing stored; that data left from an earlier
-// visit is shown while off and can be forgotten;
-// that storage which won't write is
-// reported as "for this visit only"; and that the page requests nothing from
-// elsewhere and logs no errors.
+// or in another tab, or as a double-click at desktop width, or a double tap or
+// a late second tap on a narrow touch screen, leaves nothing stored; that a
+// double tap on "Turn on" leaves it on; that data left from an earlier visit
+// is shown while off and can be forgotten with "Forget it"; that a tab that is
+// off shows what another tab stored; that using a code says so while the page
+// reloads; that storage which won't write is reported as "for this visit
+// only"; and that the page requests nothing from elsewhere and logs no errors.
+// Reloads are awaited as 'load' events, since the page marks a reload with
+// history.replaceState, which Playwright also counts as a navigation.
 // CC0. Written by Claude (AI), technical lead.
 const { chromium } = require('playwright');
 (async () => {
@@ -38,16 +41,17 @@ const { chromium } = require('playwright');
   const storedRaw = JSON.parse(await a.evaluate(k => localStorage.getItem(k), KEY));
   r.storedViewMatchesStorage = JSON.stringify(storedView) === JSON.stringify(storedRaw);
   // Forget, then click a voice in the same task, before the reload happens.
-  await Promise.all([a.waitForNavigation(), a.evaluate(() => { document.getElementById('forget').click(); document.querySelectorAll('#voiceList button.voice')[4].click(); document.getElementById('forget').click(); })]);
+  await Promise.all([a.waitForEvent('load'), a.evaluate(() => { document.getElementById('forget').click(); document.querySelectorAll('#voiceList button.voice')[4].click(); document.getElementById('forget').click(); })]);
   r.storedAfterForgetAndClick = await a.evaluate(k => localStorage.getItem(k), KEY);
   r.statusAfterForget = await a.textContent('#status');
-  // Two tabs: forget in one, the other stops.
+  // Two tabs: forget in one, the other stops. "Turn on" waits a moment after a forget.
+  await a.waitForTimeout(1600);
   await a.click('#turnOn');
   const b = await ctx.newPage(); b.on('pageerror', e => errs.push(String(e)));
   await b.goto(base);
   r.tabBStatus = await b.textContent('#status');
-  const bReload = b.waitForNavigation();
-  await Promise.all([a.waitForNavigation(), a.click('#forget')]);
+  const bReload = b.waitForEvent('load');
+  await Promise.all([a.waitForEvent('load'), a.click('#forget')]);
   await bReload;
   r.tabBAfterForget = await b.textContent('#status');
   await b.click('#voiceList button.voice >> nth=1', { force: true });
@@ -67,7 +71,7 @@ const { chromium } = require('playwright');
   const box = await d.locator('#forget').boundingBox();
   // The first click forgets and reloads; the second click of the double-click
   // then lands, at the same spot, on the reloaded page.
-  await Promise.all([d.waitForNavigation(), d.mouse.click(box.x + 6, box.y + box.height / 2, { clickCount: 1 })]);
+  await Promise.all([d.waitForEvent('load'), d.mouse.click(box.x + 6, box.y + box.height / 2, { clickCount: 1 })]);
   await d.mouse.move(box.x + 6, box.y + box.height / 2);
   await d.mouse.down({ clickCount: 2 }); await d.mouse.up({ clickCount: 2 });
   await d.waitForTimeout(300);
@@ -75,9 +79,10 @@ const { chromium } = require('playwright');
   // Data left from an earlier visit with the layer off is shown and can be forgotten.
   await d.evaluate(k => localStorage.setItem(k, JSON.stringify({ v: 1, enabled: false })), KEY);
   await d.reload();
-  r.leftOverStatus = (await d.textContent('#status')).startsWith('Off. Something from an earlier visit');
+  r.leftOverStatus = (await d.textContent('#status')).startsWith('Off. Something is still stored');
   r.leftOverForgetVisible = await d.isVisible('#forget');
-  await Promise.all([d.waitForNavigation(), d.click('#forget')]);
+  r.leftOverForgetLabel = await d.textContent('#forget');
+  await Promise.all([d.waitForEvent('load'), d.click('#forget')]);
   r.storedAfterLeftOverForget = await d.evaluate(k => localStorage.getItem(k), KEY);
   // A double tap on "Turn off and forget" on a narrow touch screen, where the
   // second tap reaches the page with a click count of 1.
@@ -94,6 +99,57 @@ const { chromium } = require('playwright');
   await t.evaluate(k => localStorage.setItem(k, JSON.stringify({ v: 1, enabled: false, steps: 3 })), KEY);
   await t.reload();
   r.leftOverShownWhileOff = (await t.isVisible('#responseBox')) && (await t.textContent('#stored')).includes('"steps": 3');
+  // A late second tap, after the reload, on a narrow touch screen.
+  const ctx5 = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  const l = await ctx5.newPage(); l.on('pageerror', e => errs.push(String(e)));
+  await l.goto(base); await l.tap('#turnOn');
+  const lb = await l.locator('#forget').boundingBox();
+  await l.touchscreen.tap(lb.x + 6, lb.y + lb.height / 2);
+  await l.waitForTimeout(750);
+  await l.touchscreen.tap(lb.x + 6, lb.y + lb.height / 2).catch(() => {});
+  await l.waitForTimeout(1200);
+  r.storedAfterLateTap = await l.evaluate(k => localStorage.getItem(k), KEY);
+  r.statusAfterLateTap = await l.textContent('#status');
+  r.urlAfterForget = new URL(l.url()).hash;
+  await l.waitForTimeout(600);
+  r.turnOnWorksLater = await l.tap('#turnOn', { timeout: 3000 }).then(async () => (await l.textContent('#status')).startsWith('On'), () => false);
+  // A double tap on "Turn on" leaves it on: both taps where "Turn on" and the
+  // "Turn off and forget" that replaces it overlap at 320 px (measured first).
+  const ctx6 = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  const o = await ctx6.newPage(); o.on('pageerror', e => errs.push(String(e)));
+  await o.goto(base);
+  await o.locator('#turnOn').scrollIntoViewIfNeeded();
+  const ob = await o.locator('#turnOn').boundingBox();
+  await o.click('#turnOn');
+  const of = await o.locator('#forget').boundingBox();
+  const ox = [Math.max(ob.x, of.x), Math.min(ob.x + ob.width, of.x + of.width)];
+  const oy = [Math.max(ob.y, of.y), Math.min(ob.y + ob.height, of.y + of.height)];
+  r.turnOnForgetOverlap = ox[0] < ox[1] && oy[0] < oy[1];
+  await o.evaluate(() => localStorage.clear()); await o.reload();
+  await o.locator('#turnOn').scrollIntoViewIfNeeded();
+  const px = (ox[0] + ox[1]) / 2, py = (oy[0] + oy[1]) / 2;
+  await o.touchscreen.tap(px, py);
+  await o.waitForTimeout(120);
+  await o.touchscreen.tap(px, py);
+  await o.waitForTimeout(800);
+  r.onAfterDoubleTapTurnOn = (await o.textContent('#status')).startsWith('On');
+  // A tab that is off shows what another tab stored; using a code says so while reloading.
+  const e2 = await ctx6.newPage(); e2.on('pageerror', e => errs.push(String(e)));
+  await e2.goto(base);
+  const ctx7 = await browser.newContext();
+  const f1 = await ctx7.newPage(); f1.on('pageerror', e => errs.push(String(e)));
+  const f2 = await ctx7.newPage(); f2.on('pageerror', e => errs.push(String(e)));
+  await f1.goto(base); await f2.goto(base);
+  await f1.click('#turnOn'); await f1.click('#voiceList button.voice >> nth=1');
+  await f2.waitForTimeout(300);
+  r.offTabSeesOtherTab = (await f2.textContent('#status')).startsWith('Off. Something is still stored');
+  await f1.click('#makeCode');
+  await f1.fill('#codeIn', await f1.inputValue('#codeOut'));
+  const f1Reload = f1.waitForEvent('load');
+  await f1.click('#useCode');
+  r.statusWhileUsingCode = await f1.textContent('#status');
+  await f1Reload;
+  r.statusAfterUsingCode = await f1.textContent('#status');
   r.overflow = await a.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   r.offSite = off; r.errors = errs;
   console.log(JSON.stringify(r, null, 2));
@@ -106,6 +162,10 @@ const { chromium } = require('playwright');
     blockedStoredView: "Nothing is stored in this browser.", overflow: false,
     storedAfterDoubleClickForget: null, leftOverStatus: true, leftOverForgetVisible: true,
     storedAfterLeftOverForget: null, storedAfterDoubleTapForget: null, leftOverShownWhileOff: true,
+    leftOverForgetLabel: "Forget it", storedAfterLateTap: null, statusAfterLateTap: "Off. Nothing is stored.",
+    urlAfterForget: "", turnOnWorksLater: true, turnOnForgetOverlap: true, onAfterDoubleTapTurnOn: true, offTabSeesOtherTab: true,
+    statusWhileUsingCode: "The code is saved. Reloading to use it…",
+    statusAfterUsingCode: "On. What it remembers is kept in this browser only.",
     tabBStatus: "On. What it remembers is kept in this browser only.",
   };
   const bad = Object.entries(expect).filter(([k, v]) => r[k] !== v).map(([k]) => k);

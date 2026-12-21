@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const voiceButtons = Array.from(document.querySelectorAll("#voiceList button.voice"));
 const voiceNames = voiceButtons.map((b) => b.querySelector(".name").textContent);
 let society = null;
-let leaving = false; // set once the page is about to reload; nothing more is recorded
+let leaving = ""; // once the page is about to reload: what the status says; nothing more is recorded
 let answered = false; // the layer has answered a voice opened in this visit
 
 // Runs before the layer's own listener on #voiceList (capture phase, on the
@@ -46,10 +46,20 @@ function wasTurnedOn() {
 
 // Wait out a double-click or double tap before reloading: its second half
 // lands on this page, where the guard stops it, and not on the reloaded page.
-function leave() {
-  leaving = true;
-  setTimeout(() => window.location.reload(), 600);
+// The marker tells the reloaded page that "Turn on" should wait a moment too,
+// for a second tap that comes later still.
+function leave(message, { wait = 600, marker = "" } = {}) {
+  leaving = message;
+  render();
+  setTimeout(() => {
+    if (marker) history.replaceState(null, "", "#" + marker);
+    window.location.reload();
+  }, wait);
 }
+
+// Just reloaded after "Forget it": "Turn on" ignores taps for a moment.
+const justForgot = window.location.hash === "#forgotten";
+if (justForgot) history.replaceState(null, "", window.location.pathname + window.location.search);
 
 function showStored(raw) {
   let shown = "Nothing is stored in this browser.";
@@ -64,17 +74,18 @@ function render() {
   const raw = on ? storedRaw() : null;
   const leftOver = on ? null : storedRaw();
   $("status").textContent = leaving
-    ? "Forgetting…"
+    ? leaving
     : !on
-      ? (leftOver ? "Off. Something from an earlier visit is still stored in this browser. Turn on to use it, or forget it." : "Off. Nothing is stored.")
+      ? (leftOver ? "Off. Something is still stored in this browser, from an earlier visit or another tab. Turn on to use it, or forget it." : "Off. Nothing is stored.")
       : raw
         ? "On. What it remembers is kept in this browser only."
         : "On, for this visit only: this browser isn't keeping it.";
-  $("turnOn").hidden = on || leaving;
-  $("forget").hidden = !(on || leftOver) || leaving;
+  $("turnOn").hidden = on || Boolean(leaving);
+  $("forget").hidden = !(on || leftOver) || Boolean(leaving);
+  $("forget").textContent = on ? "Turn off and forget" : "Forget it";
   // While off, the stored view still shows anything left from an earlier visit.
-  $("responseBox").hidden = !(on || leftOver) || leaving;
-  $("carryBox").hidden = !on;
+  $("responseBox").hidden = !(on || leftOver) || Boolean(leaving);
+  $("carryBox").hidden = !on || Boolean(leaving);
   $("voicesHint").textContent = on
     ? "Open a voice. The layer responds below."
     : "Turn the layer on, then open voices to let it respond. While it is off, these buttons do nothing.";
@@ -102,24 +113,26 @@ function start() {
   society.bus.subscribe("STATE_CHANGED", render);
 }
 
-// A second click of a double-click can land on the reloaded page; ignore it.
+// A second click of a double-click can land on the reloaded page; ignore it,
+// and ignore taps for a moment after "Forget it" reloaded the page.
 $("turnOn").addEventListener("click", (ev) => {
-  if (leaving || ev.detail > 1) return;
+  if (leaving || ev.detail > 1 || (justForgot && performance.now() < 1500)) return;
   if (!society) start();
   society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   render();
   $("forget").focus();
 });
 
-$("forget").addEventListener("click", () => {
-  leaving = true;
+// The second click of a double-click on "Turn on" lands here; ignore it.
+$("forget").addEventListener("click", (ev) => {
+  if (leaving || ev.detail > 1) return;
+  leaving = "Forgotten. Nothing is stored.";
   if (society) society.engine.dispatch({ type: "RESET_SOCIETY" });
   const s = storage();
   try { if (s) s.removeItem(DEFAULT_STORAGE_KEY); } catch (_e) { /* nothing stored */ }
   society = null;
-  render();
   // Reloading drops the layer's listeners; until then the guard above stops clicks.
-  leave();
+  leave("Forgotten. Nothing is stored.", { marker: "forgotten" });
 });
 
 $("makeCode").addEventListener("click", () => {
@@ -146,13 +159,17 @@ $("useCode").addEventListener("click", (ev) => {
     $("codeMsg").textContent = "This browser isn't keeping data, so the code can't be used here.";
     return;
   }
-  leave();
+  leave("The code is saved. Reloading to use it…");
 });
 
-// Forgotten in another tab, or storage cleared: stop here too.
+// Forgotten in another tab, or storage cleared: stop here too, at once (there
+// is no double tap to wait out). A tab that is off shows what is now stored.
 window.addEventListener("storage", (ev) => {
-  if (!society || leaving) return;
-  if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) leave();
+  if (leaving) return;
+  if (!society) { render(); return; }
+  if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) {
+    leave("Forgotten in another tab. Reloading…", { wait: 0 });
+  }
 });
 
 if (wasTurnedOn()) start();

@@ -31,33 +31,47 @@
   folder laid out as the test expects (see below).
 - `../../tools/test_lab_living_society.py`: checks Gemini's files against
   their digests; that the page makes no requests (protocol-relative and
-  upper-case addresses included) and writes text only; and that lab.css's
-  colours follow the founder's palette rule, written only as hex values or
-  tokens, with WCAG AA contrast in both modes. A content security policy in
-  the page also stops it loading anything from elsewhere. For consent it checks the
-  script's text only: that the layer is started in one place, and that the
-  guard is in place and set before anything is reset. CI runs it.
+  upper-case addresses included) and writes text only; that `index.html`
+  carries its content security policy, exactly as written in the test, before
+  it loads anything; and that lab.css's colours follow the founder's palette
+  rule: hex values only in the two blocks of tokens, and opaque there; only
+  those tokens everywhere else, with no hex value, colour function or colour
+  name; and WCAG AA contrast in both modes. For consent it checks the script's
+  text only: that the layer is started in one place, and that the guard is in
+  place and set before anything is reset. CI runs it.
+- **The content security policy** in `index.html` stops the page loading
+  anything from elsewhere, and the unit test checks it is there. A reviewer
+  confirmed in a browser that it blocks outside loads; CI doesn't run a
+  browser.
 - `tests/browser_check.cjs`: the consent behaviour itself, in a real
   browser. It is run locally, because it needs Playwright: nothing stored
   before "Turn on"; nothing stored after a click straight after "Turn off and
-  forget", in another tab, or as a double-click at desktop width; data left
-  from an earlier visit shown and forgettable; and storage that won't write
-  reported as "for this visit only".
+  forget", in another tab, as a double-click at desktop width, or as a double
+  tap or a late second tap on a narrow touch screen; a double tap on "Turn on"
+  leaving it on; data left from an earlier visit shown while off and
+  forgettable with "Forget it"; a tab that is off showing what another tab
+  stored; using a code saying so while the page reloads; and storage that
+  won't write reported as "for this visit only".
 
 ## How the page handles the layer's state
 
 - **A double-click or double tap on "Turn off and forget" doesn't turn it
   back on.** The page waits 600 ms before reloading, so the second half lands
-  on this page, where the guard stops it. "Turn on" also ignores the second
-  click of a double-click, and "Turn off and forget" sits at the other end of
-  its row where there is room.
-- **Data left from an earlier visit is shown.** If the browser still holds
-  the layer's data while it is off, the page says so, shows it, and offers to
-  forget it.
+  on this page, where the guard stops it. After the reload, "Turn on" ignores
+  taps for 1.5 seconds, for a second tap that comes later still. "Turn on"
+  also ignores the second click of a double-click, "Turn off and forget"
+  ignores the second click of a double-click on "Turn on", and "Turn off and
+  forget" sits at the other end of its row where there is room.
+- **While the page reloads, it says why:** "Forgotten. Nothing is stored.",
+  "The code is saved. Reloading to use it…", or "Forgotten in another tab.
+  Reloading…". When another tab forgets, this tab reloads at once.
+- **Data left from an earlier visit, or from another tab, is shown.** If the
+  browser holds the layer's data while it is off, the page says so, shows it,
+  and offers to "Forget it". A tab that is off updates when another tab
+  stores something.
 - **Known limit:** with the layer on in two tabs, each tab keeps its own copy
   in memory, and the tab clicked last decides what is stored. An import in
   one tab can be overwritten by a click in the other.
-
 - **Forgetting can't be undone by a click.** Once "Turn off and forget" is
   pressed, a guard on the document stops every click and change before the
   layer's own listener sees it, until the page reloads. If another tab forgets,

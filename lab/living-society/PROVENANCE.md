@@ -30,18 +30,30 @@
 - `tests/run_gemini_test.mjs`: runs Gemini's test unchanged, in a temporary
   folder laid out as the test expects (see below).
 - `../../tools/test_lab_living_society.py`: checks Gemini's files against
-  their digests; that the page makes no requests (protocol-relative addresses
-  included) and writes text only; that the layer starts only once turned on;
-  that a capture-phase guard stops every click once "Turn off and forget" is
-  pressed; and that the page's colours follow the founder's palette rule, with
-  WCAG AA contrast in both modes. CI runs it.
-- `tests/browser_check.cjs`: the same consent behaviour checked in a real
-  browser, run locally because it needs Playwright: nothing stored before
-  "Turn on", nothing stored after a click straight after "Turn off and
-  forget" or in another tab, and storage that won't write reported as "for
-  this visit only".
+  their digests; that the page makes no requests (protocol-relative and
+  upper-case addresses included) and writes text only; and that the page's
+  colours follow the founder's palette rule, written only as hex values or
+  tokens, with WCAG AA contrast in both modes. For consent it checks the
+  script's text only: that the layer is started in one place, and that the
+  guard is in place and set before anything is reset. CI runs it.
+- `tests/browser_check.cjs`: the consent behaviour itself, in a real
+  browser. It is run locally, because it needs Playwright: nothing stored
+  before "Turn on"; nothing stored after a click straight after "Turn off and
+  forget", in another tab, or as a double-click at desktop width; data left
+  from an earlier visit shown and forgettable; and storage that won't write
+  reported as "for this visit only".
 
 ## How the page handles the layer's state
+
+- **A double-click on "Turn off and forget" doesn't turn it back on.** The
+  second click can land on the reloaded page, so "Turn on" ignores the second
+  click of a double-click, and "Turn off and forget" sits at the other end of
+  its row.
+- **Data left from an earlier visit is shown.** If the browser still holds
+  the layer's data while it is off, the page says so and offers to forget it.
+- **Known limit:** with the layer on in two tabs, each tab keeps its own copy
+  in memory, and the tab clicked last decides what is stored. An import in
+  one tab can be overwritten by a click in the other.
 
 - **Forgetting can't be undone by a click.** Once "Turn off and forget" is
   pressed, a guard on the document stops every click and change before the

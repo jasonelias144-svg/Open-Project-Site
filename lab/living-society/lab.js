@@ -52,13 +52,16 @@ function leave() {
 function render() {
   const on = Boolean(society);
   const raw = on ? storedRaw() : null;
-  $("status").textContent = !on
-    ? "Off. Nothing is stored."
-    : raw
-      ? "On. What it remembers is kept in this browser only."
-      : "On, for this visit only: this browser isn't keeping it.";
-  $("turnOn").hidden = on;
-  $("forget").hidden = !on;
+  const leftOver = on ? null : storedRaw();
+  $("status").textContent = leaving
+    ? "Forgetting…"
+    : !on
+      ? (leftOver ? "Off. Something from an earlier visit is still stored in this browser. Turn on to use it, or forget it." : "Off. Nothing is stored.")
+      : raw
+        ? "On. What it remembers is kept in this browser only."
+        : "On, for this visit only: this browser isn't keeping it.";
+  $("turnOn").hidden = on || leaving;
+  $("forget").hidden = !(on || leftOver) || leaving;
   $("responseBox").hidden = !on;
   $("carryBox").hidden = !on;
   $("voicesHint").textContent = on
@@ -88,8 +91,9 @@ function start() {
   society.bus.subscribe("STATE_CHANGED", render);
 }
 
-$("turnOn").addEventListener("click", () => {
-  if (leaving) return;
+// A second click of a double-click can land on the reloaded page; ignore it.
+$("turnOn").addEventListener("click", (ev) => {
+  if (leaving || ev.detail > 1) return;
   if (!society) start();
   society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   render();
@@ -101,6 +105,8 @@ $("forget").addEventListener("click", () => {
   if (society) society.engine.dispatch({ type: "RESET_SOCIETY" });
   const s = storage();
   try { if (s) s.removeItem(DEFAULT_STORAGE_KEY); } catch (_e) { /* nothing stored */ }
+  society = null;
+  render();
   // Reloading drops the layer's listeners; until then the guard above stops clicks.
   leave();
 });
@@ -109,19 +115,27 @@ $("makeCode").addEventListener("click", () => {
   if (society && !leaving) $("codeOut").value = society.exportSpore();
 });
 
-$("useCode").addEventListener("click", () => {
-  if (!society || leaving) return;
+$("useCode").addEventListener("click", (ev) => {
+  if (!society || leaving || ev.detail > 1) return;
+  let imported;
   try {
-    const imported = society.importSpore($("codeIn").value);
-    // The layer saves the code but keeps its old state in memory, so reload
-    // to start from what was saved. Keep it switched on.
-    leaving = true;
-    const s = storage();
-    try { if (s) s.setItem(DEFAULT_STORAGE_KEY, JSON.stringify({ ...imported, enabled: true })); } catch (_e) { /* kept for this visit only */ }
-    leave();
+    imported = society.importSpore($("codeIn").value);
   } catch (_e) {
     $("codeMsg").textContent = "That code couldn't be read. Nothing was changed.";
+    return;
   }
+  // The layer saves the code but keeps its old state in memory, so reload to
+  // start from what was saved, kept switched on. Without storage the code
+  // can't survive the reload, so say so instead.
+  const s = storage();
+  try {
+    if (!s) throw new Error("no storage");
+    s.setItem(DEFAULT_STORAGE_KEY, JSON.stringify({ ...imported, enabled: true }));
+  } catch (_e) {
+    $("codeMsg").textContent = "This browser isn't keeping data, so the code can't be used here.";
+    return;
+  }
+  leave();
 });
 
 // Forgotten in another tab, or storage cleared: stop here too.

@@ -34,9 +34,13 @@ GEMINI_SHA256 = {
 }
 NETWORK = re.compile(r"\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|\bimport\s*\(")
 UNSAFE_HTML = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
-URL = re.compile(r"https?://[^\s\"'<>)]+")
+URL = re.compile(r"https?://[^\s\"'<>),]+", re.I)
 # Protocol-relative addresses ("//host/...") load from elsewhere too.
-PROTOCOL_RELATIVE = re.compile(r"""["'(=]\s*//[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
+PROTOCOL_RELATIVE = re.compile(r"""["'(=,]\s*//[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
+# Colours may only be written as hex values or the page's own tokens, so the
+# palette checks below see every colour on the page.
+COLOUR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
+RED_OR_BLUE_NAMES = re.compile(r"(?<![-\w])(?:red|darkred|crimson|firebrick|maroon|tomato|indianred|orangered|blue|navy|darkblue|mediumblue|royalblue|dodgerblue|steelblue|cornflowerblue|deepskyblue|skyblue|lightblue|cadetblue|midnightblue|slateblue|powderblue|aqua|cyan)(?![-\w])", re.I)
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 ALLOWED_URLS = {"https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/lab/living-society"}
 PAGE_FILES = ["index.html", "lab.css", "lab.js"]
@@ -170,6 +174,13 @@ class LabPalette(unittest.TestCase):
         for value in re.findall(r"(?<![-\w])color:\s*([^;}]+)", self.css):
             with self.subTest(value=value):
                 self.assertIn(value.strip(), {"var(--ink)", "var(--ink2)", "var(--grey)", "inherit"})
+
+    def test_colours_are_hex_or_tokens(self):
+        self.assertIsNone(COLOUR_FUNCTION.search(self.css))
+        props = re.findall(r"(?:color|background|border[-\w]*|outline|box-shadow|fill|stroke)\s*:\s*([^;}]+)", self.css)
+        for value in props:
+            with self.subTest(value=value):
+                self.assertIsNone(RED_OR_BLUE_NAMES.search(value))
 
     def test_no_red_or_blue(self):
         for code in HEX.findall(self.css):

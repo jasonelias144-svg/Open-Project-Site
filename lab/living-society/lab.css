@@ -49,7 +49,8 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 1.4rem; margin: 0 0
 .voice .name { display: block; font-family: var(--serif); font-size: 1.1rem; }
 .voice .desc { display: block; color: var(--grey); font-size: .9rem; }
 .voice.suggested { border-color: var(--purple); box-shadow: inset 3px 0 0 var(--purple); }
-.voice[aria-disabled="true"] { cursor: default; border-style: dashed; }
+.voice[aria-disabled="true"] { cursor: default; border-style: dashed; border-color: var(--grey); }
+#forget { margin-left: auto; }
 :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .pairs { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; }
 .pairs dt { color: var(--grey); }

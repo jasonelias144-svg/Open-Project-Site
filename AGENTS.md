@@ -52,25 +52,34 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   white and blue never assemble; purple mediates where warm meets cool. A
   check enforces this once there is a palette.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
-  The site describes what the project is doing objectively, in words, and
-  states results as modestly as the project's reviews found them. Numbers stay
-  in the project files and the daily digest. Any number the site does post is
-  treated as a scientific claim. Only the most modest results appear, and only
-  two kinds of number: comparisons between our own models, and architectural
-  specifications with verifiable numbers of parameters. Each is heavily and
-  transparently tested: at least what the [evidence
+  The site describes what the project is doing objectively, in words. Numbers
+  are saved for the project files and the daily reports. Any number the site
+  does post is treated as a scientific claim. Only the most modest results
+  appear, and only these kinds of number: comparisons between our own
+  models; architectural specifications with verifiable numbers of
+  parameters; and verified comparisons with the standard methods we code as
+  yardsticks, shown for comparison, not competition. Each is heavily and
+  transparently tested, and links to its public method and results. No
+  numbers comparing our models with other models. Nothing on
+  the site suggests the project is further along than it is, and every result
+  is stated modestly. A large or unverified figure is not dismissed: it is
+  verified.
+
+  The technical lead's readings in 0023, open with the founder, also apply.
+  "Heavily tested" is at least what the [evidence
   standard](https://github.com/jasonelias144-svg/policy-handbook/blob/main/standards/evidence.md)
   asks of a measured result, including rule 8 and, for a comparison, rule 6,
-  with its site wording independently reviewed (P4). It links to its public
-  method and results. No numbers comparing our models with other models. Under
-  the technical lead's reading in 0023, open with the founder, that includes
-  rival baselines inside our own benchmarks, other people's models and work,
-  and competition scores and leaderboards. Nothing on the site suggests the
-  project is further along than it is. Dates, stage numbers and version names
-  are identifiers and may appear in text and as labels, such as on the
-  timeline, but not as headline figures or tiles. Numbers inside an app the
-  site links to, such as a tempo in the Open Jam prototype, are part of the
-  app, not claims.
+  with the site wording independently reviewed (P4). "Other models" means
+  other people's models and work, and competition scores and leaderboards;
+  our yardsticks and computed optima are part of our method. Results appear
+  side by side, as differences, never as one method beating, leading or
+  winning over another. A result is never stated more strongly than the
+  project's reviews found it. An
+  unverified figure stays off the site until it is verified and tested. Dates,
+  stage numbers and version names are identifiers and may appear in text and
+  as labels, such as on the timeline, but not as headline figures or tiles.
+  Numbers inside an app the site links to, such as a tempo in the Open Jam
+  prototype, are part of the app, not claims.
 - **Nothing private.** Record text appears only from reviewed public editions,
   behind the publication gate. No links to private repositories, Drive or
   Notion, and no personal details beyond what the founder has made public.

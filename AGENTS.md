@@ -51,10 +51,36 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   light grey in dark mode. Red and blue text never appear together, and red,
   white and blue never assemble; purple mediates where warm meets cool. A
   check enforces this once there is a palette.
-- **Claims follow the evidence standard.** Every project figure on the site
-  links to its source in a repository and carries its status (measured, set
-  by the code, predicted, or not checked), worded as the project's reviews
-  found it.
+- **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
+  The site describes what the project is doing objectively, in words. Numbers
+  are saved for the project files and the daily reports. Any number the site
+  does post is treated as a scientific claim. Only the most modest results
+  appear, and only these kinds of number: comparisons between our own
+  models; architectural specifications with verifiable numbers of
+  parameters; and verified comparisons with the standard methods we code as
+  yardsticks, shown for comparison, not competition. Each is heavily and
+  transparently tested, and links to its public method and results. No
+  numbers comparing our models with other models. Nothing on
+  the site suggests the project is further along than it is, and every result
+  is stated modestly. Open-source models we use are stated openly. A large or
+  unverified figure is not dismissed: if it can be verified, it is verified.
+
+  The technical lead's readings in 0023, open with the founder, also apply.
+  "Heavily tested" is at least what the [evidence
+  standard](https://github.com/jasonelias144-svg/policy-handbook/blob/main/standards/evidence.md)
+  asks of a measured result, including rule 8 and, for a comparison, rule 6,
+  with the site wording independently reviewed (P4). "Other models" means
+  other people's models and work, and competition scores and leaderboards;
+  our yardsticks are part of our method, and computed optima are treated
+  like them. Results appear
+  side by side, as differences, never as one method beating, leading or
+  winning over another. A result is never stated more strongly than the
+  project's reviews found it. An
+  unverified figure stays off the site until it is verified and tested. Dates,
+  stage numbers and version names are identifiers and may appear in text and
+  as labels, such as on the timeline, but not as headline figures or tiles.
+  Numbers inside an app the site links to, such as a tempo in the Open Jam
+  prototype, are part of the app, not claims.
 - **Nothing private.** Record text appears only from reviewed public editions,
   behind the publication gate. No links to private repositories, Drive or
   Notion, and no personal details beyond what the founder has made public.

@@ -12,6 +12,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 - Where: not deployed
 - Version: none
 - Last check: none
+- In review: a lab page for Gemini's Living Society layer
+  (`lab/living-society/`), kept apart from the homepage and off until a visitor
+  turns it on. It merges after Muse, Gemini and Codex sign off.
 
 ## Now
 
@@ -52,6 +55,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Log
 
+- 2026-12-21 UTC · Claude (AI): a lab page for Gemini's Living Society layer, at
+  the founder's direction to incorporate it after everyone signs off. Gemini's
+  files are unchanged; the page keeps the layer off until turned on.
 - 2026-12-21 UTC · Claude (AI): the founder's rule for numbers on the site
   (decision 0023) replaces the claims rule in `AGENTS.md`.
 - 2026-12-21 UTC · Claude (AI): set up the repository, with Muse's design

@@ -30,7 +30,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 - **Merge method:** squash
 - **Release:** GitHub Pages from `main`, once there is a page. The domain, its
   purchase and its DNS are the founder's.
-- **Data:** none collected. The site is static.
+- **Data:** none collected. The site is static. A page may keep data in the
+  visitor's own browser only after the visitor turns it on, and must show what
+  it keeps and let them clear it (as `lab/living-society/` does).
 
 ## Rules specific to this repository
 

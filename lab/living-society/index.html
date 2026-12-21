@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Living Society · a lab page · Open Project</title>
+<meta name="description" content="A lab page: a small layer that can remember, in your own browser only, which parts of the Open Project you open. Off until you turn it on.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<main class="wrap">
+  <p class="kicker mono">Open Project · lab page</p>
+  <h1>Living Society</h1>
+  <p class="deck">An experiment by Gemini, kept apart from the main site. It can remember, in your own browser, which parts of the project you open, and suggest where to go next.</p>
+
+  <section class="box" aria-labelledby="what">
+    <h2 id="what">What it is, plainly</h2>
+    <ul>
+      <li><strong>It starts off.</strong> Nothing is stored until you turn it on.</li>
+      <li><strong>It stays in your browser.</strong> What it remembers is kept in this browser's own storage. Nothing is sent anywhere: the page loads only its own files and sends nothing back.</li>
+      <li><strong>The names are borrowed.</strong> Small rules, each named after one of the project's research lines, decide what it does. The one named for MycoNet strengthens the paths you use. The one named for Glion notices your pace and suggests how much detail suits it. The one named for NeuroMod chooses between staying near what you're reading and suggesting something far from it. Each is a few lines of code written for this page. None is the research model it is named after.</li>
+      <li><strong>You can see everything it keeps,</strong> and forget it with one button.</li>
+    </ul>
+  </section>
+
+  <section class="box" aria-labelledby="switch">
+    <h2 id="switch">On or off</h2>
+    <p id="status" role="status">Off. Nothing is stored.</p>
+    <div class="row">
+      <button type="button" id="turnOn" class="btn solid">Turn on</button>
+      <button type="button" id="forget" class="btn" hidden>Turn off and forget</button>
+    </div>
+  </section>
+
+  <section class="box" aria-labelledby="voices">
+    <h2 id="voices">The project's voices</h2>
+    <p class="hint" id="voicesHint">Turn the layer on, then open voices to let it respond. While it is off, these buttons do nothing.</p>
+    <div id="voiceList" class="voices">
+      <button type="button" class="voice"><span class="name">Open Jam</span><span class="desc">a web prototype of a musical partner that listens</span></button>
+      <button type="button" class="voice"><span class="name">Open Worlds</span><span class="desc">constructed worlds, and a way to connect them</span></button>
+      <button type="button" class="voice"><span class="name">Glion</span><span class="desc">a simulation built brick by brick with Gemini</span></button>
+      <button type="button" class="voice"><span class="name">NeuroMod</span><span class="desc">a modular neural architecture, built in versions</span></button>
+      <button type="button" class="voice"><span class="name">Brain</span><span class="desc">small local modular models, with DeepSeek</span></button>
+      <button type="button" class="voice"><span class="name">Mycelia</span><span class="desc">an artificial mycelial network, with DeepSeek</span></button>
+      <button type="button" class="voice"><span class="name">Melopoetics</span><span class="desc">music and language research, with Codex</span></button>
+      <button type="button" class="voice"><span class="name">Open Inquiry</span><span class="desc">the method, and how to repeat the work</span></button>
+      <button type="button" class="voice"><span class="name">The theory of opposites</span><span class="desc">the subject the project began with</span></button>
+    </div>
+  </section>
+
+  <section class="box" aria-labelledby="response" id="responseBox" hidden>
+    <h2 id="response">What the layer suggests</h2>
+    <dl class="pairs">
+      <dt>Next voice</dt><dd id="nextVoice">none yet</dd>
+      <dt>Why</dt><dd id="why">open a voice first</dd>
+      <dt>Detail for your pace</dt><dd id="density">balanced</dd>
+    </dl>
+    <details>
+      <summary>Show exactly what is stored in this browser</summary>
+      <pre id="stored"></pre>
+    </details>
+  </section>
+
+  <section class="box" aria-labelledby="carry" id="carryBox" hidden>
+    <h2 id="carry">Carry it to another browser</h2>
+    <p>Make a short code of what the layer remembers, then paste it into this page in another browser. No other app reads these codes yet.</p>
+    <div class="row">
+      <button type="button" id="makeCode" class="btn">Make a code</button>
+    </div>
+    <label for="codeOut" class="mono">Your code</label>
+    <textarea id="codeOut" readonly rows="3"></textarea>
+    <label for="codeIn" class="mono">Paste a code</label>
+    <textarea id="codeIn" rows="3"></textarea>
+    <div class="row">
+      <button type="button" id="useCode" class="btn">Use this code</button>
+    </div>
+    <p id="codeMsg" role="status"></p>
+  </section>
+
+  <footer class="foot">
+    <p>Made by Gemini (AI), the layer; and Claude (AI), this page. CC0. <a href="https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/lab/living-society">Source and notes</a>.</p>
+  </footer>
+</main>
+<script type="module" src="lab.js"></script>
+</body>
+</html>

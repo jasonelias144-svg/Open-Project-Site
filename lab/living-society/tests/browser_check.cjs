@@ -164,7 +164,8 @@ const { chromium } = require('playwright');
   r.stepsAfterEnterTwice = JSON.parse(await k.evaluate(key => localStorage.getItem(key), KEY) || '{}').steps;
   await k.keyboard.press('Tab');
   r.tabReachesForget = await k.evaluate(() => document.activeElement.id);
-  await Promise.all([k.waitForEvent('load'), k.keyboard.press('Enter')]);
+  r.enterOnForgetReloads = await Promise.all([k.waitForEvent('load', { timeout: 3000 }), k.keyboard.press('Enter')])
+    .then(() => true, () => false);
   await k.focus('#turnOn'); await k.keyboard.press('Enter');
   r.keyboardOnAfterForget = (await k.textContent('#status')).startsWith('On')
     && await k.evaluate(() => performance.now() < 1500);
@@ -179,11 +180,12 @@ const { chromium } = require('playwright');
   r.offTabSeesOtherTab = (await f2.textContent('#status')).startsWith('Off. Something is still stored');
   await f1.click('#makeCode');
   await f1.fill('#codeIn', await f1.inputValue('#codeOut'));
+  await f1.locator('#useCode').scrollIntoViewIfNeeded();
+  const before = await f1.evaluate(() => window.scrollY);
   const f1Reload = f1.waitForEvent('load');
   await f1.click('#useCode');
   r.statusWhileUsingCode = await f1.textContent('#status');
   r.msgWhileUsingCode = await f1.isVisible('#codeMsg') && await f1.textContent('#codeMsg');
-  const before = await f1.evaluate(() => window.scrollY);
   await f1Reload;
   r.msgAfterUsingCode = await f1.isVisible('#codeMsg') && await f1.textContent('#codeMsg');
   await f1.waitForTimeout(200);
@@ -206,7 +208,7 @@ const { chromium } = require('playwright');
     storedAfterLeftOverForget: null, storedAfterDoubleTapForget: null, leftOverShownWhileOff: true,
     leftOverForgetLabel: "Forget it", storedAfterLateTap: null, statusAfterLateTap: "Off. Nothing is stored.",
     urlAfterForget: "", turnOnWorksLater: true, turnOnForgetOverlap: true, onAfterDoubleTapTurnOn: true, offTabSeesOtherTab: true,
-    onAfterSlowSecondTap: true, onAfterEnterTwice: true, stepsAfterEnterTwice: 37, tabReachesForget: "forget",
+    onAfterSlowSecondTap: true, onAfterEnterTwice: true, stepsAfterEnterTwice: 37, tabReachesForget: "forget", enterOnForgetReloads: true,
     keyboardOnAfterForget: true, msgWhileUsingCode: "The code is saved. Reloading to use it…",
     msgAfterUsingCode: "The code is in use.", placeKept: true, urlAfterUsingCode: "",
     msgAfterLatePress: "The code is in use.",

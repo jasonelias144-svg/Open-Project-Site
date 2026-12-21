@@ -172,6 +172,32 @@ TEXT_TOKENS = ("ink", "ink2", "grey")
 GROUNDS = ("stone", "paper")
 
 
+class LabGuards(unittest.TestCase):
+    """The small guards that keep forgetting honest, which the browser check doesn't see."""
+
+    def setUp(self):
+        self.html = (LAB / "index.html").read_text(encoding="utf-8")
+        self.js = (LAB / "lab.js").read_text(encoding="utf-8")
+        self.css = (LAB / "lab.css").read_text(encoding="utf-8")
+
+    def test_status_takes_focus_without_a_tab_stop(self):
+        self.assertRegex(self.html, r'<p id="status"[^>]*\btabindex="-1"')
+
+    def test_code_boxes_are_not_refilled_by_the_browser(self):
+        # Otherwise going back can restore a code the visitor asked to forget.
+        for box in ("codeOut", "codeIn"):
+            with self.subTest(box=box):
+                self.assertRegex(self.html, rf'<textarea id="{box}"[^>]*\bautocomplete="off"')
+
+    def test_forget_is_disabled_while_leaving(self):
+        self.assertIn('$("forget").disabled = Boolean(leaving);', self.js)
+
+    def test_presses_show_in_the_page_colours(self):
+        self.assertIn("-webkit-tap-highlight-color: transparent", self.css)
+        self.assertRegex(self.css, r"::selection\s*\{\s*background:\s*var\(--line\)")
+        self.assertRegex(self.css, r"\.btn:active\s*\{\s*background:\s*var\(--line\)")
+
+
 class LabPalette(unittest.TestCase):
     def setUp(self):
         self.css = (LAB / "lab.css").read_text(encoding="utf-8")
@@ -214,7 +240,7 @@ class LabPalette(unittest.TestCase):
         dark = self.css.index(":root {", self.css.index("@media (prefers-color-scheme: dark)"))
         for start in (light, dark):
             block = self.css[start : self.css.index("}", start)]
-            for name, value in re.findall(r"--([-\w]+)\s*:\s*([^;]+);", block):
+            for name, value in re.findall(r"--([-\w]+)\s*:\s*([^;]+);", block + ";"):
                 if name in ("serif", "sans", "mono"):
                     continue
                 with self.subTest(token=name):

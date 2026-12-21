@@ -158,8 +158,11 @@ $("makeCode").addEventListener("click", () => {
 $("useCode").addEventListener("click", (ev) => {
   if (!society || leaving || ev.detail > 1) return;
   const code = $("codeIn").value;
-  if (!code.trim()) { // also a late second tap, after the reload emptied the box
-    if (!justUsedCode) $("codeMsg").textContent = "Paste a code first.";
+  if (!code.trim()) {
+    // A late second tap lands on the reloaded page, where the box is empty
+    // (autocomplete="off" stops the browser refilling it); stay quiet then.
+    const lateTap = justUsedCode && performance.now() < 1500;
+    if (!lateTap) $("codeMsg").textContent = "Paste a code first.";
     return;
   }
   let imported;

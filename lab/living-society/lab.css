@@ -1,12 +1,15 @@
 /* Lab page styles, after the site's design language: stone ground, ink text,
    pure-black hairlines at the edge of a box, purple where focus is shown.
+   The founder's palette rule: text is black in light mode and white or light
+   grey in dark mode; no red or blue. tools/test_lab_living_society.py checks
+   the text tokens and their contrast in both modes.
    CC0. Written by Claude (AI). */
 :root {
   --stone: #e8e7e1;
   --paper: #f6f4ef;
   --ink: #000;
-  --ink2: #26262a;
-  --grey: #4a4e54;
+  --ink2: #000;
+  --grey: #000;
   --line: #c2beb2;
   --edge: #000;
   --purple: #6a4fa3;
@@ -37,16 +40,16 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 1.4rem; margin: 0 0
 .box { background: var(--paper); border: 1px solid var(--edge); border-bottom-color: var(--line); padding: 20px; margin: 0 0 16px; }
 .box ul { margin: 0; padding-left: 1.2em; }
 .box li { margin: 0 0 8px; }
-.hint { color: var(--grey); margin-top: 0; }
+.hint { color: var(--grey); font-style: italic; margin-top: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
 .btn { font-family: var(--mono); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); background: transparent; border: 1px solid var(--edge); padding: 10px 14px; min-height: 44px; cursor: pointer; }
-.btn.solid { background: var(--ink); color: var(--stone); }
+.btn.solid { background: var(--paper); border-width: 2px; font-weight: 600; }
 .voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 8px; }
 .voice { text-align: left; font: inherit; color: var(--ink); background: var(--stone); border: 1px solid var(--line); padding: 12px; min-height: 44px; cursor: pointer; }
 .voice .name { display: block; font-family: var(--serif); font-size: 1.1rem; }
 .voice .desc { display: block; color: var(--grey); font-size: .9rem; }
 .voice.suggested { border-color: var(--purple); box-shadow: inset 3px 0 0 var(--purple); }
-.voice[aria-disabled="true"] { cursor: default; }
+.voice[aria-disabled="true"] { cursor: default; border-style: dashed; }
 :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .pairs { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; }
 .pairs dt { color: var(--grey); }

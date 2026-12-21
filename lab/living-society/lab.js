@@ -8,28 +8,55 @@ const $ = (id) => document.getElementById(id);
 const voiceButtons = Array.from(document.querySelectorAll("#voiceList button.voice"));
 const voiceNames = voiceButtons.map((b) => b.querySelector(".name").textContent);
 let society = null;
+let leaving = false; // set once the page is about to reload; nothing more is recorded
+let answered = false; // the layer has answered a voice opened in this visit
+
+// Runs before the layer's own listener on #voiceList (capture phase, on the
+// document). Once the page is leaving, no click or change reaches the layer.
+function guard(ev) {
+  if (leaving) {
+    ev.stopPropagation();
+    ev.preventDefault();
+    return;
+  }
+  if (ev.type === "click" && society && ev.target.closest && ev.target.closest("#voiceList button.voice")) {
+    answered = true;
+  }
+}
+document.addEventListener("click", guard, true);
+document.addEventListener("change", guard, true);
 
 function storage() {
   try { return window.localStorage; } catch (_e) { return null; }
 }
 
+// What this browser actually holds under the layer's key, or null.
+function storedRaw() {
+  const s = storage();
+  if (!s) return null;
+  try { return s.getItem(DEFAULT_STORAGE_KEY); } catch (_e) { return null; }
+}
+
 // Turned on in an earlier visit? Only then does the layer start on load.
 function wasTurnedOn() {
-  const s = storage();
-  if (!s) return false;
-  try {
-    const raw = s.getItem(DEFAULT_STORAGE_KEY);
-    return Boolean(raw) && JSON.parse(raw).enabled === true;
-  } catch (_e) {
-    return false;
-  }
+  const raw = storedRaw();
+  if (!raw) return false;
+  try { return JSON.parse(raw).enabled === true; } catch (_e) { return false; }
+}
+
+function leave() {
+  leaving = true;
+  window.location.reload();
 }
 
 function render() {
   const on = Boolean(society);
-  $("status").textContent = on
-    ? (storage() ? "On. What it remembers is kept in this browser only." : "On, for this visit only: this browser doesn't allow storage.")
-    : "Off. Nothing is stored.";
+  const raw = on ? storedRaw() : null;
+  $("status").textContent = !on
+    ? "Off. Nothing is stored."
+    : raw
+      ? "On. What it remembers is kept in this browser only."
+      : "On, for this visit only: this browser isn't keeping it.";
   $("turnOn").hidden = on;
   $("forget").hidden = !on;
   $("responseBox").hidden = !on;
@@ -42,16 +69,18 @@ function render() {
     voiceButtons.forEach((b) => b.classList.remove("suggested"));
     return;
   }
-  const state = society.engine.getState();
   const d = society.engine.getDirectives();
-  const opened = state.steps > 0;
-  voiceButtons.forEach((b, i) => b.classList.toggle("suggested", opened && i === d.nextDoorVoice));
-  $("nextVoice").textContent = opened ? voiceNames[d.nextDoorVoice] : "none yet";
-  $("why").textContent = opened
+  voiceButtons.forEach((b, i) => b.classList.toggle("suggested", answered && i === d.nextDoorVoice));
+  $("nextVoice").textContent = answered ? voiceNames[d.nextDoorVoice] : "none yet";
+  $("why").textContent = answered
     ? (d.exploreMode ? "something far from what you have been reading" : "something close to what you have been reading")
     : "open a voice first";
-  $("density").textContent = d.density;
-  $("stored").textContent = JSON.stringify(state, null, 2);
+  $("density").textContent = answered ? d.density : "none yet";
+  let shown = "Nothing is stored in this browser.";
+  if (raw) {
+    try { shown = JSON.stringify(JSON.parse(raw), null, 2); } catch (_e) { shown = raw; }
+  }
+  $("stored").textContent = shown;
 }
 
 function start() {
@@ -60,6 +89,7 @@ function start() {
 }
 
 $("turnOn").addEventListener("click", () => {
+  if (leaving) return;
   if (!society) start();
   society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   render();
@@ -67,29 +97,37 @@ $("turnOn").addEventListener("click", () => {
 });
 
 $("forget").addEventListener("click", () => {
+  leaving = true;
   if (society) society.engine.dispatch({ type: "RESET_SOCIETY" });
   const s = storage();
   try { if (s) s.removeItem(DEFAULT_STORAGE_KEY); } catch (_e) { /* nothing stored */ }
-  // Reloading drops the layer's listeners, so nothing more is recorded.
-  window.location.reload();
+  // Reloading drops the layer's listeners; until then the guard above stops clicks.
+  leave();
 });
 
 $("makeCode").addEventListener("click", () => {
-  if (society) $("codeOut").value = society.exportSpore();
+  if (society && !leaving) $("codeOut").value = society.exportSpore();
 });
 
 $("useCode").addEventListener("click", () => {
-  if (!society) return;
+  if (!society || leaving) return;
   try {
     const imported = society.importSpore($("codeIn").value);
     // The layer saves the code but keeps its old state in memory, so reload
     // to start from what was saved. Keep it switched on.
+    leaving = true;
     const s = storage();
-    if (s) s.setItem(DEFAULT_STORAGE_KEY, JSON.stringify({ ...imported, enabled: true }));
-    window.location.reload();
+    try { if (s) s.setItem(DEFAULT_STORAGE_KEY, JSON.stringify({ ...imported, enabled: true })); } catch (_e) { /* kept for this visit only */ }
+    leave();
   } catch (_e) {
     $("codeMsg").textContent = "That code couldn't be read. Nothing was changed.";
   }
+});
+
+// Forgotten in another tab, or storage cleared: stop here too.
+window.addEventListener("storage", (ev) => {
+  if (!society || leaving) return;
+  if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) leave();
 });
 
 if (wasTurnedOn()) start();

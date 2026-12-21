@@ -8,7 +8,12 @@
 - Text goes into the page with textContent: no innerHTML, outerHTML,
   insertAdjacentHTML or document.write in the page's own script.
 - The layer starts only after the visitor turns it on, or on a later visit
-  when it was left on.
+  when it was left on, and once "Turn off and forget" is pressed no click
+  reaches it before the page reloads.
+- The page's colours follow the founder's palette rule: text is black in
+  light mode and white or light grey in dark mode, every text colour meets
+  WCAG AA contrast (4.5:1) on both grounds, the purple of focus and
+  suggestions meets 3:1, and no colour is red or blue.
 
 Written by Claude (AI), technical lead, 2026-12-21.
 """
@@ -30,6 +35,9 @@ GEMINI_SHA256 = {
 NETWORK = re.compile(r"\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|\bimport\s*\(")
 UNSAFE_HTML = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
 URL = re.compile(r"https?://[^\s\"'<>)]+")
+# Protocol-relative addresses ("//host/...") load from elsewhere too.
+PROTOCOL_RELATIVE = re.compile(r"""["'(=]\s*//[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""")
+HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 ALLOWED_URLS = {"https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/lab/living-society"}
 PAGE_FILES = ["index.html", "lab.css", "lab.js"]
 
@@ -47,6 +55,7 @@ class LivingSocietyLab(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIsNone(NETWORK.search(text))
                 self.assertEqual(set(URL.findall(text)) - ALLOWED_URLS, set())
+                self.assertIsNone(PROTOCOL_RELATIVE.search(text))
 
     def test_page_script_uses_text_only(self):
         self.assertIsNone(UNSAFE_HTML.search((LAB / "lab.js").read_text(encoding="utf-8")))
@@ -61,6 +70,115 @@ class LivingSocietyLab(unittest.TestCase):
         self.assertIn('if (!society) start();', js)
         html = (LAB / "index.html").read_text(encoding="utf-8")
         self.assertIn("Off. Nothing is stored.", html)
+
+    def test_forget_cannot_be_undone_by_a_click(self):
+        js = (LAB / "lab.js").read_text(encoding="utf-8")
+        # A capture-phase guard on the document runs before the layer's own
+        # listener and stops every click and change once the page is leaving.
+        self.assertIn('document.addEventListener("click", guard, true);', js)
+        self.assertIn('document.addEventListener("change", guard, true);', js)
+        self.assertRegex(js, r"function guard\(ev\) \{\s*if \(leaving\) \{\s*ev\.stopPropagation\(\);")
+        forget = js[js.index('$("forget").addEventListener'):]
+        forget = forget[: forget.index("});")]
+        self.assertLess(forget.index("leaving = true;"), forget.index("RESET_SOCIETY"))
+        # Forgotten in another tab: this tab reloads too.
+        self.assertIn('window.addEventListener("storage"', js)
+
+
+def _rgb(hexcode):
+    h = hexcode.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
+
+
+def _luminance(rgb):
+    def chan(c):
+        c = c / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (chan(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a, b):
+    la, lb = sorted((_luminance(_rgb(a)), _luminance(_rgb(b))), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def _hue_and_chroma(hexcode):
+    r, g, b = (c / 255 for c in _rgb(hexcode))
+    hi, lo = max(r, g, b), min(r, g, b)
+    chroma = hi - lo
+    if chroma == 0:
+        return None, 0.0
+    if hi == r:
+        hue = 60 * (((g - b) / chroma) % 6)
+    elif hi == g:
+        hue = 60 * ((b - r) / chroma + 2)
+    else:
+        hue = 60 * ((r - g) / chroma + 4)
+    return hue, chroma
+
+
+def _tokens(css):
+    """The custom properties of the light :root block and the dark one."""
+    light_block = css[css.index(":root {") : css.index("}", css.index(":root {"))]
+    dark_start = css.index("@media (prefers-color-scheme: dark)")
+    dark_block = css[css.index(":root {", dark_start) : css.index("}", css.index(":root {", dark_start))]
+    pick = lambda block: dict(re.findall(r"--([a-z0-9]+):\s*(#[0-9a-fA-F]{3,6})\s*;", block))
+    light = pick(light_block)
+    return light, {**light, **pick(dark_block)}
+
+
+TEXT_TOKENS = ("ink", "ink2", "grey")
+GROUNDS = ("stone", "paper")
+
+
+class LabPalette(unittest.TestCase):
+    def setUp(self):
+        self.css = (LAB / "lab.css").read_text(encoding="utf-8")
+        self.light, self.dark = _tokens(self.css)
+
+    def test_text_is_black_in_light_mode(self):
+        for name in TEXT_TOKENS:
+            with self.subTest(token=name):
+                self.assertEqual(_rgb(self.light[name]), (0, 0, 0))
+
+    def test_text_is_white_or_light_grey_in_dark_mode(self):
+        for name in TEXT_TOKENS:
+            with self.subTest(token=name):
+                hue, chroma = _hue_and_chroma(self.dark[name])
+                self.assertLess(chroma, 0.08)  # a grey, not a colour
+                self.assertGreater(_luminance(_rgb(self.dark[name])), 0.45)
+
+    def test_text_contrast_meets_aa_in_both_modes(self):
+        for mode, tokens in (("light", self.light), ("dark", self.dark)):
+            for text in TEXT_TOKENS:
+                for ground in GROUNDS:
+                    with self.subTest(mode=mode, text=text, ground=ground):
+                        self.assertGreaterEqual(_contrast(tokens[text], tokens[ground]), 4.5)
+
+    def test_purple_marks_meet_non_text_contrast(self):
+        for mode, tokens in (("light", self.light), ("dark", self.dark)):
+            for ground in GROUNDS:
+                with self.subTest(mode=mode, ground=ground):
+                    self.assertGreaterEqual(_contrast(tokens["purple"], tokens[ground]), 3.0)
+
+    def test_only_text_tokens_colour_text(self):
+        # Every color: declaration uses a text token or inherits.
+        for value in re.findall(r"(?<![-\w])color:\s*([^;}]+)", self.css):
+            with self.subTest(value=value):
+                self.assertIn(value.strip(), {"var(--ink)", "var(--ink2)", "var(--grey)", "inherit"})
+
+    def test_no_red_or_blue(self):
+        for code in HEX.findall(self.css):
+            hue, chroma = _hue_and_chroma("#" + code)
+            if hue is None or chroma < 0.15:
+                continue  # greys and near-greys
+            with self.subTest(colour="#" + code):
+                self.assertFalse(hue < 20 or hue > 340, "red")
+                self.assertFalse(200 <= hue < 250, "blue")
 
 
 if __name__ == "__main__":

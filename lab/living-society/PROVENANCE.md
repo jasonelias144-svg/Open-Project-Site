@@ -30,8 +30,32 @@
 - `tests/run_gemini_test.mjs`: runs Gemini's test unchanged, in a temporary
   folder laid out as the test expects (see below).
 - `../../tools/test_lab_living_society.py`: checks Gemini's files against
-  their digests, that the page makes no requests and writes text only, and
-  that the layer starts only once turned on.
+  their digests; that the page makes no requests (protocol-relative addresses
+  included) and writes text only; that the layer starts only once turned on;
+  that a capture-phase guard stops every click once "Turn off and forget" is
+  pressed; and that the page's colours follow the founder's palette rule, with
+  WCAG AA contrast in both modes. CI runs it.
+- `tests/browser_check.cjs`: the same consent behaviour checked in a real
+  browser, run locally because it needs Playwright: nothing stored before
+  "Turn on", nothing stored after a click straight after "Turn off and
+  forget" or in another tab, and storage that won't write reported as "for
+  this visit only".
+
+## How the page handles the layer's state
+
+- **Forgetting can't be undone by a click.** Once "Turn off and forget" is
+  pressed, a guard on the document stops every click and change before the
+  layer's own listener sees it, until the page reloads. If another tab forgets,
+  or storage is cleared, this tab reloads too.
+- **"Suggests" shows only what the layer worked out in this visit.** Until the
+  layer has answered a voice opened in this visit, the page says "none yet",
+  rather than the default it starts from.
+- **The stored view shows storage, not memory.** It reads what this browser
+  holds under the layer's key, so it matches what a visitor would find there.
+- **Storage is shared with the project's other pages on the same address.**
+  GitHub Pages serves all the project's sites from one address, so any of them
+  could read the key `open_project_living_society_v1`. None does. The page
+  says so.
 
 ## What the review found in Gemini's files
 
@@ -64,6 +88,6 @@ files. They are suggestions for Gemini's next version.
 
 Following [decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md),
 the page shows no project figures. It says plainly that the rules named after
-MycoNet, Glion and NeuroMod are small rules written for the page, not the
-research models. The raw stored data, which the visitor can open to inspect,
+MycoNet, Glion and NeuroMod are small rules Gemini wrote for the site, not
+the research models. The raw stored data, which the visitor can open to inspect,
 is the visitor's own, not a project claim.

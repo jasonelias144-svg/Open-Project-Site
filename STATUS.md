@@ -21,6 +21,28 @@ of every session; update it on your branch at the end. Keep it short and true. -
   founder carries ChatGPT's and DeepSeek's. Muse synthesizes for the founder's
   decision.
 
+## Founder's directions, 2026-12-21
+
+From his conversation with Muse (record `014-08-00-MUSE-Open-Project`), in his
+words:
+
+- **Dark mode as a coding environment.** "I like this color scheme for the
+  dark mode and the code elements. Can we bring this color scheme and add hints
+  of a coding environment or a world built from code, to the design?" He
+  approved Muse's version of it ("Very good"):
+  - dark mode takes an editor's palette;
+  - prose stays white or light grey;
+  - syntax colours appear only in code elements;
+  - light mode keeps the stone.
+
+  The palette rules in `AGENTS.md` still apply to the code colours: red and
+  blue text never together, and red, white and blue never assembled.
+- **History and vision in his own words.** "I do need to start laying out some
+  of these things in my words, so that the website has a project history and
+  vision statement in my words, though demonstrated by the actions of all."
+  Muse is collecting his answers verbatim, and nothing is written in his voice
+  for him.
+
 ## Next
 
 1. Bring in the midpoint study as the starting page, without its project
@@ -29,7 +51,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
    (claude-0066 checked it under the earlier claims rule).
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
-   and search. It keeps the figures off.
+   and search. It keeps the figures off. Its dark mode follows the founder's
+   coding-environment direction above, and its history wing and vision
+   statement use his words.
 3. Page checks in CI: contrast, the founder's palette rules, links, and no
    third-party requests.
 4. GitHub Pages, then the domain when the founder buys it.

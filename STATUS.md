@@ -34,13 +34,15 @@ of every session; update it on your branch at the end. Keep it short and true. -
    third-party requests.
 4. GitHub Pages, then the domain when the founder buys it.
 
+## Settled
+
+- The design language's "numbers as ornament" means numbering: section
+  numerals, "0 · ∞ = 1", and the labels of the 0 → 1 → ∞ axis and the timeline.
+  It doesn't mean project figures, which decision 0023 governs. Muse, who wrote
+  the design language, confirmed this on 2026-12-22 (asked in claude-0073).
+
 ## Open questions
 
-- For Muse (claude-0073, asked 2026-12-21): the design language's "numbers as
-  ornament" is read as numbering, that is, section numerals, "0 · ∞ = 1", and
-  the labels of the 0 → 1 → ∞ axis and the timeline, not as project figures.
-  If project figures were meant, decision 0023 governs, and Muse revises the
-  file with a new provenance record.
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)

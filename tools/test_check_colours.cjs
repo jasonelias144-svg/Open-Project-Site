@@ -176,6 +176,33 @@ test("text styled through ::first-line is a problem it can't read", async () => 
   const out = await checkPage(page(`<p class="f">First line.</p>`, `.f::first-line{color:#bbb}`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), ["unread"]);
 });
+test("thin paints count: a straight SVG line's stroke and a 1px hairline", async () => {
+  const line = await checkPage(page(`<svg width="200" height="60"><line x1="0" y1="30" x2="200" y2="30" stroke="#1f3fae" stroke-width="2"/><circle cx="100" cy="30" r="6" fill="#b3261e"/></svg>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(line), ["red, white and blue"], "a blue line under a red note");
+  const hair = await checkPage(page(`<div style="height:1px;width:200px;background:#1f3fae"></div><div style="margin-top:6px;width:40px;height:20px;background:#b3261e"></div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(hair), ["red, white and blue"]);
+});
+test("animations are finished before colours are read", async () => {
+  const out = await checkPage(page(`<div style="display:flex;gap:4px"><div class="r" style="width:60px;height:40px"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`,
+    `@keyframes k{from{background:#fff}to{background:#b3261e}}.r{animation:k 60s forwards}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["red, white and blue"], "read at its end, red, not at its start, white");
+  const endless = await checkPage(page(`<p class="e">Pulsing.</p>`, `@keyframes p{to{opacity:.2}}.e{animation:p 1s infinite}`), { views: VIEWS, states: STATES });
+  assert.ok(rules(endless).includes("unread"), "an endless one can't be settled: " + rules(endless));
+});
+test("a transparent box with a border, laid over text, is a cover", async () => {
+  const out = await checkPage(page(`<div style="position:relative"><p style="margin:0;padding:12px">Framed over.</p><div style="position:absolute;inset:0;border:8px solid #000"></div></div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["unread"]);
+});
+test("text it can't place is a problem: display: contents, form controls", async () => {
+  const contents = await checkPage(page(`<div style="display:contents;color:#bbb">Loose text.</div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(contents), ["unread"]);
+  const input = await checkPage(page(`<input value="typed" aria-label="x">`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(input), ["unread"]);
+});
+test("the scale property counts toward size on screen", async () => {
+  const out = await checkPage(page(`<p style="scale:.3;transform-origin:0 0;font-size:30px;color:#8a8e94">Scaled.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["contrast"]);
+});
 test("a bar that stays on screen is beside everything that scrolls under it", async () => {
   const body = (pos) => `<div style="position:${pos};top:0;height:20px;background:#fff"><div style="margin-left:40px;width:60px;height:20px;background:#1f3fae"></div></div>
     <div style="height:800px"></div><div style="margin-left:50px;width:60px;height:20px;background:#b3261e"></div>`;

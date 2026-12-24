@@ -10,16 +10,20 @@
  * slider, moved as a visitor moves it), and in three states: at rest, with
  * the timeline's card open (a stage focused), and with every voice
  * sounding (every voice's row and its entry in the diagram at full
- * strength at once). tools/colour_probe.js, run in the page, reads what
+ * strength at once). Before each reading, every running animation and
+ * transition is finished, so the colours are the ones the state settles
+ * at. tools/colour_probe.js, run in the page, reads what
  * the browser renders. Each piece of text: the colour of its letters and,
  * at three points across its first line, everything painted under it
  * there (from elementsFromPoint), composited bottom up over white, with
  * opacity applied by groups as browsers apply it, the saturate filters of
  * each element's ancestors applied, and every stop of a gradient tried.
  * Every colour the page paints: text, backgrounds and gradient stops,
- * borders, SVG fills and strokes, canvas pixels, and the colours of style
- * rules for other pseudo-elements (a range input's track, for instance),
- * each with its box, marking boxes that stay on screen as the page scrolls.
+ * borders (of elements and of ::before and ::after), SVG fills and strokes
+ * (a stroke's box widened by half its width, so a straight line counts),
+ * canvas pixels, and the colours of style rules for other pseudo-elements
+ * (a range input's track, for instance), each with its box, however thin,
+ * marking boxes that stay on screen as the page scrolls.
  *
  * What it checks, in every view and state:
  *
@@ -51,18 +55,24 @@
  *   reading, and the hue and chroma bounds, are this check's, not the
  *   founder's words: STATUS.md asks him which he means.
  * - **Nothing unread.** What the probe can't read is a problem, never a
- *   pass: something painted over the text; text over an SVG shape, a
+ *   pass: something painted over the text (a background, a gradient, a
+ *   border, a shape or an image); text over an SVG shape, a
  *   canvas, an image or a video; a pseudo-element painting at the text, or
  *   one whose box can't be read; a filter other than saturate; a blend
  *   mode or a backdrop filter; a gradient with a colour other than rgb()
  *   or color(srgb); an image's pixels; text in a pseudo-element, or styled
- *   through ::first-line, ::first-letter, ::marker or ::placeholder; a
- *   background image; a script error; a slider that doesn't move.
+ *   through ::first-line, ::first-letter, ::marker or ::placeholder; text
+ *   in a form control or in a display: contents element; a colour with a
+ *   component it can't read; a background image; an endless animation; a
+ *   script error; a slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); lines of text
  * after the first; the page's grain overlay (a faint noise at half
  * opacity, multiplied); anti-aliasing, text shadows and text strokes;
+ * box shadows, outlines, text decorations and border images, which are
+ * neither composited under text nor read for red and blue; borders under
+ * text, which are read for red and blue but not composited;
  * Firefox and Safari, which may render filters differently; colours as a
  * person with a colour vision deficiency sees them; and "purple mediates
  * where warm meets cool", which needs a designer's eye. Filters are
@@ -163,6 +173,17 @@ function judge(m, label) {
   return { problems, notes, left, texts: m.texts.length };
 }
 
+// Finish every running animation and transition, so the colours read are
+// the ones the state settles at; an endless one can't be settled.
+async function settle(page) {
+  return page.evaluate(() => {
+    const endless = [];
+    for (const a of document.getAnimations()) {
+      try { a.finish(); } catch (_e) { endless.push(a.animationName || a.transitionProperty || "an animation"); }
+    }
+    return endless;
+  });
+}
 async function enter(page, state) {
   if (state.enter === "card") {
     const opened = await page.evaluate(() => {
@@ -222,6 +243,8 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         const label = `${v.scheme} mode, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
+        const endless = await settle(page);
+        if (endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation: " + endless.join(", ") });
         const m = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
         if (keep) out.measured.push({ label, ...m });
         const j = judge(m, label);

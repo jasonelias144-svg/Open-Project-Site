@@ -100,9 +100,9 @@ words:
   his. As the page stands, both readings give the same answer: by those
   bounds no view paints a clear blue. The bluest paint is the timeline's
   last stage, ∞, in dark mode at ∞: a deep navy just under the bound
-  (chroma 0.074), with rose card strips able to scroll beneath it. He may
-  see that navy as blue; if so, the bound or the stage changes. (asked
-  2026-12-24)
+  (chroma 0.074). On a phone, rose card strips can scroll beneath it; on a
+  desktop the nearest red is 22px to the side. He may see that navy as
+  blue; if so, the bound or the stage changes. (asked 2026-12-24)
 
 ## Noticed
 
@@ -118,16 +118,17 @@ words:
 
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). After its first independent review it also reads
+  test-only tool). After its first two independent reviews it also reads
   covers, shapes and pseudo-elements under text, opacity as groups, sizes
-  on screen and the timeline's stickiness, and leaves out only the
-  logotype. To pass it, the page changed in seven places, each the
+  on screen, thin lines and the timeline's stickiness, settles animations
+  first, and leaves out only the logotype. To pass it, the page changed in seven places, each the
   smallest change found:
   - the timeline no longer saturates past its own colours toward ∞ (its
     spectrum stays muted; toward 0 it still greys like the rest);
   - its stages are darker, each in lightness only, so their light numbers
     reach 4.5:1 at every axis position (the warm end changed most; stage
-    014's first stop is unchanged, and it stays darker than 013);
+    014's first stop is unchanged, and on average it stays darker than
+    013);
   - the years above the timeline are grey, not faint;
   - the faint grey of the large numerals is a little darker in light mode;
   - the plates' captions are ink2, not grey;

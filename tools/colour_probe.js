@@ -23,15 +23,18 @@
   function parse(c) {
     if (!c) return null;
     c = c.trim();
+    const c0 = c;
     let m = c.match(/^rgba?\(([^)]+)\)$/);
     if (m) {
       const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(num);
-      return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1];
+      const c = [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1];
+      return c.some((x) => !Number.isFinite(x)) ? { unparsed: c0 } : c;
     }
     m = c.match(/^color\(srgb\s+([^)]+)\)$/);
     if (m) {
       const p = m[1].split(/[\s\/]+/).filter(Boolean).map(num);
-      return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+      const c = [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+      return c.some((x) => !Number.isFinite(x)) ? { unparsed: c0 } : c;
     }
     if (c === "transparent") return [0, 0, 0, 0];
     return { unparsed: c };
@@ -166,6 +169,10 @@
     const bc = parse(cs.backgroundColor);
     if (bc && (bc.unparsed || bc[3] > 0)) return true;
     if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    for (const side of ["Top", "Right", "Bottom", "Left"]) {
+      const w = num(cs["border" + side + "Width"]), bcol = parse(cs["border" + side + "Color"]);
+      if (w > 0 && cs["border" + side + "Style"] !== "none" && bcol && (bcol.unparsed || bcol[3] > 0)) return true;
+    }
     if (MEDIA.has(e.tagName)) return true;
     if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
       return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
@@ -240,9 +247,8 @@
     const text = { c: fg, groups: groupsFor(el) };
     return { pairs: combos.map((layers) => [composite(layers.concat([text])), composite(layers)]) };
   }
-  function hidden(el) {
-    const r = el.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1) return true;
+  // Not drawn at all: hidden, fully transparent, or clipped away.
+  function invisible(el) {
     if (getComputedStyle(el).visibility !== "visible") return true;
     for (const e of chain(el)) {
       const c = getComputedStyle(e);
@@ -251,6 +257,11 @@
       if (c.clip && /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(c.clip)) return true;
     }
     return false;
+  }
+  // Too small to hold readable text (one pixel or less across).
+  function tiny(el) {
+    const r = el.getBoundingClientRect();
+    return r.width <= 1 || r.height <= 1;
   }
   function textBox(el) {
     const range = document.createRange();
@@ -269,8 +280,14 @@
     }
     let s = 1;
     for (const a of chain(el)) {
-      const t = getComputedStyle(a).transform;
+      const cs = getComputedStyle(a);
+      const t = cs.transform;
       if (t && t !== "none") { const m = new DOMMatrixReadOnly(t); s *= Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      if (cs.scale && cs.scale !== "none") {
+        const v = cs.scale.split(/\s+/).map((x) => (x.endsWith("%") ? num(x) / 100 : num(x)));
+        s *= Math.sqrt(Math.abs(v[0] * (v.length > 1 ? v[1] : v[0])));
+      }
+      if (cs.zoom && num(cs.zoom) > 0 && num(cs.zoom) !== 1) s *= num(cs.zoom);
     }
     return s;
   }
@@ -289,7 +306,7 @@
 
   const elements = [...document.querySelectorAll("body *")].filter((el) =>
     !["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(el.tagName) &&
-    getComputedStyle(el).display !== "none" && !hidden(el) && !el.closest(".grain"));
+    getComputedStyle(el).display !== "none" && !invisible(el) && !el.closest(".grain"));
 
   // 1. Every colour painted, with its box in page coordinates (at the top of
   //    the page; a box that stays on screen as the page scrolls is marked,
@@ -297,7 +314,13 @@
   scrollTo(0, 0);
   for (const el of elements) {
     const cs = getComputedStyle(el);
-    const box = pageBox(el.getBoundingClientRect());
+    let box = pageBox(el.getBoundingClientRect());
+    if (el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement) && cs.stroke && cs.stroke !== "none") {
+      // A shape's box leaves out its stroke: a straight line's is zero
+      // across. Widen it by half the stroke, as drawn on screen.
+      const w = num(cs.strokeWidth) * scaleOf(el) / 2;
+      box = { left: box.left - w, top: box.top - w, right: box.right + w, bottom: box.bottom + w };
+    }
     const isStuck = stuck(el);
     const add = (role, c, b) => out.paints.push({ role, where: name(el), c, box: b || box, stuck: isStuck });
     const paint = (role, raw, b, extraAlpha = 1) => {
@@ -343,6 +366,12 @@
       const p = parse(ps.backgroundColor);
       if (p && p.unparsed) out.unread.push({ where: name(el) + pseudo, why: "background colour " + p.unparsed });
       else if (p && p[3] > 0) { const r = shown(el, [p[0], p[1], p[2], p[3] * num(ps.opacity)]); if (r) add("background", r); }
+      for (const side of ["Top", "Right", "Bottom", "Left"]) {
+        if (!(num(ps["border" + side + "Width"]) > 0) || ps["border" + side + "Style"] === "none") continue;
+        const bp = parse(ps["border" + side + "Color"]);
+        if (bp && bp.unparsed) out.unread.push({ where: name(el) + pseudo, why: "border colour " + bp.unparsed });
+        else if (bp && bp[3] > 0) { const r = shown(el, [bp[0], bp[1], bp[2], bp[3] * num(ps.opacity)]); if (r) add("border", r); }
+      }
       if (ps.backgroundImage && ps.backgroundImage !== "none") {
         const stops = stopsOf(ps.backgroundImage);
         if (!stops || /url\(/.test(ps.backgroundImage)) out.unread.push({ where: name(el) + pseudo, why: "a pseudo-element's background image or gradient" });
@@ -394,6 +423,10 @@
         if (TEXT_PSEUDO.test(sel)) { out.unread.push({ where: sel.trim(), why: "text styled through ::" + pseudo }); continue; }
         for (const h of hosts) {
           const box = pageBox(h.getBoundingClientRect()), isStuck = stuck(h);
+          const VOID = new Set(["INPUT", "IMG", "BR", "HR", "AREA", "BASE", "COL", "EMBED", "LINK", "META", "SOURCE", "TRACK", "WBR"]);
+          // Inside the host, so the host's own custom properties apply; a
+          // void element can't hold it, so beside it there.
+          (VOID.has(h.tagName) ? h.parentElement : h).appendChild(probe);
           for (const p of props) {
             const v = rule.style.getPropertyValue(p);
             probe.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
@@ -420,13 +453,20 @@
   // 2. Every piece of text, with what is behind it at three points across
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
+  const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   for (const el of elements) {
     if (scope && !el.closest(scope)) continue;
+    const where = name(el);
+    if (el.tagName === "TEXTAREA" || el.tagName === "SELECT" ||
+        (el.tagName === "INPUT" && TEXT_INPUTS.has((el.type || "").toLowerCase()) && (el.value || el.placeholder))) {
+      out.unread.push({ where, why: "text in a form control" }); continue;
+    }
     const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent)
       .join("").replace(/\s+/g, " ").trim();
     if (!own) continue;
     const cs = getComputedStyle(el);
-    const where = name(el);
+    if (cs.display === "contents") { out.unread.push({ where, text: own.slice(0, 60), why: "text in a display: contents element" }); continue; }
+    if (tiny(el)) continue; // one pixel or less: no text a visitor can read
     const col = letters(el, cs);
     if (!col || col.unparsed) { out.unread.push({ where, text: own, why: "text colour " + (col && col.unparsed) }); continue; }
     const fg = filtered(el, col);

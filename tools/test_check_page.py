@@ -249,5 +249,46 @@ class Breaks(unittest.TestCase):
         self.caught(broken("seasons and hazards.", "seasons and hazards. See Fig. 7."), "'7'")
 
 
+    # The fourth review's breaks, each passing the check before it was fixed.
+    def test_more_ways_the_head_ends(self):
+        csp = next(m for m in check_page.read(PAGE).metas if m.get("http-equiv") == "Content-Security-Policy")["content"]
+        bare = PAGE.replace('<meta http-equiv="Content-Security-Policy"', '<meta name="x"', 1)
+        for before in ("&nbsp;", "\u2003", "\x0b", "</br>", "</body>", "</html>"):
+            page = bare.replace('<meta name="referrer"', before + f'<meta http-equiv="Content-Security-Policy" content="{csp}"><meta name="referrer"', 1)
+            self.caught(page, "not in the head")
+
+    def test_a_string_in_css_after_an_escaped_quote(self):
+        self.caught(broken("</style>", '#a::before{content:"x\\""} #b::after{content:" 345 tests"}</style>'), "'345'")
+        self.caught(broken("</style>", '#a::before{content:"/*"} #b::after{content:"345 tests"}</style>'), "'345'")
+
+    def test_a_special_scheme_without_slashes(self):
+        self.caught(broken("</style>", "b{background:url(https:example.invalid/x.png)}</style>"), "without //")
+        self.caught(broken("</style>", 'b{background:url("https:\\5c host/x.png")}</style>'), "without //")
+        self.caught(broken("</script>", "a.href='http:example.invalid/';</script>"), "without //")
+        self.caught(broken("</body>", '<svg><rect fill="url(https:&#47;&#47;example.invalid/x.svg#g)"/></svg></body>'), "an address of another site in an attribute")
+
+    def test_more_ways_to_send_or_leave(self):
+        for code in ("location  ='/x'", "location\t='/x'", "location['href']='/x'", "loc\\u0061tion.href='/x'",
+                     "\\u006cocalStorage.setItem('k','v')", "self.open('/x')", "fetch ('/x')"):
+            found = check_page.problems(broken("</script>", code + ";</script>"), ALLOWED, LINKS)
+            self.assertTrue(any("a way to send, keep or leave" in p for p in found), (code, found))
+        self.caught(broken("</style>", "@\\69mport url(x.css);</style>"), "@import")
+
+    def test_every_aria_attribute_but_id_references(self):
+        for attr in ("aria-placeholder", "aria-braillelabel", "aria-rowindextext", "aria-setsize", "aria-level", "aria-rowcount"):
+            self.caught(broken("</body>", f'<span {attr}="345 bricks">x</span></body>'), "'345'")
+        self.assertEqual([p for p in check_page.problems(broken("</body>", '<span aria-labelledby="a345">x</span></body>'), ALLOWED, LINKS) if "345" in p], [])
+
+    def test_metas_by_name_property_or_itemprop(self):
+        self.caught(broken('<meta name="referrer"', '<meta name="x" property="og:description" content="345 bricks"><meta name="referrer"'), "'345'")
+        self.caught(broken('<meta name="referrer"', '<meta itemprop="description" content="345 bricks"><meta name="referrer"'), "'345'")
+
+    def test_a_cdata_section(self):
+        self.caught(broken("</body>", '<![CDATA[ <a href="https://example.invalid/">x</a> ]]></body>'), "read differently")
+
+    def test_the_svg_namespace_only_as_a_quoted_string(self):
+        self.caught(broken("</style>", "b{background:url(http://www.w3.org/2000/svg)}</style>"), "an address of another site")
+
+
 if __name__ == "__main__":
     unittest.main()

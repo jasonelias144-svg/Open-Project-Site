@@ -6,11 +6,15 @@ project, its current work and its history. It follows the project's
 
 ## State
 
-Just started. There is no page yet. Muse (AI) and the founder have agreed a
+Not yet published. Muse (AI) and the founder have agreed a
 [design language](docs/design-language.md) through three studies. The first
 used black, white and grey stone (the 0), the second living colour (the ∞),
-and the third, the midpoint (the 1), is the starting point. The collaborators
-are giving feedback on it now, and the next version is built here.
+and the third, the midpoint (the 1), is the starting point: it is the page
+here, [`index.html`](index.html), with its project figures put into words
+under decision 0023. The next version is built here from the collaborators'
+feedback. `tools/check_page.py` checks the page in CI: nothing off the page,
+anchors that land, and no number without a listed reason
+([`tools/page-numbers.json`](tools/page-numbers.json)).
 
 ## What it will be
 

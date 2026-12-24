@@ -13,4 +13,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/check_links.py
+      - run: python3 -I tools/check_page.py
       - run: python3 -B -m unittest discover -s tools

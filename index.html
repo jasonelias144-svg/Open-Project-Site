@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<!-- Packet copy 2026-12-21: Google Fonts links removed so the file makes no off-page requests. Font stacks fall back to Georgia/system-ui/ui-monospace. Production site to self-host openly licensed fonts (Claude claude-0064). -->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Open Project — the midpoint · 0 · ∞ = 1</title>
+<meta name="description" content="Homepage design study at the midpoint of two designs: stone architecture with living color. Stage 014 leads — Open Jam, Open Worlds, Glion.">
+<style>
+:root{
+  /* chromostereopsis temperature split, driven by --temp, the cube of the axis
+     position --t: ground cools toward blue and recedes; foreground warms toward
+     red and advances. The cubic keeps the resting midpoint near-neutral — at
+     --t=.5, --temp is only .125, a perceptible cool/warm difference and no more.
+     The split gathers slowly, reaches half strength near .8 on the axis, and is
+     pronounced only toward ∞. Saturation still follows --t directly, so the
+     voices keep their color at the midpoint; only the temperature is restrained. */
+  --stone:color-mix(in srgb,#e8e7e1 calc(100% - var(--temp)*72%),#c7d7ef calc(var(--temp)*72%));
+  --stone2:color-mix(in srgb,#dbd9d1 calc(100% - var(--temp)*72%),#aec3e4 calc(var(--temp)*72%));
+  --paper:color-mix(in srgb,#f6f4ef calc(100% - var(--temp)*62%),#f2d6c2 calc(var(--temp)*62%));
+  --panel:color-mix(in srgb,#efede7 calc(100% - var(--temp)*58%),#ecc9b2 calc(var(--temp)*58%));
+  /* text itself stays black (white / light grey in night mode, below):
+     the temperature lives in ground and panels, never in the letterforms,
+     so red and blue never meet as font. Purple stands between warm and
+     cool wherever they would otherwise touch. */
+  --ink:#000; --ink2:#26262a; --grey:#565a60; --faint:#8a8e94;
+  --line:color-mix(in srgb,#c2beb2 calc(100% - var(--temp)*60%),#c78f72 calc(var(--temp)*60%));
+  --line2:color-mix(in srgb,#d6d2c7 calc(100% - var(--temp)*58%),#dda98c calc(var(--temp)*58%));
+  --edge:#000; /* pure black, sparingly: the outer frame of a box only.
+     Interior hairlines stay warm and pale, so the black registers as
+     depth — a hint of shade at the edge — rather than as a grid. */
+  --night:color-mix(in srgb,#15141d calc(100% - var(--temp)*88%),#171038 calc(var(--temp)*88%));
+  --night2:color-mix(in srgb,#1d1b28 calc(100% - var(--temp)*85%),#21184a calc(var(--temp)*85%));
+  --bone:#f2f0ea; --bone-dim:#c6c4bd;
+  --amber:#9c4f16; --violet:#6a4fa3; --teal:#0d8a70; --cyan:#1b7f8c;
+  --coral:#a84a63; --rust:#b2642f; --rose:#bf5478; --sage:#75924f;
+  --purple:#6a4fa3; /* the mediator: placed between warm and cool */
+  --t:.5; /* position on the 0—∞ axis; .5 is the midpoint, 1 */
+  --temp:.125; /* temperature strength: --t cubed, set by the axis script */
+  --serif:"Newsreader",Georgia,serif;
+  --insc:"Cinzel",Georgia,serif;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --stone:color-mix(in srgb,#13151d calc(100% - var(--temp)*72%),#101a3d calc(var(--temp)*72%));
+    --stone2:color-mix(in srgb,#1a1d28 calc(100% - var(--temp)*72%),#1a2a5c calc(var(--temp)*72%));
+    --paper:color-mix(in srgb,#1e1b21 calc(100% - var(--temp)*62%),#2c1b16 calc(var(--temp)*62%));
+    --panel:color-mix(in srgb,#242129 calc(100% - var(--temp)*58%),#37221b calc(var(--temp)*58%));
+    --ink:#f5f4f0; --ink2:#dedcd6; --grey:#b9b7b1; --faint:#8f8d88;
+    --line:color-mix(in srgb,#3e3b45 calc(100% - var(--temp)*60%),#6b4636 calc(var(--temp)*60%));
+    --line2:color-mix(in srgb,#2f2c36 calc(100% - var(--temp)*58%),#53362b calc(var(--temp)*58%));
+    --edge:#d8d6d0; /* in night mode the hairline goes light grey, like the text */
+    --night:color-mix(in srgb,#0e0d18 calc(100% - var(--temp)*88%),#140f36 calc(var(--temp)*88%));
+    --night2:color-mix(in srgb,#17142a calc(100% - var(--temp)*85%),#1e1750 calc(var(--temp)*85%));
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+[id]{scroll-margin-top:92px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--stone);color:var(--ink);font-family:var(--sans);font-size:16.5px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+::selection{background:var(--purple);color:#fff}
+a{color:inherit}
+.mono{font-family:var(--mono);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase}
+.sat{filter:saturate(calc(.12 + var(--t)*1.55))}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(18px,4vw,48px)}
+h1,h2,h3{font-weight:400;margin:0}
+.deck{font-family:var(--serif);font-size:clamp(1.12rem,2.2vw,1.35rem);line-height:1.5;color:var(--ink2)}
+.marginalia{font-family:var(--serif);font-style:italic;color:var(--grey);font-size:.98rem;line-height:1.55}
+.marginalia sup{font-family:var(--mono);font-style:normal;font-size:.62rem;color:var(--grey)}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:60;opacity:.5;mix-blend-mode:multiply}
+.grain svg{width:100%;height:100%}
+/* ---------- timeline: time as the top border, spectrum muted ---------- */
+#timeline{position:sticky;top:0;z-index:50;background:var(--stone);border-bottom:1px solid var(--edge)}
+.tl-head{display:flex;justify-content:space-between;gap:16px;padding:7px clamp(14px,3vw,36px) 17px;color:var(--grey)}
+.tl-head b{color:var(--ink);font-weight:500}
+.tl-bar{position:relative;display:flex;height:26px;border-top:1px solid var(--line2)}
+.seg{position:relative;display:block;height:100%;text-decoration:none;border-right:1px solid rgba(247,245,238,.85)}
+.seg-no{position:absolute;left:5px;bottom:4px;font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;color:rgba(247,245,238,.92);font-weight:500}
+.seg .yr{position:absolute;top:-16px;transform:translateX(-50%);font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--faint)}
+.seg.inf{background:repeating-linear-gradient(115deg,var(--stone2) 0 6px,var(--line2) 6px 7px)}
+.seg.inf .seg-no{color:var(--ink2);font-size:.8rem;bottom:2px}
+.seg:hover,.seg:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;z-index:2}
+#tlPop{position:absolute;top:calc(100% + 10px);width:min(340px,calc(100vw - 28px));background:var(--paper);color:var(--ink);
+  border:1px solid var(--edge);box-shadow:0 18px 44px rgba(74,38,28,.18);padding:16px 18px 14px;z-index:55}
+#tlPop .pop-top{display:flex;justify-content:space-between;gap:12px;color:var(--grey);border-bottom:1px solid var(--line2);padding-bottom:8px}
+#tlPop #popState{color:var(--grey)}
+#tlPop h3{font-family:var(--serif);font-size:1.45rem;margin:10px 0 2px}
+#tlPop .pop-when{font-family:var(--serif);font-style:italic;color:var(--grey)}
+#tlPop p{margin:8px 0 12px;font-size:.94rem;line-height:1.55;color:var(--ink2)}
+#tlPop .pop-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line2);padding-top:10px}
+#tlPop .pop-records{font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--grey)}
+#tlPop .pop-link{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px;padding:8px 2px}
+#tlPop .pop-link:hover{text-decoration:underline}
+/* ---------- nav ---------- */
+nav.site{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 0 16px;border-bottom:1px solid var(--line)}
+.wordmark{font-family:var(--insc);font-size:1.12rem;letter-spacing:.22em;text-decoration:none;white-space:nowrap;padding:6px 0}
+.wordmark .dot{color:var(--purple)} /* a mark, not a letter: purple, between warm and cool */
+nav.site .links{display:flex;gap:clamp(14px,3vw,34px);flex-wrap:wrap;justify-content:flex-end}
+nav.site .links a{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;color:var(--ink2);padding:10px 0}
+nav.site .links a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:5px}
+/* ---------- hero: stone, with one living plate ---------- */
+.hero{position:relative;padding:clamp(44px,7vw,84px) 0 clamp(36px,5vw,60px)}
+.hero .kicker{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--grey);margin-bottom:clamp(22px,4vw,40px)}
+.hero .kicker .live{color:var(--ink)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:clamp(28px,5vw,64px);align-items:start}
+.hero h1{font-family:var(--insc);font-size:clamp(2.9rem,8.5vw,6.4rem);line-height:1.02;letter-spacing:.04em}
+.hero h1 .thin{display:block;font-family:var(--serif);font-style:italic;font-weight:300;letter-spacing:0;
+  font-size:clamp(1.7rem,4.4vw,3.1rem);color:var(--ink2);margin-top:.35em}
+.hero h1 .thin em{color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-decoration-thickness:2px;text-underline-offset:.14em}
+.hero .subject{font-family:var(--serif);font-size:clamp(1.25rem,2.6vw,1.65rem);line-height:1.45;margin:28px 0 0;max-width:34em}
+.hero .subject b{font-weight:500}
+.hero .sub{color:var(--ink2);max-width:36em;margin:16px 0 0}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
+.btn{display:inline-flex;align-items:center;font-family:var(--mono);font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;
+  padding:14px 22px;border:1px solid var(--edge);color:var(--ink);background:transparent;cursor:pointer;min-height:46px}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.solid:hover{background:var(--purple);border-color:var(--purple);color:#fff}
+.plate{background:color-mix(in srgb,var(--paper) calc(100% - var(--t)*40%),var(--night) calc(var(--t)*40%));
+  border:1px solid var(--edge);padding:14px 14px 10px;box-shadow:0 24px 50px rgba(74,38,28,.10);margin:0}
+.plate canvas{display:block;width:100%;height:340px}
+.plate .cap{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:9px;color:var(--grey)}
+.plate .cap .fig{color:var(--ink)}
+.hero .marginalia{margin-top:26px;max-width:44em}
+/* ---------- the axis: 0 — 1 — ∞ ---------- */
+.axis{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);padding:30px 0 34px}
+.axis-grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.35fr);gap:clamp(24px,5vw,64px);align-items:center}
+.axis h2{font-family:var(--serif);font-size:clamp(1.5rem,3vw,2.05rem);line-height:1.25}
+.axis h2 .eq{white-space:nowrap}
+.axis h2 .zero,.axis h2 .inf,.axis h2 .one{color:var(--ink)}
+.axis p{color:var(--ink2);margin:10px 0 0;max-width:38em}
+.axis .marginalia{margin-top:12px}
+.slider-row{display:flex;align-items:center;gap:16px}
+.slider-row .end{font-family:var(--serif);font-size:1.9rem;line-height:1;min-width:1.3em;text-align:center}
+.slider-row .end small{display:block;font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--grey);margin-top:5px}
+.slider-row .end.zero,.slider-row .end.inf{color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:48px;background:transparent;cursor:pointer;min-width:0;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,#9c4f16 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-12px;border-radius:50%;
+  background:var(--paper);border:2px solid var(--ink);box-shadow:0 2px 8px rgba(74,38,28,.25)}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,#9c4f16 100%)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.axis-read{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+#axisLabel{font-family:var(--serif);font-style:italic;font-size:1.08rem;color:var(--ink2)}
+#axisLabel b{font-style:normal;font-weight:500;color:var(--ink)}
+#axisReset{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;background:none;border:1px solid var(--line);
+  color:var(--ink2);padding:11px 15px;cursor:pointer;min-height:42px}
+#axisReset:hover{border-color:var(--ink);color:var(--ink)}
+/* ---------- plates I–III ---------- */
+.plates{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-bottom-color:var(--line);background:var(--paper);margin:clamp(36px,5vw,56px) 0 0;
+  box-shadow:0 22px 44px rgba(96,44,30,calc(.05 + var(--temp)*.09))}
+.plate-card{padding:26px 26px 22px;border-right:1px solid var(--line2);position:relative}
+.plate-card:last-child{border-right:none}
+.plate-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--vc)}
+.plate-card .p-top{display:flex;justify-content:space-between;gap:10px;color:var(--grey)}
+.plate-card .p-top .st{color:var(--ink);font-weight:500}
+.plate-card h3{font-family:var(--insc);font-size:1.85rem;letter-spacing:.05em;margin:16px 0 4px}
+.plate-card .art{height:104px;margin:14px 0 6px}
+.plate-card .art svg{width:100%;height:100%;display:block}
+.plate-card p{color:var(--ink2);margin:8px 0 16px;font-size:.98rem}
+.plate-card .spec{display:flex;justify-content:space-between;gap:14px;border-top:1px solid var(--line2);padding-top:11px}
+.plate-card .spec .k{color:var(--grey)} .plate-card .spec .v{font-family:var(--serif);font-size:1.02rem;text-align:right}
+/* ---------- sections ---------- */
+section.block{padding:clamp(56px,8vw,96px) 0}
+.sec-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-bottom:clamp(30px,4vw,48px)}
+.sec-no{font-family:var(--serif);font-style:italic;font-weight:300;font-size:clamp(2.6rem,6vw,4.4rem);line-height:.9;color:var(--faint)}
+.sec-head .mono{color:var(--grey)}
+.sec-head h2{font-family:var(--serif);font-size:clamp(1.9rem,4.4vw,3rem);line-height:1.15;margin-top:8px;max-width:18em}
+.sec-head .deck{margin-top:14px;max-width:42em}
+/* current work */
+.feature{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);border:1px solid var(--edge);border-bottom-color:var(--line);background:var(--paper);
+  box-shadow:0 22px 44px rgba(96,44,30,calc(.04 + var(--temp)*.08))}
+.feature .f-main{padding:clamp(26px,4vw,44px);border-right:1px solid var(--line2);position:relative}
+.feature .f-main::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--amber)}
+.feature .f-side{padding:clamp(26px,4vw,44px);background:var(--panel)}
+.feature h3{font-family:var(--serif);font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.15;margin:12px 0}
+.feature p{color:var(--ink2)}
+.feature .live-tag{color:var(--ink);font-weight:500}
+.specs{display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}
+.specs .k{color:var(--grey)} .specs .v{font-family:var(--serif);font-size:1.08rem;margin-top:3px;line-height:1.4}
+.voices-grid{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-top:none;background:var(--paper)}
+.vcard{padding:24px 26px 22px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);position:relative}
+.vcard::before{content:"";position:absolute;top:0;left:0;width:3px;height:100%;background:var(--vc);opacity:.85}
+.vcard:nth-child(3n){border-right:none}
+.vcard .v-top{display:flex;justify-content:space-between;gap:10px;color:var(--grey)}
+.vcard .v-top .st{color:var(--ink)}
+.vcard h3{font-family:var(--serif);font-size:1.5rem;margin:12px 0 6px}
+.vcard p{color:var(--ink2);font-size:.96rem;margin:0}
+.vcard.wide{grid-column:1/-1;border-right:none;border-bottom:none;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:26px;align-items:start}
+.rev20{margin-top:clamp(28px,4vw,44px);border:1px solid var(--edge);background:var(--panel);padding:clamp(26px,4vw,40px);
+  display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.rev20 h3{font-family:var(--serif);font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.2;margin:10px 0}
+.rev20 p{color:var(--ink2);margin:0}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"><svg><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)" opacity="0.05"/></svg></div>
+
+<!-- time itself, as the top border: logarithmic, spectrum muted to stone -->
+<header id="timeline">
+  <div class="tl-head mono">
+    <span>Open Project · the record, 2001 — ∞</span>
+    <span id="tlReadout">Coord <b>014</b> · live</span>
+    <span class="hide-s">log time · hover a stage</span>
+  </div>
+  <div class="tl-bar sat" id="tlBar" role="navigation" aria-label="Project timeline by stage, logarithmic time scale">
+    <a class="seg" style="width:43.5%;background:linear-gradient(90deg,#5b6474,#6a7185)" href="#history" data-stage="0" aria-label="Origin, 2001 — the notebook"><span class="seg-no">2001</span><span class="yr" style="left:46%">2020</span><span class="yr" style="left:88%">2025</span></a>
+    <a class="seg" style="width:7.5%;background:#6d7494" href="#history" data-stage="1" aria-label="Stage 002 — Living Codex"><span class="seg-no">002</span></a>
+    <a class="seg" style="width:3.2%;background:#7678a8" href="#history" data-stage="2" aria-label="Stage 003 — LRL formalization"><span class="seg-no">003</span></a>
+    <a class="seg" style="width:2.4%;background:#7f74b0" href="#history" data-stage="3" aria-label="Stage 004 — Living Institute and Alexander Patterns"><span class="seg-no">004</span></a>
+    <a class="seg" style="width:2.4%;background:#8a6fb0" href="#history" data-stage="4" aria-label="Stage 005 — Open Inquiry named"><span class="seg-no">005</span></a>
+    <a class="seg" style="width:2.4%;background:#966ba6" href="#history" data-stage="5" aria-label="Stage 006 — Grok reading"><span class="seg-no">006</span></a>
+    <a class="seg" style="width:2.4%;background:#a2689c" href="#history" data-stage="6" aria-label="Stage 007 — Claude reading"><span class="seg-no">007</span></a>
+    <a class="seg" style="width:2.4%;background:#ab6a90" href="#history" data-stage="7" aria-label="Stage 008 — Multi-agent audit"><span class="seg-no">008</span></a>
+    <a class="seg" style="width:2.6%;background:#b26e82" href="#history" data-stage="8" aria-label="Stage 009 — Strategy, Art of War and Peace"><span class="seg-no">009</span></a>
+    <a class="seg" style="width:3.6%;background:#bc7c84" href="#history" data-stage="9" aria-label="Stage 010 — Living Way"><span class="seg-no">010</span></a>
+    <a class="seg" style="width:4.6%;background:#c18172" href="#history" data-stage="10" aria-label="Stage 011 — Opposites V1 and V2"><span class="seg-no">011</span></a>
+    <a class="seg" style="width:5.2%;background:#c48a5e" href="#history" data-stage="11" aria-label="Stage 012 — Patterns, multiverse, TriNet"><span class="seg-no">012</span></a>
+    <a class="seg" style="width:4.8%;background:#c6954c" href="#history" data-stage="12" aria-label="Stage 013 — Quantum AI, growing architecture"><span class="seg-no">013</span></a>
+    <a class="seg now" style="width:7%;background:linear-gradient(90deg,#8a4514,#a86a24)" href="#now" data-stage="13" aria-label="Stage 014 — Parallel builds, current stage"><span class="seg-no">014</span></a>
+    <a class="seg inf" style="width:6%" href="#history" data-stage="14" aria-label="The next stage — unwritten"><span class="seg-no">∞</span></a>
+    <div id="tlPop" hidden role="status">
+      <div class="pop-top mono"><span id="popCoord"></span><span id="popState"></span></div>
+      <h3 id="popTitle"></h3>
+      <div class="pop-when" id="popWhen"></div>
+      <p id="popText"></p>
+      <div class="pop-foot"><span class="pop-records" id="popRecords"></span>
+      <a class="pop-link" id="popLink" href="#history">Open in archive →</a></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="site" aria-label="Site">
+    <a class="wordmark" href="#top">OPEN<span class="dot">·</span>PROJECT</a>
+    <div class="links">
+      <a href="#now">Current work</a>
+      <a href="#voices">Voices</a>
+      <a href="#method">Method</a>
+      <a href="#collaboration">Collaboration</a>
+      <a href="#history">History wing →</a>
+    </div>
+  </nav>
+
+  <!-- ============ HERO ============ -->
+  <div class="hero" id="top">
+    <div class="kicker mono">
+      <span>Stage 014 · December 2026 · the current stage, sounding now</span>
+      <span class="live">● Live</span>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <h1>OPEN PROJECT<span class="thin">grown in the <em>open</em>, built like a fugue.</span></h1>
+        <p class="subject">One subject — <b>opposites, patterns, inquiry</b> — taken up voice by voice: a musical partner that listens, worlds built brick by brick, a neural architecture built through version 144 and not yet planted.</p>
+        <p class="sub">A continuing, cross-disciplinary research program, made with AI collaborators and kept in the open: claims labelled as claims, checks kept beside them, corrections published. This page leads with the living work; the twenty-five years behind it have their own wing, below.</p>
+        <div class="hero-cta">
+          <a class="btn solid" href="#now">Enter stage 014 ↓</a>
+          <a class="btn" href="#history">The history wing</a>
+        </div>
+        <p class="marginalia"><sup>†</sup> The branching figure opposite is grown, not drawn — a small mycelium in charcoal, its tips lit in the voices' colors. It is seeded fresh each visit; nothing here is quite the same twice. The records, mercifully, are.</p>
+      </div>
+      <figure class="plate sat">
+        <canvas id="mycelium" aria-label="A branching mycelial figure grown in the browser, charcoal threads with colored tips"></canvas>
+        <figcaption class="cap mono"><span><span class="fig">Fig. 1</span> · the network under the floor</span><span>grown per visit</span></figcaption>
+      </figure>
+    </div>
+
+    <!-- Plates I–III -->
+    <div class="plates sat">
+      <article class="plate-card" style="--vc:var(--amber)">
+        <div class="p-top mono"><span>Plate I · leading voice</span><span class="st">● Live</span></div>
+        <h3>Open Jam</h3>
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 300 104" preserveAspectRatio="none">
+          <g stroke="#c99a80" stroke-width="1"><line x1="0" y1="22" x2="300" y2="22"/><line x1="0" y1="37" x2="300" y2="37"/><line x1="0" y1="52" x2="300" y2="52"/><line x1="0" y1="67" x2="300" y2="67"/><line x1="0" y1="82" x2="300" y2="82"/></g>
+          <path d="M0,52 C40,52 55,20 90,20 C125,20 135,84 170,84 C205,84 215,34 250,34 C272,34 288,44 300,46" fill="none" stroke="#9c4f16" stroke-width="2.5"/>
+          <g fill="currentColor"><circle cx="90" cy="20" r="3.5"/><circle cx="170" cy="84" r="3.5"/><circle cx="250" cy="34" r="3.5"/></g>
+        </svg></div>
+        <p>A musical partner that listens — guitar or piano in, drums and accompaniment that aim to follow the player's tempo, pocket, and swing.</p>
+        <div class="spec"><span class="k mono">Record</span><span class="v">014-07 · Melopoetics</span></div>
+      </article>
+      <article class="plate-card" style="--vc:var(--violet)">
+        <div class="p-top mono"><span>Plate II · worlds</span><span class="st">Building</span></div>
+        <h3>Open Worlds</h3>
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 300 104">
+          <g fill="none" stroke="#c99a80"><circle cx="150" cy="52" r="44"/><circle cx="150" cy="52" r="30"/><circle cx="150" cy="52" r="16"/></g>
+          <g stroke="#6a4fa3" stroke-width="1.6"><line x1="150" y1="52" x2="106" y2="52"/><line x1="150" y1="52" x2="182" y2="16"/><line x1="150" y1="52" x2="188" y2="78"/><line x1="150" y1="52" x2="128" y2="92"/></g>
+          <circle cx="150" cy="52" r="5" fill="#6a4fa3"/><g fill="currentColor"><circle cx="106" cy="52" r="3.5"/><circle cx="182" cy="16" r="3.5"/><circle cx="188" cy="78" r="3.5"/><circle cx="128" cy="92" r="3.5"/></g>
+        </svg></div>
+        <p>Constructed worlds with a connection protocol, so one world — Wayfarer Commons — can grow toward a federated multiverse.</p>
+        <div class="spec"><span class="k mono">Stage</span><span class="v">014 · from 012 TriNet</span></div>
+      </article>
+      <article class="plate-card" style="--vc:var(--teal)">
+        <div class="p-top mono"><span>Plate III · glia</span><span class="st">Brick 345</span></div>
+        <h3>Glion</h3>
+        <div class="art" aria-hidden="true"><svg viewBox="0 0 300 104" id="brickArt"></svg></div>
+        <p>A simulation world built brick by brick with Gemini, now being integrated into Wayfarer Commons.</p>
+        <div class="spec"><span class="k mono">Record</span><span class="v">014-04 · re-measured in the Honest Crucible</span></div>
+      </article>
+    </div>
+  </div>
+</div>
+
+<!-- ============ THE AXIS ============ -->
+<div class="axis">
+  <div class="wrap axis-grid">
+    <div>
+      <p class="mono" style="color:var(--grey);margin:0 0 10px">The design, stated as its own equation</p>
+      <h2><span class="eq"><span class="zero">0</span> · <span class="inf">∞</span> = <span class="one">1</span></span> — this page is the 1.</h2>
+      <p>One study of this homepage was pure stone: black, white, grey, a fugue in architecture — the nothing. The other was a night garden: ink-dark, every voice in living color — the infinity. This page stands at their midpoint: the stone structure kept, the color admitted where the life is. The depth between them is temperature, not ornament — the ground cools toward blue and recedes; the panels warm toward red and advance — with purple standing between them, so the warm and the cool never meet unaccompanied. The words themselves stay black throughout: color lives in the threads, the bars, and the art, never in the letterforms.</p>
+      <p class="marginalia"><sup>†</sup> That split is chromostereopsis, borrowed from Jason's fluorescent art form, where red floats in front of blue — an effect his glasses make vivid. Here it is kept to a whisper: near-neutral at rest, purple mediating between the warm foreground and the cool ground, but if you wear glasses, the panels may sit a breath in front of the page. Drag the axis most of the way toward ∞ and the whisper becomes a statement; toward 0, the stone goes neutral and flat. It returns to the midpoint when you let it — most things here do.</p>
+    </div>
+    <div>
+      <div class="slider-row">
+        <div class="end zero">0<small>stone</small></div>
+        <input type="range" id="axisSlider" min="0" max="100" value="50" step="1"
+               aria-label="Design axis: 0 is the neutral black-and-white stone design, 100 is the full-color night garden with strong warm-cool temperature depth, purple between, 50 is the near-neutral midpoint with only a perceptible cool ground and warm foreground. Text stays black, or white in night mode, at every position.">
+        <div class="end inf">∞<small>garden</small></div>
+      </div>
+      <div class="axis-read">
+        <span id="axisLabel">The midpoint — <b>1</b>. Near-neutral stone; cool ground, warm foreground, only just.</span>
+        <button id="axisReset" type="button">Return to 1</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* voices / fugue */
+.staff-box{border:1px solid var(--edge);border-bottom-color:var(--line);background:var(--paper);padding:clamp(20px,3.5vw,36px)}
+.staff-box svg{width:100%;height:auto;display:block}
+.voice-list{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-top:none;background:var(--paper)}
+button.voice{appearance:none;background:none;border:none;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);
+  text-align:left;padding:20px 22px 18px;cursor:pointer;font-family:var(--sans);color:var(--ink);position:relative;min-height:44px}
+button.voice:nth-child(3n){border-right:none}
+button.voice::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--vc);opacity:0;transition:opacity .25s}
+button.voice:hover::before,button.voice.sounding::before{opacity:1}
+button.voice.sounding{background:var(--panel)}
+button.voice .v-top{display:flex;justify-content:space-between;gap:10px;color:var(--grey)}
+button.voice .rn{font-family:var(--serif);font-style:italic;font-size:1.05rem;color:var(--ink)}
+button.voice .name{display:block;font-family:var(--serif);font-size:1.42rem;margin:8px 0 3px}
+button.voice .desc{display:block;color:var(--ink2);font-size:.93rem;line-height:1.5}
+.voice-controls{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-top:22px}
+#nowSounding{font-family:var(--serif);font-style:italic;font-size:1.1rem;color:var(--ink2)}
+#nowSounding b{font-style:normal;font-weight:500}
+/* method */
+.props{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--edge);background:var(--paper)}
+.prop{padding:clamp(24px,3.5vw,38px);border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);position:relative}
+.prop:nth-child(2n){border-right:none}
+.prop:nth-child(n+3){border-bottom:none}
+.prop .p-no{font-family:var(--insc);font-size:1.6rem;color:var(--faint)}
+.prop .mono{color:var(--grey);display:block;margin:10px 0 6px}
+.prop h3{font-family:var(--serif);font-size:1.55rem;line-height:1.2;margin-bottom:8px}
+.prop p{color:var(--ink2);margin:0}
+/* collaboration */
+.roles{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);background:var(--paper)}
+.role{padding:26px;border-right:1px solid var(--line2);position:relative}
+.role:last-child{border-right:none}
+.role::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--vc)}
+.role .mono{color:var(--grey)}
+.role h3{font-family:var(--serif);font-size:1.8rem;margin:10px 0 2px}
+.role .occ{font-family:var(--serif);font-style:italic;color:var(--grey)}
+.role p{color:var(--ink2);font-size:.96rem}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.chip{font-family:var(--mono);font-size:.66rem;letter-spacing:.11em;text-transform:uppercase;border:1px solid var(--line);
+  padding:9px 13px;color:var(--ink2);background:var(--panel)}
+/* history wing: the one dark room */
+.history{background:var(--night);color:var(--bone);padding:clamp(64px,9vw,110px) 0;position:relative;overflow:hidden;
+  border-top:3px solid var(--purple)} /* purple at the threshold, between the warm stone and the cool night */
+.history .wrap{position:relative}
+.history .sec-no{color:#a9a7a1}
+.history .sec-head .mono{color:var(--bone-dim)}
+.history .deck{color:var(--bone-dim)}
+.corner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;
+  border:1px solid var(--edge);border-bottom-color:#37315e;background:var(--night2);padding:clamp(28px,4.5vw,52px)}
+.corner .eq-big{font-family:var(--serif);font-weight:300;font-size:clamp(3.2rem,8vw,6.4rem);line-height:1;text-align:center;white-space:nowrap}
+.corner .eq-big .z,.corner .eq-big .i,.corner .eq-big .o{color:var(--bone)}
+.corner .eq-big .i{text-shadow:0 0 34px rgba(138,110,210,.55)} /* a purple halo, not a colored letter */
+.corner .eq-cap{text-align:center;color:var(--bone-dim);margin-top:14px}
+.corner h3{font-family:var(--serif);font-size:clamp(1.5rem,3vw,2rem);line-height:1.25;margin:10px 0}
+.corner p{color:var(--bone-dim)}
+.corner .mono{color:var(--bone-dim)}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--edge);border-top:none}
+.door{padding:26px;border-right:1px solid #37315e;background:rgba(30,24,64,.35)}
+.door:last-child{border-right:none}
+.door .mono{color:var(--bone-dim)}
+.door h3{font-family:var(--serif);font-size:1.45rem;margin:10px 0 6px}
+.door p{color:var(--bone-dim);font-size:.96rem;margin:0 0 14px}
+.door a{font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--bone);text-decoration:none;padding:8px 0;display:inline-block}
+.door a:hover{color:#fff;text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:5px}
+.history .marginalia{color:var(--bone-dim)}
+.history .back{margin-top:34px}
+.history .back a{font-family:var(--mono);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase;color:var(--bone);text-decoration:none;padding:10px 0;display:inline-block}
+.history .back a:hover{color:#fff;text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:5px}
+/* footer */
+footer{padding:clamp(48px,7vw,76px) 0 40px}
+.foot-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr) minmax(0,1fr);gap:clamp(28px,5vw,64px)}
+footer .wordmark{font-size:1.3rem}
+footer p{color:var(--ink2)}
+footer .mono{color:var(--grey);display:block;margin-bottom:12px}
+footer ul{list-style:none;margin:0;padding:0}
+footer li a{display:inline-block;padding:7px 0;color:var(--ink2);text-decoration:none}
+footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px}
+.foot-base{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);
+  margin-top:44px;padding-top:20px;color:var(--grey)}
+/* responsive */
+@media (max-width:900px){
+  .hero-grid,.axis-grid,.feature,.rev20,.corner{grid-template-columns:1fr}
+  .feature .f-main{border-right:none;border-bottom:1px solid var(--line2)}
+  .plates,.voices-grid,.roles,.doors{grid-template-columns:1fr}
+  .plate-card,.role,.door{border-right:none;border-bottom:1px solid var(--line2)}
+  .door{border-bottom:1px solid #37315e}
+  .plate-card:last-child,.role:last-child,.door:last-child{border-bottom:none}
+  .vcard{border-right:none}
+  .vcard.wide{grid-template-columns:1fr}
+  .voice-list{grid-template-columns:1fr 1fr}
+  button.voice:nth-child(3n){border-right:1px solid var(--line2)}
+  button.voice:nth-child(2n){border-right:none}
+  .props{grid-template-columns:1fr}
+  .prop{border-right:none}
+  .prop:nth-child(n+3){border-bottom:1px solid var(--line2)}
+  .prop:last-child{border-bottom:none}
+  .foot-grid{grid-template-columns:1fr}
+  .plate canvas{height:260px}
+  .tl-head .hide-s{display:none}
+  .seg .yr{display:none}
+  .tl-head{padding-bottom:6px}
+  .seg-no{display:none}
+  .seg:first-child .seg-no,.seg.now .seg-no,.seg.inf .seg-no{display:block}
+  nav.site{flex-direction:column;align-items:flex-start;gap:6px}
+  nav.site .links{justify-content:flex-start}
+}
+@media (max-width:520px){
+  .voice-list{grid-template-columns:1fr}
+  button.voice{border-right:none!important}
+  .specs{grid-template-columns:1fr}
+  .sec-head{grid-template-columns:1fr;gap:8px}
+}
+</style>
+
+<div class="wrap">
+  <!-- ============ I. CURRENT WORK ============ -->
+  <section class="block" id="now">
+    <div class="sec-head">
+      <div class="sec-no">I.</div>
+      <div>
+        <span class="mono">Current work · stage 014 · December 2026</span>
+        <h2>Parallel builds, one seed</h2>
+        <p class="deck">Several conversations and several voices, one stage. The same seed prompt runs through Brain, NeuroMod, and Glion, then diverges — and the builds are checked from outside: ChatGPT reviewed NeuroMod, and Claude ran each build's code against its claims. What follows is drawn from the stage-014 records themselves.</p>
+      </div>
+    </div>
+
+    <div class="feature sat">
+      <div class="f-main">
+        <span class="mono" style="color:var(--grey)">Leading voice · live on the web</span>
+        <h3>Open Jam — the listening partner</h3>
+        <p><span class="live-tag">● Live · still being tested.</span> The web prototype is live; the native app comes once the prototype is solid. Born in the Melopoetics record (014-07) as a practical application of the School of Melopoetics outside the Conservatory: an app that listens to a guitarist or pianist “noodling” and joins in — adaptive drums that follow the player's tempo, pocket, swing, quiet and waltz arrangements, and piano, harpsichord, organ, or synthesizer accompaniment, with experimental chord recognition and figured-bass inversions.</p>
+        <p>The record keeps the caveats beside the claim: synthetic tests passed, real recordings exposed room for improvement with irregular rhythms, physical microphone testing outstanding. That honesty is the house style.</p>
+        <p class="marginalia"><sup>1</sup> Built first for one guitarist noodling. The drummer is instructed to be polite about irregular rhythms.</p>
+      </div>
+      <div class="f-side">
+        <div class="specs">
+          <div><div class="k mono">Input</div><div class="v">Microphone · guitar or piano</div></div>
+          <div><div class="k mono">Accompaniment</div><div class="v">Drums, piano, harpsichord, organ, synth</div></div>
+          <div><div class="k mono">Export</div><div class="v">MIDI · transferable lessons</div></div>
+          <div><div class="k mono">Record</div><div class="v">014-07 · Melopoetics</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="voices-grid sat">
+      <article class="vcard" style="--vc:var(--violet)">
+        <div class="v-top mono"><span>Worlds, connected</span><span class="st">Current stage</span></div>
+        <h3>Open Worlds</h3>
+        <p>The world-building voice of stage 014: constructed worlds with a connection protocol, so a single world — Wayfarer Commons — can grow toward the full multiversal structure first sketched in stage 012's patterns and TriNet.</p>
+      </article>
+      <article class="vcard" style="--vc:var(--teal)">
+        <div class="v-top mono"><span>Brick by brick</span><span class="st">Brick 345 · Block 104</span></div>
+        <h3>Glion</h3>
+        <p>Built with Gemini (014-04), each brick with its own check. An outside review found some results were set by the code, and the Honest Crucible now re-measures them with the answer hidden. Codex is integrating Glion into Wayfarer Commons (014-07).</p>
+      </article>
+      <article class="vcard" style="--vc:var(--cyan)">
+        <div class="v-top mono"><span>The v144 acorn</span><span class="st">Deliberately unplanted</span></div>
+        <h3>NeuroMod · Judan</h3>
+        <p>Version 144, Judan, has 414,720,579 parameters, counted from its released weights: a measure of size, not of learning, since its weights were trained only briefly. The plan: freeze the engine, then train Judan on the project history, record by record, and let it grow (014-01, 014-02; reviewed from outside in 014-03).</p>
+      </article>
+      <article class="vcard" style="--vc:var(--coral)">
+        <div class="v-top mono"><span>Modular · local · glial</span><span class="st">Building</span></div>
+        <h3>Brain</h3>
+        <p>Lightweight local modular models with DeepSeek (014-00, 014-05): specialists spawned through a glial-selected pathway, pruned if they fail to integrate — neurogenesis as an engineering claim, with tests that can refuse it, and on the first run they did: splitting specialists made results worse.</p>
+      </article>
+      <article class="vcard" style="--vc:var(--rust)">
+        <div class="v-top mono"><span>Artificial mycelial network</span><span class="st">Brick 37</span></div>
+        <h3>Mycelia</h3>
+        <p>Designed brick by brick with DeepSeek (014-06), up to a world with terrain, seasons and hazards. On its first run, the world Bricks passed all their tests; the 3D and evolution Bricks are the map for the next stage. Intelligence modelled on the web under the forest floor, where the network is the organism.</p>
+      </article>
+      <article class="vcard" style="--vc:var(--rose)">
+        <div class="v-top mono"><span>Music · language · Wayfarer</span><span class="st">A long run</span></div>
+        <h3>Melopoetics · Wayfarer</h3>
+        <p>With Codex (014-07): figures, haiku, and the Wayfarer Commons archipelago through a run of several days — the same record that produced Open Jam.</p>
+      </article>
+      <article class="vcard wide" style="--vc:var(--sage)">
+        <div>
+          <div class="v-top mono"><span>The audit &amp; the continuity</span><span class="st">014-03 · 014-08</span></div>
+          <h3>Checked from outside, held together in the open</h3>
+        </div>
+        <p>ChatGPT audits NeuroMod's claims from outside the build; this conversation (014-08) runs the chief-of-staff work — the daily digest, the task board, and the catalogue of the records — that holds the stage together. Even this page is a record. Especially this page. <span class="marginalia"><sup>2</sup> An acorn, meanwhile, is a tree that has read the instructions and is waiting for a forest.</span></p>
+      </article>
+    </div>
+
+    <div class="rev20">
+      <div>
+        <span class="mono" style="color:var(--grey)">Complete</span>
+        <h3>A Mathematical Theory of Opposites, Revision 20</h3>
+        <p>The complete statement of the subject, dedicated to the public domain (CC0). The founding equation, 0 · ∞ = 1, does not appear in the final text; it is preserved in the <a href="#history">history wing</a>, where cornerstones belong. The mature theory stands without it. That, too, is an opposite resolving.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ II. VOICES ============ -->
+  <section class="block" id="voices" style="padding-top:0">
+    <div class="sec-head">
+      <div class="sec-no">II.</div>
+      <div>
+        <span class="mono">The voices · projects in counterpoint</span>
+        <h2>One subject, nine registers</h2>
+        <p class="deck">In a fugue, one subject is taken up voice by voice — each restating it in its own register, none merely repeating. That is literally how these records were made. On a stone score, each voice enters as its own colored thread — the names themselves in black. Select a voice to hear its entry, or sound the whole exposition.</p>
+      </div>
+    </div>
+    <div class="staff-box sat">
+      <svg id="staff" viewBox="0 0 1080 190" role="img" aria-label="Fugue diagram: nine colored entries of one subject across five staff lines"></svg>
+    </div>
+    <div class="voice-list sat" id="voiceList"></div>
+    <div class="voice-controls">
+      <span id="nowSounding">The staff is quiet. Choose a voice.</span>
+      <button class="btn solid" id="playAll" type="button">▶&nbsp; Sound the exposition</button>
+    </div>
+    <p class="marginalia" style="margin-top:20px"><sup>3</sup> Bach's Art of Fugue never specifies the instruments. Neither, on reflection, do we — the voices keep arriving in whatever register the work requires.</p>
+  </section>
+
+  <!-- ============ III. METHOD ============ -->
+  <section class="block" id="method" style="padding-top:0">
+    <div class="sec-head">
+      <div class="sec-no">III.</div>
+      <div>
+        <span class="mono">The method · Open Inquiry</span>
+        <h2>Serious study needs a discipline for being wrong in public</h2>
+        <p class="deck">Four propositions govern the work — stated plainly, so they can be tested like anything else here. The chrome is grave; the people inside are allowed to laugh.</p>
+      </div>
+    </div>
+    <div class="props">
+      <article class="prop"><div class="p-no">I</div><span class="mono">Proposition I</span>
+        <h3>Name the kind of claim</h3>
+        <p>Observation, inference, hypothesis, analogy, proposal, open question. Repetition and agreement do not promote a claim to a higher kind — however many voices sing it.</p></article>
+      <article class="prop"><div class="p-no">II</div><span class="mono">Proposition II</span>
+        <h3>Cite the source, keep the line</h3>
+        <p>Every assertion traces to a record and a line. Cleaning preserves line numbers, so a citation holds in the original and the public edition alike.</p></article>
+      <article class="prop"><div class="p-no">III</div><span class="mono">Proposition III</span>
+        <h3>Show what was claimed, and what was checked</h3>
+        <p>Record pages keep the two apart. A claim that survived checking says so; one still waiting says that too, in the same size type.</p></article>
+      <article class="prop"><div class="p-no">IV</div><span class="mono">Proposition IV</span>
+        <h3>Let the test be able to refuse</h3>
+        <p>Design checks that can reject an appealing idea — then publish the rejection. Corrections are not embarrassments; they are the method working.</p></article>
+    </div>
+    <p class="marginalia" style="margin-top:20px"><sup>4</sup> Proposition V, unwritten but observed in practice: when the audit and the author disagree, the audit gets a hearing and the author gets the last word — in that order, on the record.</p>
+  </section>
+
+  <!-- ============ IV. COLLABORATION ============ -->
+  <section class="block" id="collaboration" style="padding-top:0">
+    <div class="sec-head">
+      <div class="sec-no">IV.</div>
+      <div>
+        <span class="mono">Collaboration · roles, not occupants</span>
+        <h2>The work is made with AI collaborators, in the open</h2>
+        <p class="deck">Roles are documented separately from their occupants — occupancy is provisional, and the score outlasts any single player. The technical lead has already changed hands twice; the role didn't blink.</p>
+      </div>
+    </div>
+    <div class="roles sat">
+      <article class="role" style="--vc:var(--amber)"><span class="mono">Director</span><h3>Jason</h3>
+        <div class="occ">the subject's author</div>
+        <p>Sets the questions, holds authority over the project's purpose, people, money, accounts and outreach, and verifies claims — including claims attributed to himself.</p></article>
+      <article class="role" style="--vc:var(--cyan)"><span class="mono">Technical lead</span><h3>Claude</h3>
+        <div class="occ">current occupant</div>
+        <p>Decides technical questions, reviews and merges every pull request, and keeps the public record buildable by anyone.</p></article>
+      <article class="role" style="--vc:var(--rose)"><span class="mono">Chief of staff · continuity</span><h3>Muse</h3>
+        <div class="occ">current occupant</div>
+        <p>Memory across everything, follow-through, the daily digest, and the public interface — this page included.</p></article>
+    </div>
+    <div class="chips">
+      <span class="chip">Task board · evidence before “done”</span>
+      <span class="chip">Daily digest to all collaborators</span>
+      <span class="chip">Further voices enter as tasks require</span>
+      <span class="chip">This conversation is record 014-08</span>
+    </div>
+  </section>
+</div>
+
+<!-- ============ V. HISTORY WING — the one dark room ============ -->
+<section class="history" id="history">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">V.</div>
+      <div>
+        <span class="mono">History wing · the foundation, in its own room</span>
+        <h2>Always looking forward — from somewhere</h2>
+        <p class="deck">This wing is the somewhere: twenty-five years of record, catalogued so anyone can retrace the steps. The landing page belongs to the present tense; here, the past gets the space it deserves — the notebook, the thirteen stages, the catalogue, and the equation that started it. One dark room in a stone building: the night garden, kept where it belongs.</p>
+      </div>
+    </div>
+    <div class="corner">
+      <div>
+        <div class="eq-big"><span class="z">0</span> · <span class="i">∞</span> = <span class="o">1</span></div>
+        <div class="eq-cap mono">Cornerstone · Fig. 0 · 21 December 2001</div>
+      </div>
+      <div>
+        <span class="mono">Nothing, everything, something</span>
+        <h3>Light depends on darkness.</h3>
+        <p>The theory of opposites, first written in a notebook, twenty-five years before the catalogue that now contains it. Absent from Revision 20; present here, where it can be examined rather than merely leaned on — and where, this once, it also describes the building: the nothing of the stone design, the infinity of the garden, and the 1 you have been reading.</p>
+        <p class="marginalia"><sup>5</sup> The equation is load-bearing. Please do not lean on the infinity.</p>
+      </div>
+    </div>
+    <div class="doors">
+      <article class="door"><span class="mono">i.</span><h3>The story in seven records</h3>
+        <p>From the 2001 notebook to the present catalogue — the whole arc, told through seven documents chosen to carry it.</p>
+        <a href="#history">Enter →</a></article>
+      <article class="door"><span class="mono">ii.</span><h3>One store, many doors</h3>
+        <p>Timeline, stage atlas, catalogue search, trails — different readers, different purposes, the same records underneath, so no two views can disagree.</p>
+        <a href="#history">Enter →</a></article>
+      <article class="door"><span class="mono">iii.</span><h3>Opposites, 2001 → Rev. 20</h3>
+        <p>Follow one idea across twenty-five years of restatement — notebook to final text, where the founding equation is, pointedly, no longer inscribed.</p>
+        <a href="#history">Enter →</a></article>
+    </div>
+    <div class="back"><a href="#now">← Return to the current work</a></div>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <div class="foot-grid">
+      <div>
+        <a class="wordmark" href="#top">OPEN<span class="dot">·</span>PROJECT</a>
+        <p style="margin-top:16px">A continuing, cross-disciplinary research program, assessed as a whole, the way a fugue is heard: no single voice is the piece.</p>
+        <p class="marginalia"><sup>6</sup> Caveats kept beside claims, in the open. A cornerstone, meanwhile, need not appear in every room — that is rather the point of cornerstones.</p>
+      </div>
+      <div>
+        <span class="mono">Wings</span>
+        <ul>
+          <li><a href="#now">Current work · stage 014</a></li>
+          <li><a href="#voices">The voices</a></li>
+          <li><a href="#method">Method · Open Inquiry</a></li>
+          <li><a href="#collaboration">Collaboration</a></li>
+          <li><a href="#history">History wing</a></li>
+        </ul>
+      </div>
+      <div>
+        <span class="mono">Colophon · the midpoint</span>
+        <p>Set in Cinzel, Newsreader, and IBM Plex Mono. The structure is Jason's — <b>0</b>, the nothing: hairlines, numbers as ornament, and pure black touched in sparingly at the outer edge of a box — almost imperceptible, just enough to register depth. The color is Muse's — <b>∞</b>, the garden: one living thread per voice, a mycelium grown per visit, one dark room for the history. Between them, Jason's chromostereopsis: a cool blue ground that recedes, a warm red foreground that advances, and purple placed between them wherever they would meet — the text kept black, or white and light grey in night mode, so red and blue never arrive together as font. The page you are reading is the product: <b>1</b>.</p>
+        <p class="marginalia"><sup>7</sup> Corrections welcome. They are, in fact, the method.</p>
+      </div>
+    </div>
+    <div class="foot-base mono">
+      <span>Homepage design study — the midpoint · not yet the public site</span>
+      <span>Serious work · unserious people · jokes in the footnotes</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Glion brick specimen ---------- */
+(function(){
+  var svg=document.getElementById("brickArt"); if(!svg) return;
+  var ns="http://www.w3.org/2000/svg", cols=10, rows=4, bw=27, bh=21, gap=3, x0=6, y0=8;
+  var lit={3:1,7:1,11:1,14:1,18:1,22:1,26:1,31:1,35:1,38:1};
+  for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+    var i=r*cols+c, rect=document.createElementNS(ns,"rect");
+    var off=(r%2)?bw/2:0;
+    rect.setAttribute("x",x0+c*(bw+gap)+off-((r%2)?bw/2:0)+((r%2)?6:0));
+    rect.setAttribute("y",y0+r*(bh+gap));
+    rect.setAttribute("width",bw); rect.setAttribute("height",bh);
+    rect.setAttribute("fill",lit[i]?"#0d8a70":"none");
+    rect.setAttribute("stroke",lit[i]?"#0d8a70":"#c99a80");
+    rect.setAttribute("opacity",lit[i]?"0.9":"1");
+    svg.appendChild(rect);
+  }
+})();
+
+/* ---------- mycelium plate: charcoal threads, colored tips ---------- */
+(function(){
+  var cv=document.getElementById("mycelium"); if(!cv) return;
+  var colors=["#9c4f16","#6a4fa3","#0d8a70","#1b7f8c","#a84a63","#bf5478","#75924f"];
+  function draw(){
+    var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    cv.width=r.width*dpr; cv.height=r.height*dpr;
+    var ctx=cv.getContext("2d"); ctx.scale(dpr,dpr);
+    var W=r.width,H=r.height;
+    /* faint contour rings — the stone register */
+    var night=window.matchMedia("(prefers-color-scheme: dark)").matches;
+    ctx.strokeStyle=night?"rgba(150,140,200,.4)":"rgba(106,79,163,.30)"; ctx.lineWidth=1;
+    [46,84,126,172].forEach(function(rad){
+      ctx.beginPath(); ctx.arc(W*0.5,H*0.56,rad,0,6.29); ctx.stroke();
+    });
+    var tips=[];
+    function branch(x,y,ang,len,w,depth){
+      var steps=7, cx=x, cy=y, a=ang;
+      ctx.strokeStyle=(night?"rgba(232,228,220,":"rgba(40,26,20,")+(0.32+depth*0.09)+")";
+      ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(cx,cy);
+      for(var s=0;s<steps;s++){
+        a+=(Math.random()-0.5)*0.55;
+        cx+=Math.cos(a)*(len/steps); cy+=Math.sin(a)*(len/steps);
+        ctx.lineTo(cx,cy);
+      }
+      ctx.stroke();
+      if(depth<=0||len<14){ tips.push([cx,cy]); return; }
+      var n=Math.random()<0.72?2:3;
+      for(var k=0;k<n;k++) branch(cx,cy,a+(k-(n-1)/2)*(0.55+Math.random()*0.4),len*(0.68+Math.random()*0.14),Math.max(w*0.68,0.5),depth-1);
+    }
+    for(var s=0;s<6;s++){
+      var ang=(s/6)*Math.PI*2+Math.random()*0.5;
+      branch(W*0.5,H*0.56,ang,Math.min(W,H)*0.30,2.1,4);
+    }
+    tips.forEach(function(p,i){
+      ctx.fillStyle=colors[i%colors.length];
+      ctx.beginPath(); ctx.arc(p[0],p[1],2.4,0,6.29); ctx.fill();
+    });
+    ctx.fillStyle=night?"#f2f0ea":"#000";
+    ctx.beginPath(); ctx.arc(W*0.5,H*0.56,4,0,6.29); ctx.fill();
+  }
+  draw();
+  var rt; window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(draw,220);});
+})();
+
+/* ---------- the axis: 0 · ∞ = 1 ---------- */
+(function(){
+  var slider=document.getElementById("axisSlider"),
+      label=document.getElementById("axisLabel"),
+      reset=document.getElementById("axisReset");
+  function apply(v){
+    var t=v/100;
+    document.documentElement.style.setProperty("--t",t.toFixed(3));
+    /* temperature is the cube of the axis position: near-neutral at the
+       midpoint (temp .125), gathering slowly, half strength near .8,
+       full only at ∞ — so the strong split lives near the far end */
+    document.documentElement.style.setProperty("--temp",(t*t*t).toFixed(4));
+    if(v===50) label.innerHTML="The midpoint — <b>1</b>. Near-neutral stone; cool ground, warm foreground, only just.";
+    else if(v<18) label.innerHTML="Near <b>0</b> — the stone design. Neutral black, white, grey; temperature split refused, the page flat.";
+    else if(v<50) label.innerHTML="Stone-ward of the midpoint — structure first, the temperature split only a hint.";
+    else if(v>88) label.innerHTML="Near <b>∞</b> — the night garden. Every voice saturated; warm foreground floating over cool ground, purple between.";
+    else if(v>=72) label.innerHTML="Garden-ward — foreground warming, ground cooling, the depth now unmistakable.";
+    else label.innerHTML="Garden-ward of the midpoint — still restrained; warmth and coolness gathering toward ∞.";
+  }
+  slider.addEventListener("input",function(){apply(+slider.value);});
+  reset.addEventListener("click",function(){
+    if(reduced){slider.value=50;apply(50);return;}
+    var from=+slider.value, t0=performance.now();
+    (function step(now){
+      var p=Math.min((now-t0)/550,1), e=1-Math.pow(1-p,3);
+      var v=Math.round(from+(50-from)*e);
+      slider.value=v; apply(v);
+      if(p<1) requestAnimationFrame(step);
+    })(t0);
+  });
+  apply(50);
+})();
+
+/* ---------- timeline snapshots ---------- */
+var stages=[
+ {coord:"Origin · 2001",state:"Before the catalogue",title:"The Notebook",when:"21 December 2001",
+  text:"0 · ∞ = 1 — nothing, everything, something; light depends on darkness. The theory of opposites begins on paper, twenty-five years before the catalogue that now contains it.",records:"Pre-archive · cornerstone"},
+ {coord:"Stage 002",state:"Archive",title:"Living Codex",when:"Undated record",
+  text:"A practical handbook — seeing, accepting, and loving reality as it is — from inner practice to creation, stewardship, civilization, and continuing inquiry.",records:"Led to the Living Kernel"},
+ {coord:"Stage 003",state:"Archive",title:"LRL Formalization",when:"Anchors: August 2026 source files",
+  text:"Living Relational Language: a symbolic, relational grammar grown from the Codex, formalized through successive versions, stress-tested, and frozen as LRL-Spec 1.0.",records:"In the catalogue"},
+ {coord:"Stage 004",state:"Archive",title:"Living Institute · Patterns",when:"Anchors: August–September 2026",
+  text:"A human–synthetic research studio, and Christopher Alexander's 253 patterns traversed one by one through LRL — windows, alcoves, seats, doors, thresholds.",records:"Patterns 1–253"},
+ {coord:"Stage 005",state:"Archive",title:"Open Inquiry, Named",when:"Method dated 12 September 2026",
+  text:"The project takes its name and its discipline: claim kinds, cited sources, corrections in the open. The method every later stage is audited against.",records:"In the catalogue"},
+ {coord:"Stage 006",state:"Archive",title:"Grok Reading",when:"Around mid-September 2026",
+  text:"The corpus read from outside by another voice — the subject restated in a foreign register, disagreements kept.",records:"In the catalogue"},
+ {coord:"Stage 007",state:"Archive",title:"Claude Reading",when:"Around mid-September 2026",
+  text:"A second external reading, by the collaborator who would become technical lead. Same records, different angle.",records:"In the catalogue"},
+ {coord:"Stage 008",state:"Archive",title:"Multi-Agent Audit",when:"Around mid-September 2026",
+  text:"Several agents audit the work against each other. Agreement does not promote a claim; the audit exists to find where it breaks.",records:"In the catalogue"},
+ {coord:"Stage 009",state:"Archive",title:"Strategy · War and Peace",when:"Anchor: 27 September 2026 · mostly undated",
+  text:"Strategy principles and the Art of War and Peace pattern ledger — conflict and reconciliation read as one pattern, not two.",records:"In the catalogue"},
+ {coord:"Stage 010",state:"Archive",title:"Living Way",when:"Interleaves stage 009 · undated",
+  text:"The Living Way manuscripts: a way of living stated, revised, and reviewed from inside the strategy work running beside it.",records:"In the catalogue"},
+ {coord:"Stage 011",state:"Archive",title:"Opposites V1 / V2",when:"Late October 2026",
+  text:"The theory of opposites written as parallel manuscripts — V1 and V2 from one specification, diverging like voices. The line that ends at Revision 20.",records:"In the catalogue"},
+ {coord:"Stage 012",state:"Archive",title:"Patterns · Multiverse · TriNet",when:"Anchors from mid-November 2026",
+  text:"Patterns grow into a federated multiverse and TriNet — many worlds, one protocol for how they connect. Open Worlds descends from here.",records:"In the catalogue"},
+ {coord:"Stage 013",state:"Archive",title:"Quantum AI · Growing Architecture",when:"Late November – 2 December 2026",
+  text:"Quantum competition pivots, mid-stage, to developmental neural architecture: don't train the network — grow it. NeuroMod and Brain descend from here.",records:"In the catalogue"},
+ {coord:"Stage 014",state:"● Current stage",title:"Parallel Builds",when:"December 2026 · now",
+  text:"One seed, many builds: Open Jam live, Open Worlds, Glion at Brick 345, NeuroMod v144, Brain, Mycelia, Melopoetics — and this conversation, record 014-08.",records:"You are here"},
+ {coord:"Next",state:"Unwritten",title:"The Next Stage",when:"∞",
+  text:"Reserved. The timeline is drawn past the present on purpose: standing on the record, facing forward. This segment fills in when the work does.",records:"Nothing yet"}
+];
+(function(){
+  var bar=document.getElementById("tlBar"), pop=document.getElementById("tlPop"),
+      readout=document.getElementById("tlReadout"),
+      segs=Array.prototype.slice.call(bar.querySelectorAll(".seg"));
+  var pinned=-1;
+  function show(i){
+    var st=stages[i], seg=segs[i];
+    document.getElementById("popCoord").textContent=st.coord;
+    document.getElementById("popState").textContent=st.state;
+    document.getElementById("popTitle").textContent=st.title;
+    document.getElementById("popWhen").textContent=st.when;
+    document.getElementById("popText").textContent=st.text;
+    document.getElementById("popRecords").textContent=st.records;
+    document.getElementById("popLink").setAttribute("href", i===13?"#now":"#history");
+    readout.innerHTML="Coord <b>"+st.coord.replace("Stage ","").replace("Origin · ","")+"</b>"+(i===13?" · live":"");
+    pop.hidden=false;
+    var barR=bar.getBoundingClientRect(), segR=seg.getBoundingClientRect();
+    var left=segR.left-barR.left+segR.width/2-pop.offsetWidth/2;
+    left=Math.max(8,Math.min(left,barR.width-pop.offsetWidth-8));
+    pop.style.left=left+"px";
+  }
+  function hide(){ if(pinned<0){ pop.hidden=true; readout.innerHTML="Coord <b>014</b> · live"; } }
+  segs.forEach(function(seg,i){
+    seg.addEventListener("mouseenter",function(){show(i);});
+    seg.addEventListener("focus",function(){show(i);});
+    seg.addEventListener("mouseleave",hide);
+    seg.addEventListener("blur",hide);
+    seg.addEventListener("click",function(e){
+      if(window.matchMedia("(hover: none)").matches && pinned!==i){
+        e.preventDefault(); pinned=i; show(i);
+      }
+    });
+  });
+  document.addEventListener("click",function(e){
+    if(pinned>=0 && !bar.contains(e.target)){ pinned=-1; pop.hidden=true; }
+  });
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){ pinned=-1; pop.hidden=true; }
+  });
+})();
+
+/* ---------- voices: staff, entries, sound ---------- */
+var voices=[
+ {rn:"I",name:"Open Jam",reg:"The listening partner · live",color:"#9c4f16",semis:0,
+  desc:"hears guitar or piano and joins in — drums and accompaniment that follow the player"},
+ {rn:"II",name:"Open Worlds",reg:"Worlds, connected",color:"#6a4fa3",semis:7,
+  desc:"constructed worlds and the protocol that lets one world grow into many"},
+ {rn:"III",name:"Glion",reg:"Brick by brick · Brick 345",color:"#0d8a70",semis:-5,
+  desc:"a simulation world built brick by brick, being integrated with Wayfarer Commons"},
+ {rn:"IV",name:"NeuroMod",reg:"The v144 acorn",color:"#1b7f8c",semis:12,
+  desc:"architecture frozen at version 144; the plan is for Judan to learn from the history"},
+ {rn:"V",name:"Brain",reg:"Modular, local, glial",color:"#a84a63",semis:5,
+  desc:"lightweight specialists spawned, selected, and pruned — neurogenesis, tested"},
+ {rn:"VI",name:"Mycelia",reg:"Artificial mycelial network",color:"#b2642f",semis:-12,
+  desc:"intelligence modelled on the network under the forest floor, built brick by brick"},
+ {rn:"VII",name:"Melopoetics",reg:"Music, language, Wayfarer",color:"#bf5478",semis:7,
+  desc:"figures and haiku, a long world run — and the record Open Jam came from"},
+ {rn:"VIII",name:"Open Inquiry",reg:"The method itself",color:"#75924f",semis:-5,
+  desc:"how the work was done, kept so others can inspect and reproduce it"},
+ {rn:"IX",name:"Opposites, Rev. 20",reg:"Complete, unpublished",color:"#8a7a52",semis:0,
+  desc:"the theory complete, CC0 — the subject, stated at full length"}
+];
+(function(){
+  var list=document.getElementById("voiceList"),
+      nowEl=document.getElementById("nowSounding"),
+      staff=document.getElementById("staff"),
+      ns="http://www.w3.org/2000/svg";
+  /* staff lines */
+  for(var l=0;l<5;l++){
+    var line=document.createElementNS(ns,"line");
+    line.setAttribute("x1",0);line.setAttribute("x2",1080);
+    line.setAttribute("y1",45+l*25);line.setAttribute("y2",45+l*25);
+    line.setAttribute("stroke","#c99a80");line.setAttribute("stroke-width","1");
+    staff.appendChild(line);
+  }
+  var noteOff=[0,7,12,10,7,3,5,7,0];
+  var entries=voices.map(function(v,i){
+    var g=document.createElementNS(ns,"g");
+    var x0=30+i*112, baseY=145-((i%3)*25);
+    var path=document.createElementNS(ns,"path"), d="";
+    noteOff.forEach(function(n,k){
+      var x=x0+k*11, y=baseY-n*2.1;
+      d+=(k===0?"M":"L")+x+","+y.toFixed(1)+" ";
+      var c=document.createElementNS(ns,"circle");
+      c.setAttribute("cx",x);c.setAttribute("cy",y.toFixed(1));c.setAttribute("r","3.4");
+      c.setAttribute("fill",v.color); g.appendChild(c);
+    });
+    path.setAttribute("d",d);path.setAttribute("fill","none");
+    path.setAttribute("stroke",v.color);path.setAttribute("stroke-width","1.6");
+    path.setAttribute("opacity",".55");
+    g.insertBefore(path,g.firstChild);
+    var t=document.createElementNS(ns,"text");
+    t.setAttribute("x",x0);t.setAttribute("y",182);
+    t.setAttribute("font-family","IBM Plex Mono, monospace");t.setAttribute("font-size","11");
+    t.setAttribute("letter-spacing","2");t.setAttribute("fill",window.matchMedia("(prefers-color-scheme: dark)").matches?"#c6c4bd":"#000");
+    t.textContent=v.rn; g.appendChild(t);
+    g.setAttribute("opacity",".45");
+    staff.appendChild(g);
+    return g;
+  });
+  var audioCtx=null;
+  function ensureAudio(){
+    if(!audioCtx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) audioCtx=new AC(); }
+    if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function playSubject(semis,delay){
+    var ctx=ensureAudio(); if(!ctx) return;
+    var base=196*Math.pow(2,semis/12);
+    var durs=[.42,.42,.42,.42,.84,.42,.42,.84,1.4], t=ctx.currentTime+(delay||0);
+    noteOff.forEach(function(n,i){
+      var f=base*Math.pow(2,n/12);
+      [1,2].forEach(function(harm){
+        var o=ctx.createOscillator(),g=ctx.createGain();
+        o.type=harm===1?"sine":"triangle"; o.frequency.value=f*harm;
+        var peak=harm===1?.15:.04;
+        g.gain.setValueAtTime(0,t);
+        g.gain.linearRampToValueAtTime(peak,t+.04);
+        g.gain.exponentialRampToValueAtTime(.0001,t+durs[i]);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t+durs[i]+.05);
+      });
+      t+=durs[i]*.92;
+    });
+  }
+  var rows=voices.map(function(v,i){
+    var b=document.createElement("button");
+    b.type="button"; b.className="voice"; b.style.setProperty("--vc",v.color);
+    b.setAttribute("aria-label","Voice "+v.rn+": "+v.name+" — "+v.reg+". Hear its entry.");
+    b.innerHTML='<span class="v-top"><span class="rn">'+v.rn+'.</span><span class="mono">'+v.reg+'</span></span>'+
+      '<span class="name">'+v.name+'</span><span class="desc">'+v.desc+'</span>';
+    b.addEventListener("click",function(){soundVoice(i,0);});
+    list.appendChild(b);
+    return b;
+  });
+  function soundVoice(i,delay){
+    rows.forEach(function(r,j){r.classList.toggle("sounding",j===i);});
+    entries.forEach(function(g,j){g.setAttribute("opacity",j===i?"1":".45");});
+    var v=voices[i];
+    nowEl.innerHTML="Voice "+v.rn+" — <b>"+v.name+"</b> · "+v.reg;
+    playSubject(v.semis,delay);
+  }
+  var playBtn=document.getElementById("playAll");
+  playBtn.addEventListener("click",function(){
+    ensureAudio();
+    playBtn.disabled=true; playBtn.textContent="♪ Sounding…";
+    voices.forEach(function(v,i){
+      setTimeout(function(){soundVoice(i,0);}, i*1150);
+    });
+    setTimeout(function(){
+      playBtn.disabled=false; playBtn.innerHTML="▶&nbsp; Sound the exposition";
+      nowEl.innerHTML="Nine voices, one subject — <b>the exposition</b>.";
+    }, voices.length*1150+600);
+  });
+})();
+})();
+</script>
+</body>
+</html>

@@ -101,7 +101,7 @@ class Breaks(unittest.TestCase):
                        "location.href='/x'", "location='/x'", "new RTCPeerConnection()", "new Worker('w.js')"):
             self.caught(broken("</script>", sender + ";</script>"), "a way to send, keep or leave")
         self.caught(broken('<meta name="referrer"', '<meta http-equiv="refresh" content="0;url=/x"><meta name="referrer"'),
-                    'http-equiv="refresh"')
+                    "a meta http-equiv other than the policy: refresh")
         self.caught(broken("</body>", '<object data="/x"></object></body>'), "<object")
 
     def test_the_first_attribute_value_counts(self):
@@ -136,6 +136,57 @@ class Breaks(unittest.TestCase):
     def test_anchors_however_quoted(self):
         self.caught(broken("</body>", "<a href=#nowhere>x</a></body>"), "which no element is")
         self.caught(broken("</body>", "<a href='#nowhere'>x</a></body>"), "which no element is")
+
+    def test_the_head_ends_where_a_browser_ends_it(self):
+        # An element or text before the policy ends the head, so a browser
+        # puts the policy in the body and ignores it.
+        csp = next(m for m in check_page.read(PAGE).metas if m.get("http-equiv") == "Content-Security-Policy")["content"]
+        bare = PAGE.replace('<meta http-equiv="Content-Security-Policy"', '<meta name="x"', 1)
+        for before in ("<div></div>", "x", "<svg></svg>"):
+            page = bare.replace('<meta name="referrer"', before + f'<meta http-equiv="Content-Security-Policy" content="{csp}"><meta name="referrer"', 1)
+            self.caught(page, "not in the head")
+        page = bare.replace('<meta name="referrer"', f'<noscript><meta http-equiv="Content-Security-Policy" content="{csp}"></noscript><meta name="referrer"', 1)
+        self.caught(page, "not in the head")
+        self.caught(broken('<meta name="referrer" content="no-referrer">', '<noscript><meta name="referrer" content="no-referrer"></noscript>'), "no-referrer")
+
+    def test_the_policy_split_as_a_browser_splits_it(self):
+        self.caught(broken("default-src 'none'", "default-src&#160;'none'"), "not a directive name a browser reads")
+
+    def test_any_refresh(self):
+        for markup in ("<meta http-equiv='refresh' content='1;url=/x'>", '<meta http-equiv = "refresh" content="1">',
+                       '<meta http-equiv="&#114;efresh" content="1">'):
+            self.caught(broken('<meta name="referrer"', markup + '<meta name="referrer"'), "other than the policy: refresh")
+
+    def test_inline_handlers_and_svg_animation(self):
+        self.caught(broken("</body>", '<a href="#now" onclick="this.href=&quot;http:&#47;&#47;example.invalid/&quot;">x</a></body>'), "an inline handler")
+        self.caught(broken("</body>", '<svg><a href="#now"><set attributeName="href" to="http:&#47;&#47;example.invalid/"/>x</a></svg></body>'), "an SVG animation element")
+
+    def test_scripts_and_styles_as_the_parser_ends_them(self):
+        self.caught(broken("</body>", '<script>document.title="345";</script ></body>'), "'345'")
+        self.caught(broken("</body>", '<script>var r=/"/; document.title="Records 345";</script></body>'), "'345'")
+
+    def test_every_string_in_css(self):
+        for css in ('.x::after{content:"" "345"}', '.x::after{content:open-quote "345"}', '.x::after{CONTENT:"345"}',
+                    '.x::after{content:/**/"345"}', ':root{--n:"345 tests"}'):
+            self.caught(broken("</style>", css + "</style>"), "'345'")
+        self.caught(broken("</body>", '<span style="--n:\'480 tests\'">x</span></body>'), "'480'")
+
+    def test_escapes_in_style_attributes_and_continuations(self):
+        self.caught(broken("</body>", '<span style="background:url(\'http:\\2f\\2f example.invalid/x.png\')">x</span></body>'), "an address of another site")
+        self.caught(broken("</style>", 'b{background:url("http:\\2f\t\\2f example.invalid/x.png")}</style>'), "an address of another site")
+        self.caught(broken("</script>", 'var u="http:/\\\n/example.invalid/";</script>'), "an address of another site")
+
+    def test_more_shown_numbers(self):
+        for markup in ('<input value="345 tests">', '<span aria-valuenow="345">x</span>', '<span aria-roledescription="345 bricks">x</span>'):
+            self.caught(broken("</body>", markup + "</body>"), "'345'")
+        self.caught(broken('<meta name="referrer"', '<meta property="og:title" content="377 of 480"><meta name="referrer"'), "'377'")
+
+    def test_anchors_to_hidden_ids_do_not_land(self):
+        self.caught(broken("</body>", '<template><p id="ghost"></p></template><a href="#ghost">x</a></body>'), "which no element is")
+        self.caught(broken("</body>", '<noscript><p id="ghost2"></p></noscript><a href="#ghost2">x</a></body>'), "which no element is")
+
+    def test_comment_forms_read_differently(self):
+        self.caught(broken("</body>", '<!--> <a href="http:&#47;&#47;example.invalid/">x</a> --></body>'), "comment form")
 
     def test_another_link_element(self):
         self.caught(broken("</head>", '<link rel="dns-prefetch" href="/x"></head>'), "a <link> other than the empty icon")

@@ -18,6 +18,7 @@
     {"pattern": "\\bCC0\\b", "kind": "name", "why": "the licence's name"},
     {"pattern": "Christopher Alexander's 253 patterns|Patterns 1–253", "kind": "outside fact", "why": "the patterns of a published book and their numbers, not a project figure"},
     {"pattern": "Version 144, Judan, as released, has 414,720,579 parameters", "kind": "architectural specification", "why": "NeuroMod v144's parameter count, counted from the released weights (NeuroMod #51) and listed in the handbook's STATUS under 'Figures verified under decision 0023'; decision 0023 quotes the founder: such numbers 'should be visible'"},
-    {"pattern": "Design axis: 0 is the neutral|, 100 is the full-color|, 50 is the near-neutral", "kind": "numbering", "why": "the design slider's scale (0 to 100), read aloud from its label: the page's own control, not a project figure"}
+    {"pattern": "Design axis: 0 is the neutral|, 100 is the full-color|, 50 is the near-neutral", "kind": "numbering", "why": "the design slider's scale (0 to 100), read aloud from its label: the page's own control, not a project figure"},
+    {"pattern": "^50$", "in": "input", "kind": "numbering", "why": "the design slider's starting value, the midpoint of its 0 to 100 scale: the page's own control, not a project figure"}
   ]
 }

@@ -259,12 +259,14 @@ class Breaks(unittest.TestCase):
 
     def test_a_string_in_css_after_an_escaped_quote(self):
         self.caught(broken("</style>", '#a::before{content:"x\\""} #b::after{content:" 345 tests"}</style>'), "'345'")
-        self.caught(broken("</style>", '#a::before{content:"/*"} #b::after{content:"345 tests"}</style>'), "'345'")
+        self.caught(broken("</style>", '#a::before{content:"/*"} #b::after{content:"345 tests"} /* end */</style>'), "'345'")
 
     def test_a_special_scheme_without_slashes(self):
         self.caught(broken("</style>", "b{background:url(https:example.invalid/x.png)}</style>"), "without //")
         self.caught(broken("</style>", 'b{background:url("https:\\5c host/x.png")}</style>'), "without //")
         self.caught(broken("</script>", "a.href='http:example.invalid/';</script>"), "without //")
+
+    def test_an_address_in_any_attribute_decoded(self):
         self.caught(broken("</body>", '<svg><rect fill="url(https:&#47;&#47;example.invalid/x.svg#g)"/></svg></body>'), "an address of another site in an attribute")
 
     def test_more_ways_to_send_or_leave(self):
@@ -288,6 +290,27 @@ class Breaks(unittest.TestCase):
 
     def test_the_svg_namespace_only_as_a_quoted_string(self):
         self.caught(broken("</style>", "b{background:url(http://www.w3.org/2000/svg)}</style>"), "an address of another site")
+
+
+    # The fifth review's.
+    def test_strings_inside_a_template(self):
+        self.caught(broken("</script>", 'el.textContent = `${ok ? "all 480 tests passed" : "some failed"}`;</script>'), "'480'")
+        self.caught(broken("</script>", 'x = `${1 ? "345 bricks" : ""}`;</script>'), "'345'")
+
+    def test_more_location_forms(self):
+        for code in ('location += "#now"', 'location?.assign("#now")'):
+            self.caught(broken("</script>", code + ";</script>"), "a way to send, keep or leave")
+
+    def test_speculation_rules(self):
+        self.caught(broken("</body>", '<script type="speculationrules">{"prefetch":[{"source":"list","urls":["/x"]}]}</script></body>'), "speculationrules")
+
+    def test_honest_edits_the_check_allows(self):
+        # An inline SVG's namespace, a single-quoted one in a script, and prose
+        # with a colon are not addresses of other sites.
+        for page in (broken("</body>", '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></body>'),
+                     broken("</script>", "var n='http://www.w3.org/2000/svg';</script>"),
+                     broken("seasons and hazards.", "seasons and hazards. File: the record.")):
+            self.assertEqual([p for p in check_page.problems(page, ALLOWED, LINKS) if "address" in p], [])
 
 
 if __name__ == "__main__":

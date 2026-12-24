@@ -27,11 +27,13 @@ ways a page could reach elsewhere or show a figure. What it checks:
   of another site appears, in any case or scheme, protocol-relative, with a
   scheme browsers treat as special but no // (https:host), or starting with
   a backslash. The SVG namespace is allowed only as a quoted string, as the
-  page's scripts name it. No way listed in SENDERS to send, keep or leave,
+  page's scripts name it, or as the whole value of an attribute (xmlns). No
+  way listed in SENDERS to send, keep or leave,
   in the page as written or in its scripts and styles once read, with any
   space before a bracket closed up; in scripts, no open() (alone or on
   self, top, parent, frames, globalThis or window), no location looked into
-  or assigned, and no ["location"]; the one `<link>` is the empty icon.
+  (also with ?.) or assigned (also with += and the like), and no
+  ["location"]; no speculation rules; the one `<link>` is the empty icon.
 - **Anchors land.** Every link to "#id" names an element on the page
   (not one inside template or noscript).
 - **No numbers by default** (decision 0023). Every number in the page's
@@ -61,7 +63,10 @@ Limits, which review covers instead:
   built in a script string, and an address or name a script builds from
   parts are not seen; nor is a code value below 100 in a script string.
 - Its reader of script strings takes a regular expression after `)` as a
-  division, so a string after one can be misread.
+  division, so a string after one can be misread; it reads the strings in a
+  template's ${...} parts one level of braces deep.
+- A script string shaped like a colour ("#345") is a code value, like a
+  number below 100, and is not read as words.
 - Numbers are checked against patterns, so an allowed kind (a stage number,
   say) can appear anywhere its pattern matches; where they may appear is
   review's to judge.
@@ -102,7 +107,7 @@ SENDERS = ("fetch(", "xmlhttprequest", "websocket", "eventsource", "sendbeacon",
            "indexeddb", "document.cookie", "postmessage", "@import", "window.open",
            "location.", "location=", "location =", "rtcpeerconnection", "rtcdatachannel",
            "worker(", "serviceworker", "<iframe", "<frame", "<object", "<embed", "<form",
-           "<portal", "<base", "srcdoc", "ping=", "javascript:", "vbscript:")
+           "<portal", "<base", "srcdoc", "ping=", "javascript:", "vbscript:", "speculationrules")
 # Where a browser's head can hold elements; anything else ends it.
 HEAD_TAGS = {"html", "head", "base", "link", "meta", "noframes", "script", "style", "template", "title"}
 SVG_ANIMATION = {"set", "animate", "animatemotion", "animatetransform", "discard"}
@@ -217,7 +222,8 @@ def scripts(text):
 
 def strings(code):
     """Every string literal in a script, double, single or template
-    quoted, with a template's ${...} parts left out; comments and regular
+    quoted, with a template's ${...} parts read for strings of their own
+    (one level of braces); comments and regular
     expressions are stepped over (a regular expression is told from a
     division by what comes before it)."""
     out, i, prev = [], 0, ""
@@ -237,6 +243,9 @@ def strings(code):
                 j += 2 if code[j] == "\\" else 1
             body = code[i + 1: j]
             out.append(re.sub(r"\$\{[^}]*\}", " ", body) if c == "`" else body)
+            if c == "`":  # the strings inside a template's ${...} parts too
+                for part in re.findall(r"\$\{([^}]*)\}", body):
+                    out.extend(strings(part))
             i, prev = j + 1, '"'
             continue
         if c == "/" and re.search(r"(^|[(,=:\[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$", prev[-12:]):
@@ -339,7 +348,7 @@ def problems(text, allowed, links=()):
     # The SVG namespace names and loads nothing; it is allowed only as a
     # quoted string, as the page's scripts write it.
     quoted_ns = '"' + SVG_NS + '"'
-    rest = text.replace(quoted_ns, '""')
+    rest = text.replace(quoted_ns, '""').replace("'" + SVG_NS + "'", "''")
     # Every address an attribute holds, as the browser decodes it.
     for tag, attr, value in r.urls:
         if value.startswith("#"):
@@ -357,7 +366,7 @@ def problems(text, allowed, links=()):
         out.append("a comment form browsers and Python's parser read differently")
     # Anywhere else: in the text, and in scripts and styles once read.
     hidden = "\n".join(unescaped(c) for c in r.scripts + r.styles)
-    for addr in sorted(set(ADDRESS.findall(rest)) | set(ADDRESS.findall(hidden.replace(quoted_ns, '""')))):
+    for addr in sorted(set(ADDRESS.findall(rest)) | set(ADDRESS.findall(hidden.replace(quoted_ns, '""').replace("'" + SVG_NS + "'", "''")))):
         if addr not in listed:
             out.append(f"an address of another site: {addr}")
         elif not (rest.count(addr) == rest.count(f'href="{addr}"') == r.links.count(addr)):
@@ -365,11 +374,13 @@ def problems(text, allowed, links=()):
     # Every attribute's value, as the parser decodes it, holds no address of
     # another site either.
     for value in r.values:
+        if value == SVG_NS:  # xmlns on an inline <svg>, which names and loads nothing
+            continue
         for addr in ADDRESS.findall(value):
             if addr not in listed:
                 out.append(f"an address of another site in an attribute: {addr}")
-    for t in (rest, hidden, "\n".join(r.values)):
-        for m in re.finditer(r"(?i)\b(?:https?|wss?|ftp|file):(?!//)", t):
+    for t in (rest, hidden, "\n".join(v for v in r.values if v != SVG_NS)):
+        for m in re.finditer(r"(?i)\b(?:https?|wss?|ftp|file):(?!//)(?=[^\s\"'<>])", t):
             out.append(f"an address of another site without //: {t[m.start():m.start() + 40]!r}")
     if re.search(r"(?i)[\"'=(]\s*/?\\", rest) or re.search(r"(?i)[\"'=(]\s*/?\\", hidden):
         out.append("an address starting with a backslash, which a browser reads as another site")
@@ -382,7 +393,7 @@ def problems(text, allowed, links=()):
             if sender in low:
                 out.append(f"a way to send, keep or leave: {sender}")
     for code in r.scripts:
-        if re.search(r"(?<![\w$])location\s*(?:[.\[]|=(?!=))|(?<![\w$.])open\s*\(|\[\s*[\"'`]location[\"'`]\s*\]"
+        if re.search(r"(?<![\w$])location\s*(?:\?\.|[.\[]|(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?!=))|(?<![\w$.])open\s*\(|\[\s*[\"'`]location[\"'`]\s*\]"
                      r"|\b(?:self|top|parent|frames|globalThis|window)\s*\.\s*open\s*\(", unescaped(code)):
             out.append("a way to send, keep or leave: open() or [\"location\"]")
     for tag, attr, value in r.urls:

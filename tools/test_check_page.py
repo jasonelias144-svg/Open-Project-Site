@@ -311,6 +311,16 @@ class Breaks(unittest.TestCase):
         self.caught(broken("</script>", "var t = `${{a: `480 here`}.a}`;</script>"), "'480'")
         self.assertEqual(check_page.strings("`a ${x ? `b ${'c'}` : \"d\"} e`"), ["a   e", "b  ", "c", "d"])
 
+    def test_a_regular_expression_inside_a_template_part(self):
+        # A quote or a slash in a regular expression inside ${...} doesn't
+        # end the template early, and the template's own text is read.
+        for rx in ("/'/g", '/"/g', "/\\//g", "/[`]/g", "/}/g"):
+            self.caught(broken("</script>", f"var t = `${{s.replace({rx}, '-')}}: 377 of 480 tests passed`;</script>"), "'480'")
+        self.assertEqual(check_page.strings("`${a / 2} b ${c.match(/'/)} d`"), ["  b   d"])
+
+    def test_a_comment_opener_in_a_script(self):
+        self.caught(broken("</script>", "var x = 1; <!-- y\n</script>"), "<!-- in a script")
+
     def test_ways_to_send_where_they_can_run(self):
         # In a tag, an attribute that is not words, a script or a style.
         for page in (broken("</body>", '<a href="javascript:void 0">x</a></body>'),
@@ -337,6 +347,10 @@ class Breaks(unittest.TestCase):
                                                  ALLOWED, LINKS), [], words)
             self.assertEqual(check_page.problems(broken("</body>", f'<span title="{words}"></span></body>'),
                                                  ALLOWED, LINKS), [], words)
+        # Words a script or style shows, and an input's value, are still matched.
+        for page in (broken("</script>", 'var w = "Each record has a location.";</script>'),
+                     broken("</body>", '<input type="submit" value="JavaScript: nothing else"></body>')):
+            self.caught(page, "a way to send, keep or leave")
 
 
 if __name__ == "__main__":

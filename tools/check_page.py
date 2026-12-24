@@ -31,8 +31,9 @@ ways a page could reach elsewhere or show a figure. What it checks:
   way listed in SENDERS to send, keep or leave, in a start tag (its name
   and attribute names), in the value of an attribute not shown as words, or
   in the page's scripts and styles once read, with any space before a
-  bracket closed up (the words a reader sees may name these: "JavaScript:",
-  "a location."); in scripts, no open() (alone or on
+  bracket closed up. The page's text and the attributes shown as words may
+  name these ("JavaScript:", "a location."); words a script or style shows,
+  and an input's value, may not. in scripts, no open() (alone or on
   self, top, parent, frames, globalThis or window), no location looked into
   (also with ?.) or assigned (also with += and the like), and no
   ["location"]; no speculation rules; the one `<link>` is the empty icon.
@@ -57,7 +58,10 @@ Limits, which review covers instead:
 - It reads the page as Python's HTML parser does. Markup written so that a
   browser builds the page differently from that parser is left to review
   (and, for loads, to the policy). It refuses the comment forms the two are
-  known to read differently (`<!-->`, `<!--->`, `--!>`, and any `<![`).
+  known to read differently (`<!-->`, `<!--->`, `--!>`, and any `<![`), and
+  `<!--` inside a script. Text such as `<p>` inside an SVG or MathML
+  `title` or `textarea`, which a browser can read as markup where this
+  parser reads text, is left to review.
 - It reads text, not the page as it runs: a number the script computes or
   shows as a numeric literal, a number written as words, a number the
   browser makes (list numbering, CSS counters, `attr()`), digits split
@@ -66,8 +70,8 @@ Limits, which review covers instead:
   parts are not seen; nor is a code value below 100 in a script string.
 - Its reader of script strings takes a regular expression after `)` as a
   division, so a string after one can be misread. It reads the strings in a
-  template's ${...} parts, templates inside them included; a regular
-  expression with a brace inside a ${...} part can end the part early.
+  template's ${...} parts, templates and regular expressions inside them
+  included.
 - A script string shaped like a colour ("#345") is a code value, like a
   number below 100, and is not read as words.
 - Numbers are checked against patterns, so an allowed kind (a stage number,
@@ -231,6 +235,28 @@ def scripts(text):
     return read(text).scripts
 
 
+# What may come before a regular expression; after anything else a / is a
+# division.
+REGEX_BEFORE = re.compile(r"(^|[(,=:\[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$")
+
+
+def _regex_end(code, i):
+    """The index after the regular expression that starts with the / at i."""
+    j, in_class = i + 1, False
+    while j < len(code) and (in_class or code[j] != "/") and code[j] != "\n":
+        if code[j] == "\\":
+            j += 1
+        elif code[j] == "[":
+            in_class = True
+        elif code[j] == "]":
+            in_class = False
+        j += 1
+    j += 1
+    while j < len(code) and code[j].isalpha():
+        j += 1
+    return j
+
+
 def _quoted_end(code, i):
     """The index after the string that starts with the quote at i."""
     j = i + 1
@@ -242,21 +268,23 @@ def _quoted_end(code, i):
 def _template(code, i):
     """The template that starts with the backtick at i: the index after it,
     its text with each ${...} part as a space, and the code of each part.
-    A part runs to its matching brace; strings, templates and comments
-    inside it are stepped over, so a template inside a part is read too."""
+    A part runs to its matching brace; strings, templates, comments and
+    regular expressions inside it are stepped over (a regular expression told
+    from a division as in strings()), so a template inside a part is read
+    too."""
     j, text, parts = i + 1, [], []
     while j < len(code) and code[j] != "`":
         if code[j] == "\\":
             text.append(code[j:j + 2])
             j += 2
         elif code.startswith("${", j):
-            k, depth = j + 2, 1
+            k, depth, before = j + 2, 1, "{"
             while k < len(code) and depth:
                 if code[k] in "\"'":
-                    k = _quoted_end(code, k)
+                    k, before = _quoted_end(code, k), before + '"'
                     continue
                 if code[k] == "`":
-                    k = _template(code, k)[0]
+                    k, before = _template(code, k)[0], before + '"'
                     continue
                 if code.startswith("//", k):
                     e = code.find("\n", k)
@@ -266,7 +294,11 @@ def _template(code, i):
                     e = code.find("*/", k + 2)
                     k = len(code) if e < 0 else e + 2
                     continue
+                if code[k] == "/" and REGEX_BEFORE.search(before[-12:]):
+                    k, before = _regex_end(code, k), before + "r"
+                    continue
                 depth += {"{": 1, "}": -1}.get(code[k], 0)
+                before = (before + code[k])[-12:]
                 k += 1
             parts.append(code[j + 2: k - 1 if depth == 0 else k])
             text.append(" ")
@@ -306,20 +338,8 @@ def strings(code):
             out.append(code[i + 1: j - 1])
             i, prev = j, '"'
             continue
-        if c == "/" and re.search(r"(^|[(,=:\[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$", prev[-12:]):
-            j, in_class = i + 1, False
-            while j < len(code) and (in_class or code[j] != "/") and code[j] != "\n":
-                if code[j] == "\\":
-                    j += 1
-                elif code[j] == "[":
-                    in_class = True
-                elif code[j] == "]":
-                    in_class = False
-                j += 1
-            j += 1
-            while j < len(code) and code[j].isalpha():
-                j += 1
-            i, prev = j, prev + "r"
+        if c == "/" and REGEX_BEFORE.search(prev[-12:]):
+            i, prev = _regex_end(code, i), prev + "r"
             continue
         prev = (prev + c)[-12:]
         i += 1
@@ -422,6 +442,8 @@ def problems(text, allowed, links=()):
         out.append(f"an SVG animation element, <{tag}>, which can set an address as the page runs")
     if re.search(r"<!--->|<!-->|--!>|<!\[", text):
         out.append("a comment form browsers and Python's parser read differently")
+    if any("<!--" in code for code in r.scripts):
+        out.append("<!-- in a script, where browsers and Python's parser can end it differently")
     # Anywhere else: in the text, and in scripts and styles once read.
     hidden = "\n".join(unescaped(c) for c in r.scripts + r.styles)
     for addr in sorted(set(ADDRESS.findall(rest)) | set(ADDRESS.findall(hidden.replace(quoted_ns, '""').replace("'" + SVG_NS + "'", "''")))):
@@ -447,7 +469,9 @@ def problems(text, allowed, links=()):
     # In each start tag (its name and attribute names), in the values of
     # attributes not shown as words, and in scripts and styles once their
     # escapes are read, with any space before a bracket closed up. Not in the
-    # words a reader sees, so prose may say "JavaScript:" or "a location."
+    # page's text or the attributes shown as words, so prose there may say
+    # "JavaScript:" or "a location."; words a script or style shows, and an
+    # input's value, are still matched.
     can_run = ("\n".join(r.tags), "\n".join(v for v in r.code_values if v != SVG_NS), hidden.replace(quoted_ns, '""'))
     for low in (re.sub(r"\s+\(", "(", t.lower()) for t in can_run):
         for sender in SENDERS:

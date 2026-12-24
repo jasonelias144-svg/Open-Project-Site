@@ -1,12 +1,15 @@
 // Runs inside the page (tools/check_colours.cjs passes it to Playwright).
-// Returns every visible piece of text with its rendered colour and the
-// colours that may be behind it, and every colour the page paints with the
-// box it paints. Rendered means with the CSS filters (saturate only) and the
-// opacity of the element and its ancestors applied, as the page shows them.
+// Returns every visible piece of text with the colour of its letters and of
+// what is behind them, as the browser renders them, and every colour the
+// page paints with the box it paints, or says what it couldn't read.
+//
+// Rendered means: what is painted under the text at a point (from
+// elementsFromPoint), composited bottom up over the white of the canvas,
+// with opacity applied as browsers apply it (each element with opacity
+// below 1 is a group, composited on its own and then blended), and with
+// the saturate filters of each element's ancestors applied to its colours.
 (scope) => {
   "use strict";
-  // scope: a selector; when given, only text inside it is measured (the
-  // colours painted are always the whole page's).
   const out = { texts: [], paints: [], unread: [] };
   const num = (s) => parseFloat(s);
   const hit = document.createElement("style");
@@ -14,6 +17,8 @@
   // every element takes clicks, so every painted layer is found.
   hit.textContent = "*{pointer-events:auto !important}";
   document.head.appendChild(hit);
+  const MEDIA = new Set(["CANVAS", "IMG", "VIDEO", "IFRAME", "OBJECT", "EMBED", "PICTURE"]);
+  const OTHER_FUNCTIONS = /\b(?:oklch|oklab|lab|lch|hsla?|hwb|color-mix|light-dark|device-cmyk)\(|\bcolor\((?!srgb\s)/;
 
   function parse(c) {
     if (!c) return null;
@@ -31,7 +36,8 @@
     if (c === "transparent") return [0, 0, 0, 0];
     return { unparsed: c };
   }
-  // saturate(s), as the Filter Effects specification defines it
+  // saturate(s), as the Filter Effects specification defines it, in sRGB
+  // (Chromium applies CSS filter functions in sRGB).
   function saturate(c, s) {
     const [r, g, b, a] = c;
     const m = [
@@ -53,23 +59,21 @@
     return list;
   }
   function applyFilters(c, fl) {
-    for (const [name, arg] of fl) {
-      if (name !== "saturate") return null; // a filter this check doesn't model
+    for (const [fname, arg] of fl) {
+      if (fname !== "saturate") return null; // a filter this check doesn't model
       c = saturate(c, num(arg) * (arg.trim().endsWith("%") ? 0.01 : 1));
     }
     return c;
   }
-  function over(top, bottom) { // source-over onto an opaque colour
-    const a = top[3];
-    return [top[0] * a + bottom[0] * (1 - a), top[1] * a + bottom[1] * (1 - a),
-            top[2] * a + bottom[2] * (1 - a), 1];
-  }
+  // Colours as found in a gradient; null when it holds a colour this check
+  // doesn't read.
   function stopsOf(img) {
+    if (OTHER_FUNCTIONS.test(img)) return null;
     const cs = [];
     const re = /(rgba?\([^)]*\)|color\(srgb[^)]*\))/g;
     let m;
     while ((m = re.exec(img))) cs.push(parse(m[1]));
-    return cs;
+    return cs.length && cs.every((x) => x && !x.unparsed) ? cs : null;
   }
   function chain(el) {
     const list = [];
@@ -86,65 +90,155 @@
       : p.tagName.toLowerCase() + (p.classList.length ? "." + [...p.classList].join(".") : "");
     return ps + " > " + s;
   }
-  // The filters and opacity that apply to everything el paints.
-  function context(el) {
-    let filters = [], opacity = 1;
-    for (const a of chain(el)) {
-      const c = getComputedStyle(a);
-      filters = filters.concat(filtersOf(c));
-      opacity *= num(c.opacity);
-    }
-    return { filters, opacity };
+  function filtersFor(el) {
+    let filters = [];
+    for (const a of chain(el)) filters = filters.concat(filtersOf(getComputedStyle(a)));
+    return filters;
   }
-  function rendered(el, colour) {
-    const { filters, opacity } = context(el);
-    const c = applyFilters(colour, filters);
-    return c ? [c[0], c[1], c[2], c[3] * opacity] : null;
+  // The opacity groups el paints in, outermost first.
+  function groupsFor(el) {
+    return chain(el).filter((a) => num(getComputedStyle(a).opacity) < 1)
+      .map((a) => ({ el: a, op: num(getComputedStyle(a).opacity) }));
+  }
+  function opacityFor(el) { return groupsFor(el).reduce((x, g) => x * g.op, 1); }
+  function filtered(el, colour) { return applyFilters(colour, filtersFor(el)); }
+  // A paint's colour as shown, its opacity folded in (for the palette rules).
+  function shown(el, colour) {
+    const c = filtered(el, colour);
+    return c ? [c[0], c[1], c[2], c[3] * opacityFor(el)] : null;
   }
   // What one element paints behind text: its background colour, then its
-  // gradient (any one of whose stops may be under the text).
-  function layerOf(e) {
+  // gradient (any one of whose stops may be under the text). Each slot is a
+  // list of alternatives.
+  function slotsOf(e) {
     const cs = getComputedStyle(e);
-    const layers = [];
+    const slots = [];
     const bc = parse(cs.backgroundColor);
     if (bc && bc.unparsed) return { unknown: "background colour " + bc.unparsed + " on " + name(e) };
     if (bc && bc[3] > 0) {
-      const c = rendered(e, bc);
+      const c = filtered(e, bc);
       if (!c) return { unknown: "filter " + cs.filter + " on " + name(e) };
-      layers.push([c]);
+      slots.push([c]);
     }
     const img = cs.backgroundImage;
     if (img && img !== "none") {
-      if (/url\(/.test(img)) return { unknown: "background image on " + name(e) };
+      if (/url\(/.test(img)) return { unknown: "a background image on " + name(e) };
       const stops = stopsOf(img);
-      if (!stops.length || stops.some((x) => !x || x.unparsed)) return { unknown: "background " + img.slice(0, 60) + " on " + name(e) };
+      if (!stops) return { unknown: "a gradient this check doesn't read on " + name(e) + ": " + img.slice(0, 60) };
       const alts = [];
       for (const x of stops) {
-        const c = rendered(e, x);
+        const c = filtered(e, x);
         if (!c) return { unknown: "filter " + cs.filter + " on " + name(e) };
         alts.push(c);
       }
-      layers.push(alts);
+      slots.push(alts);
     }
-    return { layers };
+    return { slots };
   }
-  // The colours that may be behind el's text at (x, y): every element painted
-  // under the text there, bottom up, over the white of the canvas.
-  function backgroundsAt(el, x, y) {
-    const stack = document.elementsFromPoint(x, y).filter((e) => !e.closest(".grain"));
-    const i = stack.indexOf(el);
-    if (i < 0) return { unknown: "something covers the text, or it is clipped" };
-    let cands = [[1, 1, 1, 1]];
-    for (const e of stack.slice(i).reverse()) {
-      const L = layerOf(e);
-      if (L.unknown) return { unknown: L.unknown };
-      for (const alts of L.layers) {
-        const next = [];
-        for (const c of cands) for (const a of alts) next.push(over(a, c));
-        cands = next;
-      }
+  // A pseudo-element that paints (a background) at the point, if any.
+  function pseudoAt(e, x, y) {
+    for (const pseudo of ["::before", "::after"]) {
+      const ps = getComputedStyle(e, pseudo);
+      if (!ps.content || ps.content === "none" || ps.content === "normal") continue;
+      if (num(ps.opacity) === 0 || ps.display === "none") continue;
+      const bc = parse(ps.backgroundColor);
+      const paints = (bc && (bc.unparsed || bc[3] > 0)) || (ps.backgroundImage && ps.backgroundImage !== "none");
+      if (!paints) continue;
+      if (!["absolute", "fixed"].includes(ps.position)) return name(e) + pseudo + " (its box can't be read)";
+      const cs = getComputedStyle(e);
+      if (ps.position === "absolute" && cs.position === "static") return name(e) + pseudo + " (its box can't be read)";
+      const r = e.getBoundingClientRect();
+      const box = ps.position === "fixed" ? { l: 0, t: 0, r: innerWidth, b: innerHeight }
+        : { l: r.left + num(cs.borderLeftWidth), t: r.top + num(cs.borderTopWidth), r: r.right - num(cs.borderRightWidth), b: r.bottom - num(cs.borderBottomWidth) };
+      const px = (v) => (/^-?[\d.]+px$/.test(v) ? num(v) : null);
+      const L = px(ps.left), R = px(ps.right), T = px(ps.top), B = px(ps.bottom), W = px(ps.width), H = px(ps.height);
+      const x1 = L !== null ? box.l + L : R !== null && W !== null ? box.r - R - W : null;
+      const x2 = R !== null ? box.r - R : x1 !== null && W !== null ? x1 + W : null;
+      const y1 = T !== null ? box.t + T : B !== null && H !== null ? box.b - B - H : null;
+      const y2 = B !== null ? box.b - B : y1 !== null && H !== null ? y1 + H : null;
+      if ([x1, x2, y1, y2].includes(null)) return name(e) + pseudo + " (its box can't be read)";
+      if (x >= x1 && x <= x2 && y >= y1 && y <= y2) return name(e) + pseudo;
     }
-    return { colours: cands };
+    return null;
+  }
+  function paintsAnything(e) {
+    const cs = getComputedStyle(e);
+    const bc = parse(cs.backgroundColor);
+    if (bc && (bc.unparsed || bc[3] > 0)) return true;
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    if (MEDIA.has(e.tagName)) return true;
+    if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
+      return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
+    return false;
+  }
+  // Source-over in premultiplied RGBA, with opacity groups.
+  function composite(layers) {
+    const stack = [{ el: null, op: 1, px: [1, 1, 1, 1] }];
+    const flush = (depth) => {
+      while (stack.length - 1 > depth) {
+        const g = stack.pop(), below = stack[stack.length - 1];
+        const a = g.px[3] * g.op;
+        below.px = [0, 1, 2].map((i) => g.px[i] * g.op + below.px[i] * (1 - a)).concat(a + below.px[3] * (1 - a));
+      }
+    };
+    for (const L of layers) {
+      let k = 0;
+      while (k < L.groups.length && k + 1 < stack.length && stack[k + 1].el === L.groups[k].el) k++;
+      flush(k);
+      for (const g of L.groups.slice(k)) stack.push({ el: g.el, op: g.op, px: [0, 0, 0, 0] });
+      const top = stack[stack.length - 1], a = L.c[3];
+      top.px = [0, 1, 2].map((i) => L.c[i] * a + top.px[i] * (1 - a)).concat(a + top.px[3] * (1 - a));
+    }
+    flush(0);
+    return stack[0].px;
+  }
+  // At one point of el's text: pairs of [the letters' pixel, the pixel
+  // behind them], one pair for each choice of gradient stops.
+  function pairsAt(el, fg, x, y) {
+    const all = document.elementsFromPoint(x, y).filter((e) => !e.closest(".grain"));
+    const i = all.indexOf(el);
+    if (i < 0) return { unknown: "something covers the text, or it is clipped" };
+    for (const e of all.slice(0, i)) {
+      if (el.contains(e) && getComputedStyle(e).position === "static") continue;
+      if (paintsAnything(e) || pseudoAt(e, x, y)) return { unknown: "something is painted over the text: " + name(e) };
+    }
+    // Down from the text to the first layer that hides what is under it (an
+    // opaque background, in no opacity group and blending normally);
+    // nothing beneath that is seen.
+    let cut = all.length;
+    for (let j = i; j < all.length; j++) {
+      const e = all[j], cs = getComputedStyle(e), bc = parse(cs.backgroundColor);
+      if (bc && !bc.unparsed && bc[3] === 1 && opacityFor(e) === 1 && (!cs.mixBlendMode || cs.mixBlendMode === "normal")) { cut = j + 1; break; }
+    }
+    const below = all.slice(i, cut).reverse(); // bottom first, el last
+    const slots = [];
+    for (const e of below) {
+      const cs = getComputedStyle(e);
+      if (cs.mixBlendMode && cs.mixBlendMode !== "normal") return { unknown: "a blend mode on " + name(e) };
+      if (cs.backdropFilter && cs.backdropFilter !== "none") return { unknown: "a backdrop filter on " + name(e) };
+      if (e !== el && MEDIA.has(e.tagName)) return { unknown: "the text is over a " + e.tagName.toLowerCase() };
+      if (e !== el && e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement) && paintsAnything(e))
+        return { unknown: "the text is over an SVG shape (" + name(e) + ")" };
+      const p = pseudoAt(e, x, y);
+      if (p) return { unknown: "a pseudo-element paints at the text: " + p };
+      const s = slotsOf(e);
+      if (s.unknown) return { unknown: s.unknown };
+      const groups = groupsFor(e);
+      for (const alts of s.slots) slots.push({ alts, groups });
+    }
+    for (const e of chain(el)) {
+      const cs = getComputedStyle(e);
+      if (cs.mixBlendMode && cs.mixBlendMode !== "normal") return { unknown: "a blend mode on " + name(e) };
+    }
+    let combos = [[]];
+    for (const s of slots) {
+      const next = [];
+      for (const c of combos) for (const a of s.alts) next.push(c.concat([{ c: a, groups: s.groups }]));
+      combos = next;
+      if (combos.length > 256) return { unknown: "too many gradient stops under the text" };
+    }
+    const text = { c: fg, groups: groupsFor(el) };
+    return { pairs: combos.map((layers) => [composite(layers.concat([text])), composite(layers)]) };
   }
   function hidden(el) {
     const r = el.getBoundingClientRect();
@@ -166,55 +260,96 @@
     }
     return el.getBoundingClientRect();
   }
+  // How much the element is scaled on screen: an SVG's viewBox and
+  // transforms, or CSS transforms on it and its ancestors.
+  function scaleOf(el) {
+    if (el instanceof SVGGraphicsElement) {
+      const m = el.getScreenCTM();
+      return m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1;
+    }
+    let s = 1;
+    for (const a of chain(el)) {
+      const t = getComputedStyle(a).transform;
+      if (t && t !== "none") { const m = new DOMMatrixReadOnly(t); s *= Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+    }
+    return s;
+  }
+  // The colour the letters are filled with, before filters.
+  function letters(el, cs) {
+    if (el instanceof SVGElement) {
+      const c = parse(cs.fill);
+      if (!c || c.unparsed) return c;
+      return [c[0], c[1], c[2], c[3] * num(cs.fillOpacity || "1")];
+    }
+    const fill = parse(cs.webkitTextFillColor);
+    return fill && !fill.unparsed ? fill : parse(cs.color);
+  }
   const pageBox = (r) => ({ left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY });
+  const stuck = (el) => chain(el).some((a) => ["sticky", "fixed"].includes(getComputedStyle(a).position));
 
   const elements = [...document.querySelectorAll("body *")].filter((el) =>
     !["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(el.tagName) &&
     getComputedStyle(el).display !== "none" && !hidden(el) && !el.closest(".grain"));
 
   // 1. Every colour painted, with its box in page coordinates (at the top of
-  //    the page, so a sticky header is where a visitor first sees it).
+  //    the page; a box that stays on screen as the page scrolls is marked,
+  //    since anything can pass beneath it).
   scrollTo(0, 0);
   for (const el of elements) {
     const cs = getComputedStyle(el);
     const box = pageBox(el.getBoundingClientRect());
-    const paint = (role, raw, b) => {
+    const isStuck = stuck(el);
+    const add = (role, c, b) => out.paints.push({ role, where: name(el), c, box: b || box, stuck: isStuck });
+    const paint = (role, raw, b, extraAlpha = 1) => {
       const p = parse(raw);
       if (!p) return;
       if (p.unparsed) { out.unread.push({ where: name(el), why: role + " colour " + p.unparsed }); return; }
       if (p[3] === 0) return;
-      const r = rendered(el, p);
+      const r = shown(el, [p[0], p[1], p[2], p[3] * extraAlpha]);
       if (!r) { out.unread.push({ where: name(el), why: role + " under filter " + cs.filter }); return; }
-      out.paints.push({ role, where: name(el), c: r, box: b || box });
+      add(role, r, b);
     };
+    const gradient = (role, img, b) => {
+      if (/url\(/.test(img)) { out.unread.push({ where: name(el), why: "a background image" }); return; }
+      const stops = stopsOf(img);
+      if (!stops) { out.unread.push({ where: name(el), why: "a gradient this check doesn't read: " + img.slice(0, 60) }); return; }
+      for (const s of stops) if (s[3] > 0) { const r = shown(el, s); if (r) add(role, r, b); }
+    };
+    if (cs.mixBlendMode && cs.mixBlendMode !== "normal") out.unread.push({ where: name(el), why: "a blend mode" });
+    if (cs.backdropFilter && cs.backdropFilter !== "none") out.unread.push({ where: name(el), why: "a backdrop filter" });
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-    if (own) paint("text", el instanceof SVGElement ? cs.fill : cs.color, pageBox(textBox(el)));
-    paint("background", cs.backgroundColor);
-    if (cs.backgroundImage && cs.backgroundImage !== "none") {
-      if (/url\(/.test(cs.backgroundImage)) out.unread.push({ where: name(el), why: "background image" });
-      for (const s of stopsOf(cs.backgroundImage)) if (s && !s.unparsed && s[3] > 0) {
-        const r = rendered(el, s);
-        if (r) out.paints.push({ role: "background", where: name(el), c: r, box });
-      }
+    if (own) {
+      const l = letters(el, cs);
+      if (l && !l.unparsed && l[3] > 0) { const r = shown(el, l); if (r) add("text", r, pageBox(textBox(el))); }
     }
+    paint("background", cs.backgroundColor);
+    if (cs.backgroundImage && cs.backgroundImage !== "none") gradient("background", cs.backgroundImage);
     for (const side of ["Top", "Right", "Bottom", "Left"])
       if (num(cs["border" + side + "Width"]) > 0 && cs["border" + side + "Style"] !== "none")
         paint("border", cs["border" + side + "Color"]);
-    if (el instanceof SVGElement && !(el instanceof SVGSVGElement)) {
-      if (cs.fill && cs.fill !== "none" && !/url\(/.test(cs.fill)) paint("svg fill", cs.fill);
-      if (cs.stroke && cs.stroke !== "none" && !/url\(/.test(cs.stroke)) paint("svg stroke", cs.stroke);
+    if (el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement)) {
+      for (const [prop, op] of [["fill", "fillOpacity"], ["stroke", "strokeOpacity"]]) {
+        const v = cs[prop];
+        if (!v || v === "none") continue;
+        if (/url\(/.test(v)) { out.unread.push({ where: name(el), why: "an SVG " + prop + " from a paint server" }); continue; }
+        paint("svg " + prop, v, undefined, num(cs[op] || "1"));
+      }
     }
     for (const pseudo of ["::before", "::after"]) {
       const ps = getComputedStyle(el, pseudo);
       if (!ps.content || ps.content === "none" || ps.content === "normal") continue;
       if (ps.content !== '""') out.unread.push({ where: name(el) + pseudo, why: "text in a pseudo-element: " + ps.content.slice(0, 40) });
+      if (num(ps.opacity) === 0) continue;
       const p = parse(ps.backgroundColor);
-      if (p && !p.unparsed && p[3] > 0 && num(ps.opacity) > 0) {
-        const r = rendered(el, [p[0], p[1], p[2], p[3] * num(ps.opacity)]);
-        if (r) out.paints.push({ role: "background", where: name(el) + pseudo, c: r, box });
+      if (p && p.unparsed) out.unread.push({ where: name(el) + pseudo, why: "background colour " + p.unparsed });
+      else if (p && p[3] > 0) { const r = shown(el, [p[0], p[1], p[2], p[3] * num(ps.opacity)]); if (r) add("background", r); }
+      if (ps.backgroundImage && ps.backgroundImage !== "none") {
+        const stops = stopsOf(ps.backgroundImage);
+        if (!stops || /url\(/.test(ps.backgroundImage)) out.unread.push({ where: name(el) + pseudo, why: "a pseudo-element's background image or gradient" });
+        else for (const s of stops) { const r = shown(el, [s[0], s[1], s[2], s[3] * num(ps.opacity)]); if (r && s[3] > 0) add("background", r); }
       }
     }
-    if (el.tagName === "IMG" || el.tagName === "VIDEO" || el.tagName === "IFRAME")
+    if (MEDIA.has(el.tagName) && el.tagName !== "CANVAS")
       out.unread.push({ where: name(el), why: "pixels of an " + el.tagName.toLowerCase() });
     if (el.tagName === "CANVAS") {
       try {
@@ -225,12 +360,62 @@
           seen.set(k, (seen.get(k) || 0) + 1);
         }
         for (const [k, n] of seen) if (n >= 4) {
-          const r = rendered(el, [(k >> 16) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1]);
-          if (r) out.paints.push({ role: "canvas", where: name(el), c: r, box });
+          const r = shown(el, [(k >> 16) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1]);
+          if (r) add("canvas", r);
         }
       } catch (e) { out.unread.push({ where: name(el), why: "canvas pixels: " + e.message }); }
     }
   }
+  // Style rules for other pseudo-elements (a range input's track and thumb,
+  // scrollbars, ::marker, ::first-line and the rest): their colours are
+  // painted at the elements they belong to, or, where they style text, are
+  // something this check doesn't read.
+  const TEXT_PSEUDO = /::(first-line|first-letter|marker|placeholder)\b/;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+  document.body.appendChild(probe);
+  const walk = (rules) => {
+    for (const rule of rules) {
+      if (rule.cssRules && rule.media && !matchMedia(rule.media.mediaText).matches) continue;
+      if (rule.cssRules && !rule.selectorText) { walk(rule.cssRules); continue; }
+      if (!rule.selectorText || !rule.style) continue;
+      for (const sel of rule.selectorText.split(",")) {
+        const m = sel.match(/::?([a-z-]+)(?:\([^)]*\))?\s*$/i);
+        const pseudo = m && sel.includes("::") ? m[1] : null;
+        if (!pseudo || ["before", "after"].includes(pseudo)) continue;
+        if (pseudo === "selection") continue; // a state this check doesn't enter
+        const base = sel.slice(0, sel.lastIndexOf("::")).trim() || "*";
+        let hosts;
+        try { hosts = [...document.querySelectorAll(base)]; } catch (_e) { out.unread.push({ where: sel.trim(), why: "a selector the check can't match" }); continue; }
+        hosts = hosts.filter((h) => elements.includes(h));
+        if (!hosts.length) continue;
+        const props = ["color", "background-color", "background-image", "background", "border-color", "-webkit-text-fill-color"].filter((p) => rule.style.getPropertyValue(p));
+        if (!props.length) continue;
+        if (TEXT_PSEUDO.test(sel)) { out.unread.push({ where: sel.trim(), why: "text styled through ::" + pseudo }); continue; }
+        for (const h of hosts) {
+          const box = pageBox(h.getBoundingClientRect()), isStuck = stuck(h);
+          for (const p of props) {
+            const v = rule.style.getPropertyValue(p);
+            probe.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+            const target = p.startsWith("background") ? "background" : p === "border-color" ? "border-color" : "color";
+            probe.style.setProperty(target, v);
+            const pc = getComputedStyle(probe);
+            const raw = target === "background" ? [pc.backgroundColor, pc.backgroundImage] : [target === "color" ? pc.color : pc.borderTopColor];
+            for (const r of raw) {
+              if (!r || r === "none") continue;
+              const list = /gradient\(/.test(r) ? stopsOf(r) : [parse(r)];
+              if (!list || list.some((x) => !x || x.unparsed)) { out.unread.push({ where: sel.trim(), why: "a colour this check doesn't read: " + r.slice(0, 50) }); continue; }
+              for (const c of list) if (c[3] > 0) { const s = shown(h, c); if (s) out.paints.push({ role: "::" + pseudo, where: sel.trim(), c: s, box, stuck: isStuck }); }
+            }
+          }
+        }
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try { walk(sheet.cssRules); } catch (e) { out.unread.push({ where: "a style sheet", why: "its rules can't be read: " + e.message }); }
+  }
+  probe.remove();
 
   // 2. Every piece of text, with what is behind it at three points across
   //    its first line, measured with the text scrolled to the middle of the
@@ -242,28 +427,28 @@
     if (!own) continue;
     const cs = getComputedStyle(el);
     const where = name(el);
-    const col = parse(el instanceof SVGElement ? cs.fill : cs.color);
+    const col = letters(el, cs);
     if (!col || col.unparsed) { out.unread.push({ where, text: own, why: "text colour " + (col && col.unparsed) }); continue; }
-    const fg = rendered(el, col);
+    const fg = filtered(el, col);
     if (!fg) { out.unread.push({ where, text: own, why: "a filter this check doesn't model" }); continue; }
     el.scrollIntoView({ block: "center", inline: "center" });
     const box = textBox(el);
     const y = box.top + box.height / 2;
     const xs = [box.left + Math.min(2, box.width / 2), box.left + box.width / 2, box.right - Math.min(2, box.width / 2)];
-    let bgs = [], why = null;
+    let pairs = [], why = null;
     for (const x of xs) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { why = "text outside the window"; break; }
-      const b = backgroundsAt(el, x, y);
+      const b = pairsAt(el, fg, x, y);
       if (b.unknown) { why = b.unknown; break; }
-      bgs = bgs.concat(b.colours);
+      pairs = pairs.concat(b.pairs);
     }
     if (why) { out.unread.push({ where, text: own.slice(0, 60), why }); continue; }
+    const scale = scaleOf(el);
     out.texts.push({
-      where, text: own.slice(0, 60), fg, bgs,
-      size: num(cs.fontSize), weight: num(cs.fontWeight) || 400,
+      where, text: own.slice(0, 60), fg, pairs,
+      size: num(cs.fontSize) * scale, weight: num(cs.fontWeight) || 400,
       code: !!el.closest("code, pre, kbd, samp"),
       logotype: !!el.closest("[data-logotype]"),
-      picture: !!el.closest('[aria-hidden="true"], [role="img"]'),
     });
   }
   hit.remove();

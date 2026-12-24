@@ -60,10 +60,16 @@ test("opacity is applied to the text", async () => {
   const out = await checkPage(page(`<div style="opacity:.3"><p>Faded.</p></div>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), ["contrast"]);
 });
-test("a saturate filter is applied to text and background", async () => {
-  // At saturate(0) the pair is two greys of equal luminance-ish weight.
-  const out = await checkPage(page(`<div style="filter:saturate(0)"><p style="color:#ff0000;background:#009500">Same grey.</p></div>`), { views: VIEWS, states: STATES });
-  assert.ok(rules(out).includes("contrast"));
+test("a saturate filter is applied as the specification defines it", async () => {
+  // saturate(0) turns pure red into the grey 0.213 (the red weight).
+  const out = await checkPage(page(`<div style="filter:saturate(0)"><p style="color:#ff0000">Grey now.</p></div>`), { views: VIEWS, states: STATES, keep: true });
+  const fg = out.measured[0].texts[0].fg;
+  for (const ch of fg.slice(0, 3)) assert.ok(Math.abs(ch - 0.213) < 1e-6, "each channel is 0.213: " + fg);
+  // And text that passes in colour fails once a filter greys it.
+  const greyed = await checkPage(page(`<div style="filter:saturate(0)"><p style="color:#fff;background:#00a0ff">On sky blue.</p></div>`), { views: VIEWS, states: STATES });
+  const coloured = await checkPage(page(`<p style="color:#fff;background:#0060c0">On blue.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(coloured), []);
+  assert.deepEqual(rules(greyed), ["contrast"]);
 });
 test("a filter it doesn't model is a problem, not a pass", async () => {
   const out = await checkPage(page(`<div style="filter:blur(1px)"><p>Blurred.</p></div>`), { views: VIEWS, states: STATES });
@@ -106,11 +112,78 @@ test("text in a pseudo-element, and an image's pixels, are problems it can't rea
   const img = await checkPage(page(`<img alt="" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=">`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(img), ["unread"]);
 });
-test("pictures and the logotype are left out, and counted", async () => {
-  const out = await checkPage(page(`<svg role="img" aria-label="x" width="200" height="40"><text x="5" y="20" fill="#ccc">label</text></svg>
-    <a data-logotype href="#">LOGO<span style="color:#d8c8f0">·</span></a><div aria-hidden="true" style="color:#ddd">ornament</div>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), []);
-  assert.equal(out.left, 4);
+test("only the logotype is left out, and counted; text in a picture is checked", async () => {
+  const logo = await checkPage(page(`<a data-logotype href="#">LOGO<span style="color:#d8c8f0">·</span></a>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(logo), []);
+  assert.equal(logo.left, 2);
+  const picture = await checkPage(page(`<svg role="img" aria-label="x" width="200" height="40"><text x="5" y="20" font-size="16" fill="#ccc">label</text></svg>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(picture), ["contrast"]);
+  const hiddenFromReaders = await checkPage(page(`<div aria-hidden="true" style="color:#ddd">ornament</div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(hiddenFromReaders), ["contrast"]);
+});
+test("something painted over the text is a problem it can't read: opaque, or a scrim", async () => {
+  const cover = (bg) => `<div style="position:relative"><p>Under a cover.</p><div style="position:absolute;inset:0;background:${bg}"></div></div>`;
+  assert.deepEqual(rules(await checkPage(page(cover("#fff")), { views: VIEWS, states: STATES })), ["unread"]);
+  assert.deepEqual(rules(await checkPage(page(cover("rgba(0,0,0,.6)")), { views: VIEWS, states: STATES })), ["unread"]);
+  const empty = await checkPage(page(cover("transparent")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(empty), [], "a cover that paints nothing changes nothing");
+});
+test("text over an SVG shape, a canvas, or a pseudo-element's panel can't be read", async () => {
+  const over = (under, extra = "") => `<div class="h" style="position:relative;height:60px">${under}<p style="position:relative;margin:0;padding:10px">Over it.</p></div>`;
+  const svg = await checkPage(page(over(`<svg style="position:absolute;inset:0" width="400" height="60"><rect width="400" height="60" fill="#000"/></svg>`)), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(svg), ["unread"]);
+  const canvas = await checkPage(page(over(`<canvas width="400" height="60" style="position:absolute;inset:0"></canvas>`)), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(canvas), ["unread"]);
+  const panel = await checkPage(page(over(""), `.h::before{content:"";position:absolute;inset:0;background:#000}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(panel), ["unread"]);
+  const strip = await checkPage(page(over(""), `.h::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:#000}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(strip), [], "a strip at the edge, away from the text, is fine");
+});
+test("a gradient with a colour it doesn't read is a problem, not a pass", async () => {
+  // A stop it reads and one it doesn't: reading only the first, white on
+  // black, would pass.
+  const out = await checkPage(page(`<p style="color:#fff;background:linear-gradient(#000, oklch(0.95 0 0))">Over oklch.</p>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(out).length > 0 && rules(out).every((r) => r === "unread"), "only unread: " + rules(out));
+});
+test("a blend mode is a problem it can't read", async () => {
+  const out = await checkPage(page(`<p style="mix-blend-mode:difference">Blended.</p>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(out).includes("unread"));
+});
+test("the letters' fill colour is the one read", async () => {
+  const out = await checkPage(page(`<p style="color:#000;-webkit-text-fill-color:#bbb">Filled pale.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["contrast"]);
+});
+test("opacity applies to a group, as browsers apply it", async () => {
+  // White on #333 inside a half-opaque black card: on screen the letters
+  // are white and the ground #999, 2.85:1. Fading each layer alone would
+  // give 3.6:1, and pass at this size.
+  const out = await checkPage(page(`<div style="opacity:.5;background:#000"><div style="background:#333"><p style="color:#fff;font-size:30px;margin:0">Dimmed.</p></div></div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["contrast"]);
+});
+test("size is the size on screen: an SVG's viewBox and CSS transforms count", async () => {
+  const svg = await checkPage(page(`<svg viewBox="0 0 1000 100" width="200" height="20"><text x="0" y="80" font-size="30" fill="#8a8e94">tiny</text></svg>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(svg), ["contrast"], "30px in a viewBox shown at a fifth is 6px");
+  const css = await checkPage(page(`<p style="transform:scale(.3);transform-origin:0 0;font-size:30px;color:#8a8e94">Scaled.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(css), ["contrast"]);
+});
+test("a pseudo-element's gradient and a range input's track are read for red and blue", async () => {
+  const strip = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:linear-gradient(90deg,#b3261e,#1f3fae)}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(strip), ["red, white and blue"]);
+  const track = await checkPage(page(`<input type="range" aria-label="x">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#1f3fae,#b3261e)}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(track), ["red, white and blue"]);
+});
+test("text styled through ::first-line is a problem it can't read", async () => {
+  const out = await checkPage(page(`<p class="f">First line.</p>`, `.f::first-line{color:#bbb}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["unread"]);
+});
+test("a bar that stays on screen is beside everything that scrolls under it", async () => {
+  const body = (pos) => `<div style="position:${pos};top:0;height:20px;background:#fff"><div style="margin-left:40px;width:60px;height:20px;background:#1f3fae"></div></div>
+    <div style="height:800px"></div><div style="margin-left:50px;width:60px;height:20px;background:#b3261e"></div>`;
+  const sticky = await checkPage(page(body("sticky")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(sticky), ["red, white and blue"]);
+  const still = await checkPage(page(body("static")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(still), []);
+  assert.equal(still.notes.length, 1);
 });
 test("a canvas's pixels are read", async () => {
   const body = `<canvas id="c" width="200" height="40"></canvas><script>

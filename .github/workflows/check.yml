@@ -29,7 +29,7 @@ jobs:
       - name: Install the test-only tools (THIRD_PARTY.md)
         run: |
           npm ci --prefix tools/colour-test --ignore-scripts --no-audit --no-fund
-          npx --prefix tools/colour-test playwright install --with-deps chromium
+          npx --no-install --prefix tools/colour-test playwright install --with-deps chromium
       - run: node tools/test_check_colours.cjs
         env:
           NODE_PATH: tools/colour-test/node_modules

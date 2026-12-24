@@ -1,56 +1,76 @@
 #!/usr/bin/env node
 /*
  * Check the colours of the site's page (index.html) in a browser, against
- * the site's rules (AGENTS.md): contrast, and the founder's palette rules.
- * Run in CI: node tools/check_colours.cjs (needs Playwright's Chromium).
+ * the site's rules (AGENTS.md): contrast, and this check's reading of the
+ * founder's palette rules. Run in CI: node tools/check_colours.cjs (needs
+ * Playwright's Chromium).
  *
  * The page is opened in light and dark mode, in a desktop and a phone
  * window, with the 0 · ∞ = 1 axis at 0, the midpoint and ∞ (the page's own
  * slider, moved as a visitor moves it), and in three states: at rest, with
  * the timeline's card open (a stage focused), and with every voice
- * sounding. tools/colour_probe.js, run in the page, reads what the browser
- * renders: each piece of text, its colour, and the colours behind it at
- * three points across its first line (every element painted under it
- * there, bottom up, with the saturate filter and opacity of each applied);
- * and every colour the page paints (text, backgrounds and gradient stops,
- * borders, SVG fills and strokes, canvas pixels) with the box it paints.
+ * sounding (every voice's row and its entry in the diagram at full
+ * strength at once). tools/colour_probe.js, run in the page, reads what
+ * the browser renders. Each piece of text: the colour of its letters and,
+ * at three points across its first line, everything painted under it
+ * there (from elementsFromPoint), composited bottom up over white, with
+ * opacity applied by groups as browsers apply it, the saturate filters of
+ * each element's ancestors applied, and every stop of a gradient tried.
+ * Every colour the page paints: text, backgrounds and gradient stops,
+ * borders, SVG fills and strokes, canvas pixels, and the colours of style
+ * rules for other pseudo-elements (a range input's track, for instance),
+ * each with its box, marking boxes that stay on screen as the page scrolls.
  *
  * What it checks, in every view and state:
  *
  * - **Contrast (WCAG 2.1 AA).** Every piece of text has a contrast ratio
  *   of at least 4.5:1 with what is behind it, or 3:1 for large text (24px,
- *   or 18.66px at weight 700 or more), at the worst of its points and,
- *   over a gradient, its worst stop. As WCAG allows, text that is part of
- *   a picture (inside aria-hidden="true" or role="img", which gives the
- *   picture a text alternative) and the logotype (inside data-logotype)
- *   are left out; the check says how many.
- * - **Words stay ink.** Prose text is black, grey or white: its colour has
- *   an OKLCH chroma below 0.03. Text in code, pre, kbd and samp may take
- *   syntax colours; pictures and the logotype are left out, as above.
+ *   or 18.66px at weight 700 or more, at its size on screen: its font size
+ *   times any scaling of an SVG's viewBox or a CSS transform), at the worst
+ *   of its points and stops. Only the logotype (inside data-logotype) is
+ *   left out, as WCAG allows; the check says how many pieces.
+ * - **Words stay ink.** The colour of prose letters has an OKLCH chroma
+ *   below 0.03: black, grey or white. This reads the founder's "text is
+ *   black in light mode and white or light grey in dark mode" as "no
+ *   coloured prose"; that the text is dark in light mode and light in dark
+ *   mode follows from contrast with the page's grounds, and black against
+ *   grey isn't checked. Code, pre, kbd and samp may take syntax colours.
+ *   The logotype is left out here too: its purple dot is a mark, not a
+ *   word, as the design has it.
  * - **Red and blue text never appear together.** No view has both red text
  *   (OKLCH hue from 345° through 40°) and blue text (hue 220° to 280°),
  *   counting text with chroma of at least 0.04, wherever it is.
  * - **Red, white and blue never assemble.** No clearly red colour (chroma
  *   at least 0.08) is painted within 24px of a clearly blue one, so the
  *   three can't meet in one place on the page's white or light grounds.
- *   This reads "assemble" as side by side; red and blue far apart on the
- *   page, which the design's warm foreground and cool ground can give
- *   toward ∞, are reported as a note, not a problem.
- * - **Nothing unread.** Anything the probe can't read (a filter other than
- *   saturate, an image's pixels, text in a pseudo-element, a background
- *   image, text something else covers) is a problem, so the check never
- *   passes what it didn't see.
+ *   Paints shown at less than half opacity are not counted. A box that
+ *   stays on screen as the page scrolls (inside position: sticky or fixed)
+ *   is compared by its horizontal distance alone, since anything below it
+ *   can scroll under it. This reads "assemble" as side by side; red and
+ *   blue far apart in one view are reported as a note, not a problem. The
+ *   reading, and the hue and chroma bounds, are this check's, not the
+ *   founder's words: STATUS.md asks him which he means.
+ * - **Nothing unread.** What the probe can't read is a problem, never a
+ *   pass: something painted over the text; text over an SVG shape, a
+ *   canvas, an image or a video; a pseudo-element painting at the text, or
+ *   one whose box can't be read; a filter other than saturate; a blend
+ *   mode or a backdrop filter; a gradient with a colour other than rgb()
+ *   or color(srgb); an image's pixels; text in a pseudo-element, or styled
+ *   through ::first-line, ::first-letter, ::marker or ::placeholder; a
+ *   background image; a script error; a slider that doesn't move.
  *
- * What it can't see: states other than those three (hover outlines, the
- * axis between its three positions, a voice part-way through sounding);
- * text whose first line differs from its others; the page's grain overlay
- * (a faint noise at half opacity, multiplied); anti-aliasing and text
- * shadows; colours as a person with a colour vision deficiency sees them;
- * and "purple mediates where warm meets cool", which needs a designer's
- * eye. The hue and chroma bounds are this check's reading of "red" and
- * "blue"; the founder's words are the rule.
+ * What it can't see: states other than those three (hover outlines,
+ * selected text, the axis between its three positions); lines of text
+ * after the first; the page's grain overlay (a faint noise at half
+ * opacity, multiplied); anti-aliasing, text shadows and text strokes;
+ * Firefox and Safari, which may render filters differently; colours as a
+ * person with a colour vision deficiency sees them; and "purple mediates
+ * where warm meets cool", which needs a designer's eye. Filters are
+ * applied to each layer rather than to the group they belong to, which is
+ * the same except where a colour is clipped at 0 or 1.
  *
- * Written by Claude (AI), technical lead, 2026-12-24.
+ * Written by Claude (AI), technical lead, 2026-12-24; changed after its
+ * first independent review the same day.
  */
 "use strict";
 const fs = require("fs");
@@ -93,9 +113,12 @@ function hue(c, minChroma) {
   return null;
 }
 const hex = (c) => "#" + c.slice(0, 3).map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
-function gap(a, b) {
+// The distance between two boxes; across a box that stays on screen and
+// one that scrolls, only the horizontal distance, since either can pass the
+// other as the page scrolls.
+function gap(a, b, acrossScroll = false) {
   const dx = Math.max(0, a.left - b.right, b.left - a.right);
-  const dy = Math.max(0, a.top - b.bottom, b.top - a.bottom);
+  const dy = acrossScroll ? 0 : Math.max(0, a.top - b.bottom, b.top - a.bottom);
   return Math.hypot(dx, dy);
 }
 
@@ -106,15 +129,15 @@ function judge(m, label) {
   const reds = [], blues = [];
   for (const u of m.unread) problems.push({ rule: "unread", where: u.where, label, detail: u.why + (u.text ? ` ("${u.text}")` : "") });
   for (const t of m.texts) {
-    const exempt = t.picture || t.logotype;
+    const exempt = t.logotype;
     if (exempt) left++;
     const large = t.size >= 24 || (t.size >= 18.66 && t.weight >= 700);
     const need = large ? 3 : 4.5;
-    let worst = Infinity, behind = null;
-    for (const b of t.bgs) { const r = ratio(over(t.fg, b), b); if (r < worst) { worst = r; behind = b; } }
+    let worst = Infinity, pair = null;
+    for (const [px, bg] of t.pairs) { const r = ratio(px, bg); if (r < worst) { worst = r; pair = [px, bg]; } }
     if (!exempt && worst < need)
       problems.push({ rule: "contrast", where: t.where, label, value: worst,
-        detail: `${worst.toFixed(2)}:1, needs ${need}:1 (${hex(t.fg)}${t.fg[3] < 1 ? " at " + t.fg[3].toFixed(2) : ""} on ${hex(behind)}, ${t.size}px): "${t.text}"` });
+        detail: `${worst.toFixed(2)}:1, needs ${need}:1 (${hex(pair[0])} on ${hex(pair[1])}, ${+t.size.toFixed(2)}px on screen): "${t.text}"` });
     const ink = oklch(t.fg);
     if (!exempt && !t.code && ink.C >= 0.03)
       problems.push({ rule: "ink", where: t.where, label, detail: `prose in a colour (${hex(t.fg)}, chroma ${ink.C.toFixed(3)}): "${t.text}"` });
@@ -131,7 +154,7 @@ function judge(m, label) {
     if (k === "red") R.push(p); else if (k === "blue") B.push(p);
   }
   let near = null;
-  for (const r of R) { for (const b of B) if (gap(r.box, b.box) <= NEAR) { near = [r, b]; break; } if (near) break; }
+  for (const r of R) { for (const b of B) if (gap(r.box, b.box, r.stuck !== b.stuck) <= NEAR) { near = [r, b]; break; } if (near) break; }
   if (near)
     problems.push({ rule: "red, white and blue", where: `${near[0].where} and ${near[1].where}`, label,
       detail: `red ${near[0].role} ${hex(near[0].c)} within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)}` });
@@ -151,7 +174,14 @@ async function enter(page, state) {
     });
     if (!opened) return "the timeline's card didn't open";
   } else if (state.enter === "voices") {
-    const n = await page.evaluate(() => { const v = document.querySelectorAll("button.voice"); v.forEach((b) => b.classList.add("sounding")); return v.length; });
+    // As the page's soundVoice() shows one voice, for all nine at once: its
+    // row marked sounding and its entry in the diagram at full strength.
+    const n = await page.evaluate(() => {
+      const v = document.querySelectorAll("button.voice");
+      v.forEach((b) => b.classList.add("sounding"));
+      document.querySelectorAll("#staff > g[opacity]").forEach((g) => { g.dataset.wasOpacity = g.getAttribute("opacity"); g.setAttribute("opacity", "1"); });
+      return v.length;
+    });
     if (!n) return "the page has no voices";
   }
   return null;
@@ -160,13 +190,14 @@ async function leave(page) {
   await page.evaluate(() => {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     document.querySelectorAll("button.voice.sounding").forEach((b) => b.classList.remove("sounding"));
+    document.querySelectorAll("#staff > g[data-was-opacity]").forEach((g) => { g.setAttribute("opacity", g.dataset.wasOpacity); delete g.dataset.wasOpacity; });
   });
 }
 
-async function checkPage(file, { views = VIEWS, states = STATES, chromium } = {}) {
+async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep = false } = {}) {
   chromium = chromium || require("playwright").chromium;
   const browser = await chromium.launch();
-  const out = { problems: [], notes: [], left: 0, texts: 0, views: 0 };
+  const out = { problems: [], notes: [], left: 0, texts: 0, views: 0, measured: [] };
   try {
     for (const v of views) {
       const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: "reduce",
@@ -192,6 +223,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium } = {}
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
         const m = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
+        if (keep) out.measured.push({ label, ...m });
         const j = judge(m, label);
         out.problems.push(...j.problems); out.notes.push(...j.notes);
         out.left += j.left; out.texts += j.texts; out.views++;
@@ -221,7 +253,7 @@ function report(out) {
   for (const n of notes.slice(0, 6)) console.log("note: " + n);
   if (notes.length > 6) console.log(`note: and ${notes.length - 6} more like it`);
   console.log(`checked ${out.texts} pieces of text in ${out.views} views and states ` +
-    `(${out.left} left out as part of a picture or the logotype), ${groups.size} problem${groups.size === 1 ? "" : "s"}`);
+    `(${out.left} left out as the logotype), ${groups.size} problem${groups.size === 1 ? "" : "s"}`);
   return groups.size;
 }
 

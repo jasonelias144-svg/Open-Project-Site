@@ -91,13 +91,18 @@ words:
   rather than counts.
 - For the founder: does "red, white and blue never assemble" mean never
   side by side, or never anywhere on the page at once? The colour check
-  reads it as side by side (no clearly red colour within 24px of a clearly
-  blue one), because the design language he approved puts a cool ground
-  behind a warm foreground, with purple between. At the midpoint the page
-  shows no clear blue at all. Toward ∞, the timeline's blue-violet stages
-  and its rose ones both appear, far apart; the check reports that as a
-  note. If he means anywhere, the timeline's spectrum changes toward ∞.
-  (asked 2026-12-24)
+  reads it as side by side: no clearly red colour within 24px of a clearly
+  blue one, and the timeline, which stays at the top as the page scrolls,
+  is beside everything that scrolls under it. It reads it that way because
+  the design language he approved puts a cool ground behind a warm
+  foreground, with purple between. The bounds for "clearly red" and
+  "clearly blue" (OKLCH chroma 0.08, and hue ranges) are the check's, not
+  his. As the page stands, both readings give the same answer: by those
+  bounds no view paints a clear blue. The bluest paint is the timeline's
+  last stage, ∞, in dark mode at ∞: a deep navy just under the bound
+  (chroma 0.074), with rose card strips able to scroll beneath it. He may
+  see that navy as blue; if so, the bound or the stage changes. (asked
+  2026-12-24)
 
 ## Noticed
 
@@ -113,17 +118,27 @@ words:
 
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). To pass it, the page changed in five places, the
-  smallest change each time:
-  - the timeline's stages are darker, so their light numbers reach 4.5:1
-    at every axis position (the warm end changed most; the current stage
-    stays the darkest of the warm ones, and orange, not red, at ∞);
+  test-only tool). After its first independent review it also reads
+  covers, shapes and pseudo-elements under text, opacity as groups, sizes
+  on screen and the timeline's stickiness, and leaves out only the
+  logotype. To pass it, the page changed in seven places, each the
+  smallest change found:
+  - the timeline no longer saturates past its own colours toward ∞ (its
+    spectrum stays muted; toward 0 it still greys like the rest);
+  - its stages are darker, each in lightness only, so their light numbers
+    reach 4.5:1 at every axis position (the warm end changed most; stage
+    014's first stop is unchanged, and it stays darker than 013);
   - the years above the timeline are grey, not faint;
   - the faint grey of the large numerals is a little darker in light mode;
   - the plates' captions are ink2, not grey;
-  - footnote marks take their paragraph's colour.
+  - the history wing's footnote mark takes the wing's bone-grey (it was
+    grey on the night ground);
+  - the fugue diagram's labels stay at full strength while the entries
+    wait; only the notes dim.
 
-  The wordmark is marked as the logotype, which WCAG leaves out.
+  The wordmark is marked as the logotype, which WCAG leaves out of
+  contrast; the check also leaves it out of "words stay ink", its purple
+  dot being a mark, not a word.
 - 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
   project figures in words, and `tools/check_page.py` joined CI. After its
   independent review: the exact policy, links only to listed addresses, and

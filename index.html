@@ -156,7 +156,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   color:var(--ink2);padding:11px 15px;cursor:pointer;min-height:42px}
 #axisReset:hover{border-color:var(--ink);color:var(--ink)}
 /* ---------- plates I–III ---------- */
-.plates{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-bottom-color:var(--line);background:var(--paper);margin:clamp(36px,5vw,56px) 0 0;
+.plates{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);background:var(--paper);margin:clamp(36px,5vw,56px) 0 0;
   box-shadow:0 22px 44px rgba(96,44,30,calc(.05 + var(--temp)*.09))}
 .plate-card{padding:26px 26px 22px;border-right:1px solid var(--line2);position:relative}
 .plate-card:last-child{border-right:none}
@@ -199,7 +199,7 @@ section.block{padding:clamp(56px,8vw,96px) 0}
 .rev20{margin-top:clamp(28px,4vw,44px);border:1px solid var(--edge);background:var(--panel);padding:clamp(26px,4vw,40px);
   display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
 .rev20 h3{font-family:var(--serif);font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.2;margin:10px 0}
-.rev20 p{color:var(--ink2);margin:0}
+.rev20 p{color:var(--ink2);margin:0;max-width:42em}
 </style>
 </head>
 <body>
@@ -299,7 +299,7 @@ section.block{padding:clamp(56px,8vw,96px) 0}
         <div class="spec"><span class="k mono">Stage</span><span class="v">014 · from 012 TriNet</span></div>
       </article>
       <article class="plate-card" style="--vc:var(--teal)">
-        <div class="p-top mono"><span>Plate III · glia</span><span class="st">Brick 345</span></div>
+        <div class="p-top mono"><span>Plate III · glia</span><span class="st">v9.5.0</span></div>
         <h3>Glion</h3>
         <div class="art" aria-hidden="true"><svg viewBox="0 0 300 104" id="brickArt"></svg></div>
         <p>A simulation world built brick by brick with Gemini, now being integrated into Wayfarer Commons.</p>
@@ -483,14 +483,14 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
         <p>The world-building voice of stage 014: constructed worlds with a connection protocol, so a single world — Wayfarer Commons — can grow toward the full multiversal structure first sketched in stage 012's patterns and TriNet.</p>
       </article>
       <article class="vcard" style="--vc:var(--teal)">
-        <div class="v-top mono"><span>Brick by brick</span><span class="st">Brick 345 · Block 104</span></div>
+        <div class="v-top mono"><span>Brick by brick</span><span class="st">v9.5.0</span></div>
         <h3>Glion</h3>
         <p>Built with Gemini (014-04), each brick with its own check. An outside review found some results were set by the code, and the Honest Crucible now re-measures them with the answer hidden. Codex is integrating Glion into Wayfarer Commons (014-07).</p>
       </article>
       <article class="vcard" style="--vc:var(--cyan)">
         <div class="v-top mono"><span>The v144 acorn</span><span class="st">Deliberately unplanted</span></div>
         <h3>NeuroMod · Judan</h3>
-        <p>Version 144, Judan, has 414,720,579 parameters, counted from its released weights: a measure of size, not of learning, since its weights were trained only briefly. The plan: freeze the engine, then train Judan on the project history, record by record, and let it grow (014-01, 014-02; reviewed from outside in 014-03).</p>
+        <p>Version 144, Judan, has 414,720,579 parameters by its manifest's count, <a href="https://github.com/jasonelias144-svg/NeuroMod/blob/main/study/v144-parameter-count/README.md">checked against its published weights</a>. Most of its experts are grown but not yet in use, so the count is a measure of size, not of learning. The plan was to freeze the engine, then train Judan on the project history, record by record, and let it grow (014-01, 014-02; reviewed from outside in 014-03).</p>
       </article>
       <article class="vcard" style="--vc:var(--coral)">
         <div class="v-top mono"><span>Modular · local · glial</span><span class="st">Building</span></div>
@@ -498,9 +498,9 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
         <p>Lightweight local modular models with DeepSeek (014-00, 014-05): specialists spawned through a glial-selected pathway, pruned if they fail to integrate — neurogenesis as an engineering claim, with tests that can refuse it, and on the first run they did: splitting specialists made results worse.</p>
       </article>
       <article class="vcard" style="--vc:var(--rust)">
-        <div class="v-top mono"><span>Artificial mycelial network</span><span class="st">Brick 37</span></div>
+        <div class="v-top mono"><span>Artificial mycelial network</span><span class="st">First run recorded</span></div>
         <h3>Mycelia</h3>
-        <p>Designed brick by brick with DeepSeek (014-06), up to a world with terrain, seasons and hazards. On its first run, the world Bricks passed all their tests; the 3D and evolution Bricks are the map for the next stage. Intelligence modelled on the web under the forest floor, where the network is the organism.</p>
+        <p>Designed brick by brick with DeepSeek (014-06), up to a world with terrain, seasons and hazards. On its first run, some Bricks passed every test, the world Bricks among them, and others failed; the failing tests are the map for the next stage. Intelligence modelled on the web under the forest floor, where the network is the organism.</p>
       </article>
       <article class="vcard" style="--vc:var(--rose)">
         <div class="v-top mono"><span>Music · language · Wayfarer</span><span class="st">A long run</span></div>
@@ -580,7 +580,7 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
       <div>
         <span class="mono">Collaboration · roles, not occupants</span>
         <h2>The work is made with AI collaborators, in the open</h2>
-        <p class="deck">Roles are documented separately from their occupants — occupancy is provisional, and the score outlasts any single player. The technical lead has already changed hands twice; the role didn't blink.</p>
+        <p class="deck">Roles are documented separately from their occupants — occupancy is provisional, and the score outlasts any single player. The technical lead has already changed hands, and the role didn't blink.</p>
       </div>
     </div>
     <div class="roles sat">
@@ -611,7 +611,7 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
       <div>
         <span class="mono">History wing · the foundation, in its own room</span>
         <h2>Always looking forward — from somewhere</h2>
-        <p class="deck">This wing is the somewhere: twenty-five years of record, catalogued so anyone can retrace the steps. The landing page belongs to the present tense; here, the past gets the space it deserves — the notebook, the thirteen stages, the catalogue, and the equation that started it. One dark room in a stone building: the night garden, kept where it belongs.</p>
+        <p class="deck">This wing is the somewhere: twenty-five years of record, catalogued so anyone can retrace the steps. The landing page belongs to the present tense; here, the past gets the space it deserves — the notebook, the stages, the catalogue, and the equation that started it. One dark room in a stone building: the night garden, kept where it belongs.</p>
       </div>
     </div>
     <div class="corner">
@@ -853,7 +853,7 @@ var voices=[
   desc:"hears guitar or piano and joins in — drums and accompaniment that follow the player"},
  {rn:"II",name:"Open Worlds",reg:"Worlds, connected",color:"#6a4fa3",semis:7,
   desc:"constructed worlds and the protocol that lets one world grow into many"},
- {rn:"III",name:"Glion",reg:"Brick by brick · Brick 345",color:"#0d8a70",semis:-5,
+ {rn:"III",name:"Glion",reg:"Brick by brick · v9.5.0",color:"#0d8a70",semis:-5,
   desc:"a simulation world built brick by brick, being integrated with Wayfarer Commons"},
  {rn:"IV",name:"NeuroMod",reg:"The v144 acorn",color:"#1b7f8c",semis:12,
   desc:"architecture frozen at version 144; the plan is for Judan to learn from the history"},
@@ -865,7 +865,7 @@ var voices=[
   desc:"figures and haiku, a long world run — and the record Open Jam came from"},
  {rn:"VIII",name:"Open Inquiry",reg:"The method itself",color:"#75924f",semis:-5,
   desc:"how the work was done, kept so others can inspect and reproduce it"},
- {rn:"IX",name:"Opposites, Rev. 20",reg:"Complete, unpublished",color:"#8a7a52",semis:0,
+ {rn:"IX",name:"Opposites, Rev. 20",reg:"Complete",color:"#8a7a52",semis:0,
   desc:"the theory complete, CC0 — the subject, stated at full length"}
 ];
 (function(){

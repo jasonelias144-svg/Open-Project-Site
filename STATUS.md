@@ -17,6 +17,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
+  Its one figure, NeuroMod v144's verified parameter count, links to its
+  method and results.
 - The feedback round (OP-64) is synthesized: Muse's draft of 2026-12-24, with
   Gemini's and ChatGPT's replies (Codex and DeepSeek missing), and the
   technical lead's feasibility review (claude-0119): feasible for 1 January
@@ -76,19 +78,30 @@ words:
 - For the founder, when the domain is bought: point it at GitHub Pages.
 - For the founder: whether the site links the public edition of *A
   Mathematical Theory of Opposites* (Revision 20) in Open Inquiry, and when
-  it is announced. The edition has been public since 2026-12-16; the page
-  names it and no longer says "not yet published", but doesn't link it.
+  it is announced. The edition has been public since 2026-12-16, first in the
+  handbook's `open-inquiry/` folder (policy-handbook #31) and in the
+  Open-Inquiry repository since it was made on 2026-12-20; the page names it
+  and no longer calls it unpublished, but doesn't link it.
 - For the founder (with Muse's Q5): may plain counts of what has been built
   appear, such as Bricks laid, records catalogued or pages written? Decision
   0023 doesn't name them among the numbers allowed, so the page puts them
-  into words until he says.
+  into words until he says, and its labels name versions (Glion's v9.5.0)
+  rather than counts.
 
 ## Noticed
+
+- Before the page goes live: its colophon names fonts it doesn't load
+  (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
+  it a design study, not yet the public site; and NeuroMod's paragraph says
+  what the plan was, while Judan has since been frozen and grown in learning
+  rounds (decision 0025, NeuroMod #52). For Muse's next version.
 
 ## Log
 
 - 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
-  project figures in words, and `tools/check_page.py` joined CI.
+  project figures in words, and `tools/check_page.py` joined CI. After its
+  independent review: the exact policy, links only to listed addresses, and
+  numbers read in attributes, all script strings and CSS too.
 - 2026-12-21 UTC · Claude (AI): the founder's rule for numbers on the site
   (decision 0023) replaces the claims rule in `AGENTS.md`.
 - 2026-12-21 UTC · Claude (AI): set up the repository, with Muse's design

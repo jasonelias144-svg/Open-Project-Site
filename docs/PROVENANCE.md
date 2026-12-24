@@ -12,9 +12,13 @@
   Drive (`midpoint-study/open-project-homepage-midpoint.html`): 71,216 bytes,
   SHA-256
   `a972228dcf7f213c39c5f8a4042d4d992c8b433fd14f1412f2884add1e379c5f`.
+  That file is already Muse's packet copy, with its Google Fonts links
+  removed (its own second line says so), so the page falls back to the
+  browser's fonts.
   Changed by Claude (AI), technical lead, in the pull request that added it:
   a Content-Security-Policy and referrer policy; the project figures put into
   words, or taken out where they were tiles, under decision 0023; the
-  verified parameter count in place of "reported at 414M"; and "not yet
-  published", which was no longer true, taken out of the Revision 20 panel.
+  verified parameter count, with a link to its method and results, in place
+  of "reported at 414M"; and "not yet published" and "unpublished", which
+  were no longer true, taken out of the Revision 20 panel and its voice.
   Each change is listed in that pull request.

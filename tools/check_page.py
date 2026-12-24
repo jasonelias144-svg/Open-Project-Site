@@ -28,9 +28,11 @@ ways a page could reach elsewhere or show a figure. What it checks:
   scheme browsers treat as special but no // (https:host), or starting with
   a backslash. The SVG namespace is allowed only as a quoted string, as the
   page's scripts name it, or as the whole value of an attribute (xmlns). No
-  way listed in SENDERS to send, keep or leave,
-  in the page as written or in its scripts and styles once read, with any
-  space before a bracket closed up; in scripts, no open() (alone or on
+  way listed in SENDERS to send, keep or leave, in a start tag (its name
+  and attribute names), in the value of an attribute not shown as words, or
+  in the page's scripts and styles once read, with any space before a
+  bracket closed up (the words a reader sees may name these: "JavaScript:",
+  "a location."); in scripts, no open() (alone or on
   self, top, parent, frames, globalThis or window), no location looked into
   (also with ?.) or assigned (also with += and the like), and no
   ["location"]; no speculation rules; the one `<link>` is the empty icon.
@@ -63,8 +65,9 @@ Limits, which review covers instead:
   built in a script string, and an address or name a script builds from
   parts are not seen; nor is a code value below 100 in a script string.
 - Its reader of script strings takes a regular expression after `)` as a
-  division, so a string after one can be misread; it reads the strings in a
-  template's ${...} parts one level of braces deep.
+  division, so a string after one can be misread. It reads the strings in a
+  template's ${...} parts, templates inside them included; a regular
+  expression with a brace inside a ${...} part can end the part early.
 - A script string shaped like a colour ("#345") is a code value, like a
   number below 100, and is not read as words.
 - Numbers are checked against patterns, so an allowed kind (a stage number,
@@ -142,6 +145,8 @@ class Reader(HTMLParser):
         self.stack, self.texts, self.attrs, self.metas, self.links = [], [], [], [], []
         self.urls = []  # (tag, attribute, value as the parser decodes it)
         self.values = []  # every attribute value, as the parser decodes it
+        self.tags = []  # each start tag's name and attribute names, as "<tag name= name="
+        self.code_values = []  # the values of attributes not shown as words
         self.handlers = []  # (tag, attribute) for every on... attribute
         self.animations = []
         self.scripts, self.styles = [], []  # their text, style attributes included
@@ -158,6 +163,12 @@ class Reader(HTMLParser):
         for k, v in attrs:  # A browser keeps an attribute's first value.
             a.setdefault(k.lower(), v or "")
         self.values.extend(v for v in a.values())
+        self.tags.append("<" + tag + "".join(f" {k}=" for k in a))
+        shown_meta = tag == "meta" and "http-equiv" not in a and any(
+            a.get(k, "").lower() in SHOWN_METAS for k in ("name", "property", "itemprop"))
+        self.code_values.extend(
+            v for k, v in a.items()
+            if not (k in SHOWN_ATTRS or (k.startswith("aria-") and k not in IDREFS) or (shown_meta and k == "content")))
         if "id" in a and not self._hidden():
             self.ids.add(a["id"])
         if tag == "meta":
@@ -220,10 +231,56 @@ def scripts(text):
     return read(text).scripts
 
 
+def _quoted_end(code, i):
+    """The index after the string that starts with the quote at i."""
+    j = i + 1
+    while j < len(code) and code[j] != code[i]:
+        j += 2 if code[j] == "\\" else 1
+    return j + 1
+
+
+def _template(code, i):
+    """The template that starts with the backtick at i: the index after it,
+    its text with each ${...} part as a space, and the code of each part.
+    A part runs to its matching brace; strings, templates and comments
+    inside it are stepped over, so a template inside a part is read too."""
+    j, text, parts = i + 1, [], []
+    while j < len(code) and code[j] != "`":
+        if code[j] == "\\":
+            text.append(code[j:j + 2])
+            j += 2
+        elif code.startswith("${", j):
+            k, depth = j + 2, 1
+            while k < len(code) and depth:
+                if code[k] in "\"'":
+                    k = _quoted_end(code, k)
+                    continue
+                if code[k] == "`":
+                    k = _template(code, k)[0]
+                    continue
+                if code.startswith("//", k):
+                    e = code.find("\n", k)
+                    k = len(code) if e < 0 else e
+                    continue
+                if code.startswith("/*", k):
+                    e = code.find("*/", k + 2)
+                    k = len(code) if e < 0 else e + 2
+                    continue
+                depth += {"{": 1, "}": -1}.get(code[k], 0)
+                k += 1
+            parts.append(code[j + 2: k - 1 if depth == 0 else k])
+            text.append(" ")
+            j = k
+        else:
+            text.append(code[j])
+            j += 1
+    return j + 1, "".join(text), parts
+
+
 def strings(code):
     """Every string literal in a script, double, single or template
-    quoted, with a template's ${...} parts read for strings of their own
-    (one level of braces); comments and regular
+    quoted, with a template's ${...} parts read for strings of their own,
+    templates inside them included; comments and regular
     expressions are stepped over (a regular expression is told from a
     division by what comes before it)."""
     out, i, prev = [], 0, ""
@@ -237,16 +294,17 @@ def strings(code):
             j = code.find("*/", i + 2)
             i = len(code) if j < 0 else j + 2
             continue
-        if c in "\"'`":
-            j = i + 1
-            while j < len(code) and code[j] != c:
-                j += 2 if code[j] == "\\" else 1
-            body = code[i + 1: j]
-            out.append(re.sub(r"\$\{[^}]*\}", " ", body) if c == "`" else body)
-            if c == "`":  # the strings inside a template's ${...} parts too
-                for part in re.findall(r"\$\{([^}]*)\}", body):
-                    out.extend(strings(part))
-            i, prev = j + 1, '"'
+        if c == "`":  # the template's text, then the strings in its ${...} parts
+            j, body, parts = _template(code, i)
+            out.append(body)
+            for part in parts:
+                out.extend(strings(part))
+            i, prev = j, '"'
+            continue
+        if c in "\"'":
+            j = _quoted_end(code, i)
+            out.append(code[i + 1: j - 1])
+            i, prev = j, '"'
             continue
         if c == "/" and re.search(r"(^|[(,=:\[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$", prev[-12:]):
             j, in_class = i + 1, False
@@ -386,9 +444,12 @@ def problems(text, allowed, links=()):
         out.append("an address starting with a backslash, which a browser reads as another site")
     if len(re.findall(r"(?i)<link\b", rest)) != rest.count(ICON):
         out.append("a <link> other than the empty icon")
-    # In the page as written, and in its scripts and styles once their escapes
-    # are read, with any space before a bracket closed up.
-    for low in (re.sub(r"\s+\(", "(", rest.lower()), re.sub(r"\s+\(", "(", hidden.replace(quoted_ns, '""').lower())):
+    # In each start tag (its name and attribute names), in the values of
+    # attributes not shown as words, and in scripts and styles once their
+    # escapes are read, with any space before a bracket closed up. Not in the
+    # words a reader sees, so prose may say "JavaScript:" or "a location."
+    can_run = ("\n".join(r.tags), "\n".join(v for v in r.code_values if v != SVG_NS), hidden.replace(quoted_ns, '""'))
+    for low in (re.sub(r"\s+\(", "(", t.lower()) for t in can_run):
         for sender in SENDERS:
             if sender in low:
                 out.append(f"a way to send, keep or leave: {sender}")

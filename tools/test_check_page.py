@@ -304,13 +304,39 @@ class Breaks(unittest.TestCase):
     def test_speculation_rules(self):
         self.caught(broken("</body>", '<script type="speculationrules">{"prefetch":[{"source":"list","urls":["/x"]}]}</script></body>'), "speculationrules")
 
+    def test_a_template_inside_a_template(self):
+        # A template inside a ${...} part is read as a template, at any depth.
+        self.caught(broken("</script>", "var t = `${ok ? `all 480 tests passed` : 'some failed'}`;</script>"), "'480'")
+        self.caught(broken("</script>", "var t = `${a ? `${b ? `480 of them` : ''}` : ''}`;</script>"), "'480'")
+        self.caught(broken("</script>", "var t = `${{a: `480 here`}.a}`;</script>"), "'480'")
+        self.assertEqual(check_page.strings("`a ${x ? `b ${'c'}` : \"d\"} e`"), ["a   e", "b  ", "c", "d"])
+
+    def test_ways_to_send_where_they_can_run(self):
+        # In a tag, an attribute that is not words, a script or a style.
+        for page in (broken("</body>", '<a href="javascript:void 0">x</a></body>'),
+                     broken("</body>", '<iframe title="x"></iframe></body>'),
+                     broken("</body>", '<img alt="" ping="/x"></body>'),
+                     broken("</body>", '<script type="speculationrules">{}</script></body>'),
+                     broken("</body>", '<meta name="description" http-equiv="refresh" content="0;url=javascript:x"></body>'),
+                     broken("</body>", '<div style="background: url(javascript:x)"></div></body>')):
+            self.caught(page, "a way to send, keep or leave")
+
     def test_honest_edits_the_check_allows(self):
         # An inline SVG's namespace, a single-quoted one in a script, and prose
         # with a colon are not addresses of other sites.
         for page in (broken("</body>", '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></body>'),
                      broken("</script>", "var n='http://www.w3.org/2000/svg';</script>"),
                      broken("seasons and hazards.", "seasons and hazards. File: the record.")):
-            self.assertEqual([p for p in check_page.problems(page, ALLOWED, LINKS) if "address" in p], [])
+            self.assertEqual(check_page.problems(page, ALLOWED, LINKS), [])
+        # Prose may name what the page must not do, in its text and in the
+        # attributes shown as words.
+        for words in ("Plain HTML, CSS and JavaScript: nothing else.", "Each record has a location.",
+                      "Each worker (human or AI) signs.", "Nothing to import (or fetch (later)).",
+                      "Ask the navigator.", "No form, no iframe, no websocket."):
+            self.assertEqual(check_page.problems(broken("seasons and hazards.", "seasons and hazards. " + words),
+                                                 ALLOWED, LINKS), [], words)
+            self.assertEqual(check_page.problems(broken("</body>", f'<span title="{words}"></span></body>'),
+                                                 ALLOWED, LINKS), [], words)
 
 
 if __name__ == "__main__":

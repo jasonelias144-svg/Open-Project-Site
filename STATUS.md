@@ -57,10 +57,12 @@ words:
    decision 0023. Its dark mode follows the founder's
    coding-environment direction above, and its history wing and vision
    statement use his words.
-3. Page checks in CI: contrast and the founder's palette rules still to
-   come. Done (2026-12-24): requests to other sites, anchors, and numbers
-   only with a listed reason (`tools/check_page.py`, whose limits its
-   header states).
+3. Done (2026-12-24): page checks in CI. `tools/check_page.py` checks
+   requests to other sites, anchors, and that every number has a listed
+   reason. `tools/check_colours.cjs` reads the page in Chromium and checks
+   contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
+   mode, on desktop and phone, at three axis positions and in three states.
+   Each header states its limits.
 4. GitHub Pages, then the domain when the founder buys it.
 
 ## Settled
@@ -87,6 +89,15 @@ words:
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
+- For the founder: does "red, white and blue never assemble" mean never
+  side by side, or never anywhere on the page at once? The colour check
+  reads it as side by side (no clearly red colour within 24px of a clearly
+  blue one), because the design language he approved puts a cool ground
+  behind a warm foreground, with purple between. At the midpoint the page
+  shows no clear blue at all. Toward ∞, the timeline's blue-violet stages
+  and its rose ones both appear, far apart; the check reports that as a
+  note. If he means anywhere, the timeline's spectrum changes toward ∞.
+  (asked 2026-12-24)
 
 ## Noticed
 
@@ -100,6 +111,19 @@ words:
 
 ## Log
 
+- 2026-12-24 UTC · Claude (AI): the colour check joined CI
+  (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
+  test-only tool). To pass it, the page changed in five places, the
+  smallest change each time:
+  - the timeline's stages are darker, so their light numbers reach 4.5:1
+    at every axis position (the warm end changed most; the current stage
+    stays the darkest of the warm ones, and orange, not red, at ∞);
+  - the years above the timeline are grey, not faint;
+  - the faint grey of the large numerals is a little darker in light mode;
+  - the plates' captions are ink2, not grey;
+  - footnote marks take their paragraph's colour.
+
+  The wordmark is marked as the logotype, which WCAG leaves out.
 - 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
   project figures in words, and `tools/check_page.py` joined CI. After its
   independent review: the exact policy, links only to listed addresses, and

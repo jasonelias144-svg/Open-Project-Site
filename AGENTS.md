@@ -49,8 +49,8 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   nothing depends on seeing it.
 - **The founder's palette rules.** Text is black in light mode and white or
   light grey in dark mode. Red and blue text never appear together, and red,
-  white and blue never assemble; purple mediates where warm meets cool. A
-  check enforces this once there is a palette.
+  white and blue never assemble; purple mediates where warm meets cool.
+  `tools/check_colours.cjs` checks these, and contrast, in CI.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

@@ -15,3 +15,24 @@ jobs:
       - run: python3 tools/check_links.py
       - run: python3 -I tools/check_page.py
       - run: python3 -B -m unittest discover -s tools
+  colours:
+    # Contrast and the founder's palette rules, read from what a browser
+    # renders (tools/check_colours.cjs says what it checks and can't see).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the test-only tools (THIRD_PARTY.md)
+        run: |
+          npm ci --prefix tools/colour-test --ignore-scripts --no-audit --no-fund
+          npx --prefix tools/colour-test playwright install --with-deps chromium
+      - run: node tools/test_check_colours.cjs
+        env:
+          NODE_PATH: tools/colour-test/node_modules
+      - run: node tools/check_colours.cjs
+        env:
+          NODE_PATH: tools/colour-test/node_modules

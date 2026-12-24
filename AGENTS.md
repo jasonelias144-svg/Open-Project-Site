@@ -24,9 +24,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   exploring the project, its current work and its history.
 - **Run:** no site yet. When there is one, serve the repository root with any
   static server, for example `python3 -m http.server`.
-- **Test:** `python3 tools/check_links.py` and
-  `python3 -B -m unittest discover -s tools` (must pass before a pull request
-  is marked ready). Page checks join these with the first page.
+- **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`
+  and `python3 -B -m unittest discover -s tools` (must pass before a pull
+  request is marked ready).
 - **Merge method:** squash
 - **Release:** GitHub Pages from `main`, once there is a page. The domain, its
   purchase and its DNS are the founder's.

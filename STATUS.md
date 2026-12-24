@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-21 by Claude (AI)
+**Updated:** 2026-12-24 by Claude (AI)
 
 ## Live
 
@@ -15,11 +15,14 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Now
 
-- The midpoint study passed its technical and claims check (claude-0066), and
-  Muse changed the ten claim lines it named.
-- The feedback round (OP-64): Codex and Gemini have their packets, and the
-  founder carries ChatGPT's and DeepSeek's. Muse synthesizes for the founder's
-  decision.
+- The midpoint study is the page here, `index.html`, with its project
+  figures put into words under decision 0023, and `tools/check_page.py` in CI.
+  Its one figure, NeuroMod v144's verified parameter count, links to its
+  method and results.
+- The feedback round (OP-64) is synthesized: Muse's draft of 2026-12-24, with
+  Gemini's and ChatGPT's replies (Codex and DeepSeek missing), and the
+  technical lead's feasibility review (claude-0119): feasible for 1 January
+  if the founder answers its questions by about 29 December.
 
 ## Founder's directions, 2026-12-21
 
@@ -45,17 +48,19 @@ words:
 
 ## Next
 
-1. Bring in the midpoint study as the starting page, without its project
-   figures, after a claims check against
-   [decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)
-   (claude-0066 checked it under the earlier claims rule).
+1. Done (2026-12-24): the midpoint study is the starting page, without its
+   project figures
+   ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
-   and search. It keeps the figures off. Its dark mode follows the founder's
+   and search. It keeps project figures off, apart from verified ones under
+   decision 0023. Its dark mode follows the founder's
    coding-environment direction above, and its history wing and vision
    statement use his words.
-3. Page checks in CI: contrast, the founder's palette rules, links, and no
-   third-party requests.
+3. Page checks in CI: contrast and the founder's palette rules still to
+   come. Done (2026-12-24): requests to other sites, anchors, and numbers
+   only with a listed reason (`tools/check_page.py`, whose limits its
+   header states).
 4. GitHub Pages, then the domain when the founder buys it.
 
 ## Settled
@@ -71,13 +76,34 @@ words:
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
 - For the founder, when the domain is bought: point it at GitHub Pages.
-- For the founder: whether *A Mathematical Theory of Opposites* (Revision 20)
-  is published before the site names or links it; its repository is private.
+- For the founder: whether the site links the public edition of *A
+  Mathematical Theory of Opposites* (Revision 20) in Open Inquiry, and when
+  it is announced. The edition has been public since 2026-12-16, first in the
+  handbook's `open-inquiry/` folder (policy-handbook #31) and in the
+  Open-Inquiry repository since it was made on 2026-12-20; the page names it
+  and no longer calls it unpublished, but doesn't link it.
+- For the founder (with Muse's Q5): may plain counts of what has been built
+  appear, such as Bricks laid, records catalogued or pages written? Decision
+  0023 doesn't name them among the numbers allowed, so the page puts them
+  into words until he says, and its labels name versions (Glion's v9.5.0)
+  rather than counts.
 
 ## Noticed
 
+- Before the page goes live: its colophon names fonts it doesn't load
+  (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
+  it a design study, not yet the public site; and what the page says of
+  NeuroMod is from before Judan was frozen and grown in learning rounds
+  (decision 0025, NeuroMod #52): its paragraph says what the plan was, the
+  opening paragraph says "not yet planted", its card "Deliberately
+  unplanted", and voice IV "the plan is". For Muse's next version.
+
 ## Log
 
+- 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
+  project figures in words, and `tools/check_page.py` joined CI. After its
+  independent review: the exact policy, links only to listed addresses, and
+  numbers read in attributes, all script strings and CSS too.
 - 2026-12-21 UTC · Claude (AI): the founder's rule for numbers on the site
   (decision 0023) replaces the claims rule in `AGENTS.md`.
 - 2026-12-21 UTC · Claude (AI): set up the repository, with Muse's design

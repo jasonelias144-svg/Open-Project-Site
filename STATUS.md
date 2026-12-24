@@ -92,9 +92,11 @@ words:
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
-  it a design study, not yet the public site; and NeuroMod's paragraph says
-  what the plan was, while Judan has since been frozen and grown in learning
-  rounds (decision 0025, NeuroMod #52). For Muse's next version.
+  it a design study, not yet the public site; and what the page says of
+  NeuroMod is from before Judan was frozen and grown in learning rounds
+  (decision 0025, NeuroMod #52): its paragraph says what the plan was, its
+  plate says "not yet planted", its card "Deliberately unplanted", and voice
+  IV "the plan is". For Muse's next version.
 
 ## Log
 

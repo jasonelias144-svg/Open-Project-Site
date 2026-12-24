@@ -1,19 +1,23 @@
 """Check the site's page (index.html) against the site's rules (AGENTS.md).
 
-- **Nothing off the page.** One Content-Security-Policy, exactly the site's
-  (POLICY below), read as a browser reads it: directive names in any case,
-  and a repeated directive is a problem, since a browser uses only the first.
-  The referrer policy is "no-referrer". No address of another site anywhere
-  in the page, in any case or scheme, nor a protocol-relative one, except a
-  link (`<a href>`) to an address in tools/page-links.json, each listed with
-  why the page links it. No other way to leave the page or reach another
-  site: no fetch, beacon, socket, event stream, image made in script,
-  dynamic import, storage, frame, object, form, peer connection, worker,
-  refresh, opened window or change of location. The SVG namespace is a name,
-  not a request; the one `<link>` is the empty icon, which stops the browser
-  asking for one.
-- **Anchors land.** Every link is to "#id", naming an element on the page,
-  or to a listed address.
+- **Nothing off the page.** One Content-Security-Policy, in the head, exactly
+  the site's (POLICY below), read as a browser reads it: an attribute's first
+  value, directive names in any case, and a repeated directive is a problem,
+  since a browser uses only the first. The referrer policy is "no-referrer".
+  Every address an attribute holds (href, xlink:href, src, srcset, action,
+  poster, data and the rest, on any element, as the browser decodes it) is
+  an anchor on the page, the empty icon, or, on `<a href>` only, an address
+  in tools/page-links.json, each listed with why the page links it. No
+  address of another site appears anywhere else, in any case or scheme,
+  protocol-relative or starting with a backslash, nor in a script string or
+  CSS once their escapes (`\/`, `\x2f`, `\2f`) are read. No other way to
+  leave the page or reach another site: no fetch, beacon, socket, event
+  stream, image made in script, dynamic import, storage, frame, object,
+  form, peer connection, worker, refresh, opened window or change of
+  location. The SVG namespace is a name, not a request; the one `<link>` is
+  the empty icon, which stops the browser asking for one.
+- **Anchors land.** Every link to "#id", however it is quoted, names an
+  element on the page.
 - **No numbers by default** (decision 0023). Every number a reader can
   meet must match an entry in tools/page-numbers.json, each with the kind
   of number it is and why it may appear: the page's text, the attributes
@@ -27,8 +31,13 @@
   before it can appear.
 
 Limits, which review covers instead: it reads the page as text, so a number
-the script computes and shows (a sum, say) is not seen; nor is a number
-written out in words; and a code value below 100 in a script string passes.
+the script computes and shows (a sum, or a numeric literal such as
+`345 + " Bricks"`) is not seen; nor is a number written out in words, a
+number the browser makes (list numbering, CSS counters, `attr()`), or an
+attribute inside HTML built in a script string; a code value below 100 in a
+script string passes; and an address a script builds from parts (joined
+strings, character codes) is left to the policy, which refuses any load,
+and to review, since the policy can't stop navigation.
 
     python3 tools/check_page.py [page]    # exit 1 and list each problem
 
@@ -68,7 +77,11 @@ SENDERS = ("fetch(", "xmlhttprequest", "websocket", "eventsource", "sendbeacon",
            "javascript:", "vbscript:")
 # An address: a scheme and "//", or "//" alone where an address can begin.
 ADDRESS = re.compile(r"(?i)(?:\b[a-z][a-z0-9+.\-]*:)?//[^\s\"'<>()\\`]+")
-SHOWN_ATTRS = ("aria-label", "aria-valuetext", "title", "alt", "placeholder", "label")
+SHOWN_ATTRS = ("aria-label", "aria-valuetext", "aria-description", "title", "alt", "placeholder", "label")
+# Attributes that hold an address, on any element.
+URL_ATTRS = ("href", "xlink:href", "src", "srcset", "action", "formaction", "poster", "data",
+             "background", "cite", "ping", "manifest", "icon", "longdesc", "lowsrc", "codebase",
+             "archive", "imagesrcset", "itemtype", "profile")
 NUMERAL = re.compile(r"\d(?:[\d,.]*\d)?")
 CODE_VALUE = re.compile(
     r"#[0-9a-fA-F]{3,8}"                              # a colour
@@ -86,21 +99,30 @@ class Reader(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack, self.texts, self.attrs, self.metas, self.links = [], [], [], [], []
+        self.urls = []  # (tag, attribute, value as the browser decodes it)
         self.ids = set()
 
     def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v or "") for k, v in attrs}
+        a = {}
+        for k, v in attrs:  # A browser keeps an attribute's first value.
+            a.setdefault(k.lower(), v or "")
         if "id" in a:
             self.ids.add(a["id"])
         if tag == "meta":
+            a["(in head)"] = "head" in self.stack and "body" not in self.stack and "template" not in self.stack
             self.metas.append(a)
-            if a.get("name", "").lower() in ("description", "og:description", "twitter:description"):
+            if (a.get("name", "") or a.get("property", "")).lower() in ("description", "og:description", "twitter:description"):
                 self.attrs.append((tag, a.get("content", "")))
         if tag == "a" and "href" in a:
             self.links.append(a["href"])
+        for k in URL_ATTRS:
+            if k in a:
+                self.urls.append((tag, k, a[k].strip()))
         for k in SHOWN_ATTRS:
             if a.get(k):
                 self.attrs.append((tag, a[k]))
+        if (tag == "ol" and "start" in a) or (tag == "li" and "value" in a):
+            self.attrs.append((tag, a.get("start", a.get("value", ""))))
         if tag not in self.VOID:
             self.stack.append(tag)
 
@@ -165,6 +187,8 @@ def policy_problems(metas):
         return ["no Content-Security-Policy"]
     if len(csp) > 1:
         out.append(f"CSP: {len(csp)} policies; the page must have one")
+    if not csp[0]["(in head)"]:
+        out.append("CSP: the policy is not in the head, where a browser reads it")
     rules = {}
     for part in csp[0].get("content", "").split(";"):
         tokens = part.split()
@@ -183,10 +207,19 @@ def policy_problems(metas):
     for name in rules:
         if name not in POLICY:
             out.append(f"CSP: {name} is not in the site's policy")
-    refs = [m.get("content", "").lower() for m in metas if m.get("name", "").lower() == "referrer"]
+    refs = [m.get("content", "").lower() for m in metas if m.get("name", "").lower() == "referrer" and m["(in head)"]]
     if refs != ["no-referrer"]:
         out.append('no referrer policy of "no-referrer"')
     return out
+
+
+def unescaped(text):
+    """A script's or a style's text with the escapes it may hide an address
+    behind read: JavaScript's \\/, \\xHH, \\uHHHH and \\u{H...}, and CSS's \\H..."""
+    text = re.sub(r"\\u\{([0-9a-fA-F]{1,6})\}", lambda m: chr(int(m.group(1), 16)), text)
+    text = re.sub(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4}))", lambda m: chr(int(m.group(1) or m.group(2), 16)), text)
+    text = re.sub(r"\\([0-9a-fA-F]{1,6}) ?", lambda m: chr(int(m.group(1), 16)), text)
+    return re.sub(r"\\([^0-9a-fA-F\n])", r"\1", text)
 
 
 def problems(text, allowed, links=()):
@@ -194,25 +227,36 @@ def problems(text, allowed, links=()):
     out = policy_problems(r.metas)
     listed = {e["href"] for e in links}
     rest = text.replace(SVG_NS, "")
-    for addr in sorted(set(ADDRESS.findall(rest))):
+    # Every address an attribute holds, as the browser decodes it.
+    for tag, attr, value in r.urls:
+        if value.startswith("#"):
+            continue
+        if tag == "link" and attr == "href" and value == "data:,":
+            continue
+        if tag == "a" and attr == "href" and value in listed:
+            continue
+        out.append(f"<{tag} {attr}> to somewhere not an anchor or a listed link: {value}")
+    # Anywhere else: in the text, and in scripts and styles once read.
+    hidden = "\n".join(unescaped(c) for c in scripts(text) + re.findall(r"<style[^>]*>(.*?)</style>", text, flags=re.S | re.I))
+    for addr in sorted(set(ADDRESS.findall(rest)) | set(ADDRESS.findall(hidden.replace(SVG_NS, "")))):
         if addr not in listed:
             out.append(f"an address of another site: {addr}")
         elif not (rest.count(addr) == rest.count(f'href="{addr}"') == r.links.count(addr)):
             out.append(f"a listed address used other than as a link: {addr}")
-    for href in r.links:
-        if not href.startswith("#") and href not in listed:
-            out.append(f"a link to somewhere not listed in page-links.json: {href}")
-    if re.search(r"(?i)[\"'=(]\s*/\\", rest):
-        out.append("an address starting /\\, which a browser reads as another site")
+    if re.search(r"(?i)[\"'=(]\s*/?\\", rest) or re.search(r"(?i)[\"'=(]\s*/?\\", hidden):
+        out.append("an address starting with a backslash, which a browser reads as another site")
     if len(re.findall(r"(?i)<link\b", rest)) != rest.count(ICON):
         out.append("a <link> other than the empty icon")
     low = rest.lower()
     for sender in SENDERS:
         if sender in low:
             out.append(f"a way to send, keep or leave: {sender}")
-    for target in re.findall(r'href="#([^"]*)"', text):
-        if target and target not in r.ids:
-            out.append(f"a link to #{target}, which no element is")
+    for code in scripts(text):
+        if re.search(r"(?<![\w$.])open\s*\(|\[\s*[\"'`]location[\"'`]\s*\]", unescaped(code)):
+            out.append("a way to send, keep or leave: open() or [\"location\"]")
+    for tag, attr, value in r.urls:
+        if value.startswith("#") and len(value) > 1 and value[1:] not in r.ids:
+            out.append(f"a link to {value}, which no element is")
     patterns = [(re.compile(e["pattern"]), e.get("in")) for e in allowed]
     for tag, words in words_shown(text):
         # Each number must lie inside a match of some entry's pattern.

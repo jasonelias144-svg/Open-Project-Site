@@ -86,13 +86,14 @@ class Breaks(unittest.TestCase):
         self.caught(broken("</style>", "body{background:url(//example.org/x.png)}</style>"), "an address of another site")
 
     def test_a_backslash_address(self):
-        self.caught(broken("</body>", '<a href="/\\example.org/">x</a></body>'), "starting /\\")
+        self.caught(broken("</body>", '<a href="/\\example.org/">x</a></body>'), "starting with a backslash")
+        self.caught(broken("</body>", '<img src="\\\\host/x.png"></body>'), "starting with a backslash")
 
     def test_a_listed_address_loaded_not_linked(self):
         self.caught(broken("</body>", f'<img src="{LINK}"></body>'), "used other than as a link")
 
     def test_a_link_to_an_unlisted_page(self):
-        self.caught(broken("</body>", '<a href="other.html">x</a></body>'), "not listed in page-links.json")
+        self.caught(broken("</body>", '<a href="other.html">x</a></body>'), "<a href> to somewhere not an anchor or a listed link")
 
     def test_a_way_to_send_or_leave(self):
         for sender in ('fetch("/x")', "navigator.sendBeacon('/x')", "new Image().src='/x'",
@@ -102,6 +103,39 @@ class Breaks(unittest.TestCase):
         self.caught(broken('<meta name="referrer"', '<meta http-equiv="refresh" content="0;url=/x"><meta name="referrer"'),
                     'http-equiv="refresh"')
         self.caught(broken("</body>", '<object data="/x"></object></body>'), "<object")
+
+    def test_the_first_attribute_value_counts(self):
+        # A browser keeps an attribute's first value, so a second can't hide it.
+        self.caught(broken("</body>", '<a href="https:&#47;&#47;example.invalid/" href="#now">x</a></body>'), "example.invalid")
+        self.caught(broken('<meta http-equiv="Content-Security-Policy" content="',
+                           '<meta http-equiv="Content-Security-Policy" content="default-src * \'unsafe-inline\'" content="'), "default-src is *")
+
+    def test_the_policy_in_the_body(self):
+        page = PAGE.replace('<meta http-equiv="Content-Security-Policy"', '<meta name="x"', 1)
+        policy = check_page.read(PAGE).metas
+        csp = next(m for m in policy if m.get("http-equiv") == "Content-Security-Policy")["content"]
+        page = page.replace("</body>", f'<meta http-equiv="Content-Security-Policy" content="{csp}"></body>')
+        self.caught(page, "not in the head")
+
+    def test_addresses_in_any_attribute_as_decoded(self):
+        for markup in ('<area href="\\\\example.invalid/">', '<svg><a xlink:href="https:&#47;&#47;example.invalid/">x</a></svg>',
+                       '<img src="https&#58;&#47;&#47;example.invalid/x.png">', '<img src="\\/host/x.png">',
+                       '<video poster="//example.invalid/x.png"></video>', '<img srcset="a.png 1x, //example.invalid/b.png 2x">'):
+            found = check_page.problems(broken("</body>", markup + "</body>"), ALLOWED, LINKS)
+            self.assertTrue(any("not an anchor or a listed link" in p for p in found), (markup, found))
+
+    def test_escaped_addresses_in_scripts_and_styles(self):
+        self.caught(broken("</script>", 'var u="https:\\/\\/example.invalid/p.png";</script>'), "an address of another site")
+        self.caught(broken("</script>", 'var u="https:\\x2f\\x2fexample.invalid/";</script>'), "an address of another site")
+        self.caught(broken("</style>", 'b{background:url("https:\\2f\\2f example.invalid/x.png")}</style>'), "an address of another site")
+
+    def test_navigation_by_script(self):
+        self.caught(broken("</script>", "open('/x');</script>"), "open()")
+        self.caught(broken("</script>", "window['location']='/x';</script>"), "open()")
+
+    def test_anchors_however_quoted(self):
+        self.caught(broken("</body>", "<a href=#nowhere>x</a></body>"), "which no element is")
+        self.caught(broken("</body>", "<a href='#nowhere'>x</a></body>"), "which no element is")
 
     def test_another_link_element(self):
         self.caught(broken("</head>", '<link rel="dns-prefetch" href="/x"></head>'), "a <link> other than the empty icon")
@@ -116,6 +150,18 @@ class Breaks(unittest.TestCase):
 
     def test_a_figure_as_a_tile(self):
         self.caught(broken("</body>", '<div class="n">345</div></body>'), "'345'")
+
+    def test_a_lone_year_not_on_the_page(self):
+        self.caught(broken("</body>", '<div class="n">1999</div><div class="l">Records</div></body>'), "'1999'")
+
+    def test_list_numbering_and_other_shown_attributes(self):
+        self.caught(broken("</body>", '<ol start="345"><li>x</li></ol></body>'), "'345'")
+        self.caught(broken("</body>", '<ol><li value="37">x</li></ol></body>'), "'37'")
+        self.caught(broken("</body>", '<span aria-description="480 tests">x</span></body>'), "'480'")
+        self.caught(broken('<meta name="referrer"', '<meta property="og:description" content="377 of 480 passed"><meta name="referrer"'), "'377'")
+
+    def test_the_parameter_count_is_pinned_to_neuromod(self):
+        self.caught(broken("seasons and hazards.", "seasons and hazards. Mycelia has 414,720,579 parameters."), "'414,720,579'")
 
     def test_a_one_digit_tile(self):
         self.caught(broken("</body>", "<p><b>9</b> conversations</p></body>"), "'9'")

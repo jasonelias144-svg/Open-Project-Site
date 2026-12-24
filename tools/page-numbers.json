@@ -2,7 +2,7 @@
   "about": "Every number the page may show, by kind, with why it may appear. Decision 0023 and AGENTS.md: no numbers by default; dates, stage numbers and version names are identifiers and may appear in text and as labels, not as headline figures or tiles; architectural specifications with verifiable parameter counts may appear. tools/check_page.py fails on any number a reader can meet that no entry here covers. An entry with \"in\" holds only inside that element. Adding an entry is a reviewed change.",
   "allowed": [
     {"pattern": "\\b014-0\\d\\b|\\b0(?:0[2-9]|1[0-4])\\b", "kind": "identifier", "why": "stage numbers (002 to 014) and record numbers of the current stage (014-00 to 014-09): identifiers"},
-    {"pattern": "\\b(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:–(?:January|February|March|April|May|June|July|August|September|October|November|December))? (?:19|20)\\d\\d\\b|^(?:19|20)\\d\\d$|\\b(?:Origin|record|Opposites)[,·]? (?:· )?(?:19|20)\\d\\d\\b|\\bthe 2001 notebook\\b", "kind": "date", "why": "years: after a month, alone as a timeline mark, after Origin, record or Opposites, and \"the 2001 notebook\" (the year the notebook began)"},
+    {"pattern": "\\b(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:–(?:January|February|March|April|May|June|July|August|September|October|November|December))? (?:19|20)\\d\\d\\b|^(?:2001|2020|2025|2026)$|\\b(?:Origin|record|Opposites)[,·]? (?:· )?(?:19|20)\\d\\d\\b|\\bthe 2001 notebook\\b", "kind": "date", "why": "years: after a month, alone as a timeline mark (2001, 2020, 2025 and 2026, the ones the page uses), after Origin, record or Opposites, and \"the 2001 notebook\" (the year the notebook began)"},
     {"pattern": "\\b\\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) (?:19|20)\\d\\d\\b", "kind": "date", "why": "dates"},
     {"pattern": "^[01]$", "kind": "numbering", "why": "a lone 0 or 1: the axis's ends and the founding equation's (the design language's numbering, STATUS Settled)"},
     {"pattern": "^\\d$", "in": "sup", "kind": "numbering", "why": "a footnote marker"},
@@ -16,9 +16,8 @@
     {"pattern": "\\bV[12]\\b", "kind": "version", "why": "the manuscripts V1 and V2, by name"},
     {"pattern": "\\bLRL-Spec 1\\.0\\b", "kind": "version", "why": "a specification's version name"},
     {"pattern": "\\bCC0\\b", "kind": "name", "why": "the licence's name"},
-    {"pattern": "\\b3D\\b", "kind": "name", "why": "three-dimensional, as a word"},
     {"pattern": "Christopher Alexander's 253 patterns|Patterns 1–253", "kind": "outside fact", "why": "the patterns of a published book and their numbers, not a project figure"},
-    {"pattern": "\\b414,720,579 parameters\\b", "kind": "architectural specification", "why": "NeuroMod v144's parameter count, counted from the released weights (NeuroMod #51) and listed in the handbook's STATUS under 'Figures verified under decision 0023'; decision 0023 quotes the founder: such numbers 'should be visible'"},
+    {"pattern": "Version 144, Judan, as released, has 414,720,579 parameters", "kind": "architectural specification", "why": "NeuroMod v144's parameter count, counted from the released weights (NeuroMod #51) and listed in the handbook's STATUS under 'Figures verified under decision 0023'; decision 0023 quotes the founder: such numbers 'should be visible'"},
     {"pattern": "Design axis: 0 is the neutral|, 100 is the full-color|, 50 is the near-neutral", "kind": "numbering", "why": "the design slider's scale (0 to 100), read aloud from its label: the page's own control, not a project figure"}
   ]
 }

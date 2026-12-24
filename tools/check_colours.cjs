@@ -8,18 +8,19 @@
  * The page is opened in light and dark mode, in a desktop and a phone
  * window, with and without a reduced-motion setting (the page switches its
  * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
- * midpoint and ∞ (the page's own
- * slider, moved as a visitor moves it), and in three states: at rest, with
- * the timeline's card open (a stage focused), and with every voice
- * sounding (every voice's row and its entry in the diagram at full
- * strength at once). Before each reading, every running animation and
- * transition is finished, so the colours are the ones the state settles
- * at; a paused one is read where it stands. tools/colour_probe.js, run in the page, reads what
- * the browser renders. Each piece of text: the colour of its letters and,
- * at three points across its first line, everything painted under it
- * there (from elementsFromPoint), composited bottom up over white, with
- * opacity applied by groups as browsers apply it, the saturate filters of
- * each element's ancestors applied, and every stop of a gradient tried.
+ * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
+ * in three states: at rest, with the timeline's card open (a stage
+ * focused), and with every voice sounding (every voice's row and its entry
+ * in the diagram at full strength at once). Before each reading, every
+ * running animation and transition is finished, so the colours are the ones
+ * the state settles at; a paused one is read where it stands and again
+ * finished, since a script may play it later. tools/colour_probe.js, run in
+ * the page, reads what the browser renders. Each piece of text: the colour
+ * of its letters and, at three points across its first line, everything
+ * painted under it there (from elementsFromPoint), composited bottom up
+ * over white, with opacity applied by groups as browsers apply it, the
+ * saturate filters of each element's ancestors applied, and every stop of a
+ * gradient tried.
  * Every colour the page paints: text, backgrounds and gradient stops,
  * borders (of elements and of ::before and ::after), SVG fills and strokes
  * (a stroke's box widened by half its width, so a straight line counts),
@@ -65,24 +66,28 @@
  *   or color(srgb); an image's pixels; text in a pseudo-element, or styled
  *   through ::first-line, ::first-letter, ::marker or ::placeholder; text
  *   in a form control (its value or a button's label) or in a display:
- *   contents element; a colour with a component it can't read, or one a
- *   style rule names that it can't resolve; a background image; an
- *   endless animation, or an SVG animation element; a script error; a
- *   slider that doesn't move.
+ *   contents element; text that isn't drawn when it is read (at opacity
+ *   0 or hidden), which a script may show later; a colour with a
+ *   component it can't read; a background colour a style rule names that
+ *   it can't resolve (a text or border colour it can't resolve falls back
+ *   to the current colour, as the browser paints it); a background image;
+ *   an endless animation, running or paused; an SVG animation element, or
+ *   SVG drawn through use or marker; a pseudo-element with a margin or a
+ *   transform; a script error; a slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); colours partway
- * through an animation; lines of text
- * after the first; the page's grain overlay (a faint noise at half
- * opacity, multiplied); anti-aliasing, text shadows and text strokes;
- * box shadows, outlines, text decorations and border images, which are
- * neither composited under text nor read for red and blue; borders under
- * text, which are read for red and blue but not composited;
+ * through an animation, or where a paused one would stop if a script played
+ * it partway; lines of text after the first; the page's grain overlay (a
+ * faint noise at half opacity, multiplied); anti-aliasing, text shadows and
+ * text strokes; box shadows, outlines, text decorations and border images,
+ * which are neither composited under text nor read for red and blue;
+ * borders under text, which are read for red and blue but not composited;
  * Firefox and Safari, which may render filters differently; colours as a
  * person with a colour vision deficiency sees them; and "purple mediates
- * where warm meets cool", which needs a designer's eye. Filters are
- * applied to each layer rather than to the group they belong to, which is
- * the same except where a colour is clipped at 0 or 1.
+ * where warm meets cool", which needs a designer's eye. Filters are applied
+ * to each layer rather than to the group they belong to, which is the same
+ * except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
  * independent reviews the same day.
@@ -180,15 +185,26 @@ function judge(m, label) {
 }
 
 // Finish every running animation and transition, so the colours read are
-// the ones the state settles at; an endless one can't be settled.
+// the ones the state settles at. An endless one can't be settled, whether it
+// is running or paused (a script may pause it off screen and play it again
+// on screen). A paused one that ends is read where it stands, then again
+// finished (finishPaused), since a script may play it later.
 async function settle(page) {
   return page.evaluate(() => {
-    const endless = [];
+    const endless = [], paused = [];
     for (const a of document.getAnimations()) {
-      if (a.playState !== "running" && a.playState !== "pending") continue; // a paused one shows where it stands
-      try { a.finish(); } catch (_e) { endless.push(a.animationName || a.transitionProperty || "an animation"); }
+      const what = a.animationName || a.transitionProperty || "an animation";
+      const t = a.effect && a.effect.getComputedTiming();
+      if (!t || t.endTime === Infinity) { endless.push(what); continue; }
+      if (a.playState === "paused") { paused.push(what); continue; }
+      try { a.finish(); } catch (_e) { endless.push(what); }
     }
-    return endless;
+    return { endless: [...new Set(endless)], paused: [...new Set(paused)] };
+  });
+}
+async function finishPaused(page) {
+  return page.evaluate(() => {
+    for (const a of document.getAnimations()) if (a.playState === "paused") { try { a.finish(); } catch (_e) { /* settle() reported it */ } }
   });
 }
 async function enter(page, state) {
@@ -250,13 +266,22 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
-        const endless = await settle(page);
+        const { endless, paused } = await settle(page);
         if (endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation: " + endless.join(", ") });
         const m = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
         if (keep) out.measured.push({ label, ...m });
         const j = judge(m, label);
         out.problems.push(...j.problems); out.notes.push(...j.notes);
         out.left += j.left; out.texts += j.texts; out.views++;
+        if (paused.length) {
+          // Read again with the paused animations finished: how they end.
+          await finishPaused(page);
+          const done = `${label}, with paused animations finished (${paused.join(", ")})`;
+          const m2 = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
+          if (keep) out.measured.push({ label: done, ...m2 });
+          const j2 = judge(m2, done);
+          out.problems.push(...j2.problems); out.notes.push(...j2.notes);
+        }
         await leave(page);
       }
       await ctx.close();

@@ -151,6 +151,11 @@
       if (!["absolute", "fixed"].includes(ps.position)) return name(e) + pseudo + " (its box can't be read)";
       const cs = getComputedStyle(e);
       if (ps.position === "absolute" && cs.position === "static") return name(e) + pseudo + " (its box can't be read)";
+      // A margin or a transform moves the box away from its insets.
+      if (["marginLeft", "marginRight", "marginTop", "marginBottom"].some((k) => num(ps[k]) !== 0) ||
+          (ps.transform && ps.transform !== "none") || (ps.translate && ps.translate !== "none") ||
+          (ps.rotate && ps.rotate !== "none") || (ps.scale && ps.scale !== "none"))
+        return name(e) + pseudo + " (its box can't be read: a margin or a transform)";
       const r = e.getBoundingClientRect();
       const box = ps.position === "fixed" ? { l: 0, t: 0, r: innerWidth, b: innerHeight }
         : { l: r.left + num(cs.borderLeftWidth), t: r.top + num(cs.borderTopWidth), r: r.right - num(cs.borderRightWidth), b: r.bottom - num(cs.borderBottomWidth) };
@@ -161,10 +166,10 @@
       const y1 = T !== null ? box.t + T : B !== null && H !== null ? box.b - B - H : null;
       const y2 = B !== null ? box.b - B : y1 !== null && H !== null ? y1 + H : null;
       if ([x1, x2, y1, y2].includes(null)) return name(e) + pseudo + " (its box can't be read)";
-      // Absolutely positioned boxes size their border box from the insets
-      // when no width or height is set; a set width is the content box
-      // unless box-sizing says otherwise. Either way the point is checked
-      // against the outer box, and borders only in their ring.
+      // Chromium gives all four insets of an absolutely placed
+      // pseudo-element in pixels, so the outer box comes from them (the
+      // width and height are only a fallback). The point is checked against
+      // that box, and borders only in their ring.
       if (!(x >= x1 && x <= x2 && y >= y1 && y <= y2)) continue;
       if (fills) return name(e) + pseudo;
       if (!(x >= x1 + ring.l && x <= x2 - ring.r && y >= y1 + ring.t && y <= y2 - ring.b)) return name(e) + pseudo + " (its border)";
@@ -277,16 +282,22 @@
     const text = { c: fg, groups: groupsFor(el) };
     return { pairs: combos.map((layers) => [composite(layers.concat([text])), composite(layers)]) };
   }
-  // Not drawn at all: hidden, fully transparent, or clipped away.
-  function invisible(el) {
-    if (getComputedStyle(el).visibility !== "visible") return true;
+  // Not drawn at all: hidden, fully transparent, or clipped away. Text
+  // that is hidden or transparent may be shown later (by a script, as it
+  // scrolls into view), so it is reported as unread (undrawn below);
+  // clipped away is the pattern for text meant only for screen readers.
+  function invisible(el) { return clipped(el) || undrawn(el); }
+  function clipped(el) {
     for (const e of chain(el)) {
       const c = getComputedStyle(e);
-      if (num(c.opacity) === 0) return true;
       if (c.clipPath && /inset\(50%/.test(c.clipPath)) return true;
       if (c.clip && /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(c.clip)) return true;
     }
     return false;
+  }
+  function undrawn(el) {
+    if (getComputedStyle(el).visibility !== "visible") return true;
+    return chain(el).some((e) => num(getComputedStyle(e).opacity) === 0);
   }
   function textBox(el) {
     const range = document.createRange();
@@ -337,6 +348,16 @@
     !invisible(el) && !el.closest(".grain"));
   const smil = document.querySelector("animate, animateColor, animateMotion, animateTransform, set");
   if (smil) out.unread.push({ where: name(smil), why: "an SVG animation element, which can't be settled" });
+  const reused = document.querySelector("use, marker");
+  if (reused) out.unread.push({ where: name(reused), why: "SVG drawn through use or marker, which this check doesn't read" });
+  // Text that is laid out but not drawn now: a script may show it later.
+  for (const el of document.querySelectorAll("body *")) {
+    if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(el.tagName) || el.closest(".grain")) continue;
+    if (scope && !el.closest(scope)) continue;
+    if (el.getClientRects().length === 0 || clipped(el) || !undrawn(el)) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").replace(/\s+/g, " ").trim();
+    if (own) out.unread.push({ where: name(el), text: own.slice(0, 60), why: "text that isn't drawn now (at opacity 0 or hidden), which a script may show" });
+  }
 
   // 1. Every colour painted, with its box in page coordinates (at the top of
   //    the page; a box that stays on screen as the page scrolls is marked,

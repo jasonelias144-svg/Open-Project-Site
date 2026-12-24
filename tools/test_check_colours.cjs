@@ -262,6 +262,45 @@ test("a page without the axis slider can't be checked at an axis position", asyn
   assert.deepEqual(rules(out), ["unread"]);
 });
 
+test("an endless animation is a problem even while it is paused", async () => {
+  const f = page(`<p class="e">Breathing.</p>`, `@keyframes b{50%{opacity:.35}} .e{animation:b 2s infinite paused}`);
+  const out = await checkPage(f, { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["unread"]);
+  assert.ok(out.problems[0].detail.startsWith("an endless animation"), out.problems[0].detail);
+});
+test("a paused animation that ends is read where it stands and where it ends", async () => {
+  const ends = await checkPage(page(`<p class="f">Fades later.</p>`, `@keyframes f{to{color:#c4c4c4}} .f{animation:f 1s forwards paused}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(ends), ["contrast"], "readable where it stands, faint where it ends");
+  assert.ok(ends.problems[0].label.includes("paused animations finished"), ends.problems[0].label);
+  const stands = await checkPage(page(`<p class="g">Scrubbed.</p>`, `@keyframes g{from{color:#c4c4c4}to{color:#222}} .g{animation:g 1s -0.1s paused}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(stands), ["contrast"], "faint where it stands, readable where it ends");
+  assert.ok(!stands.problems[0].label.includes("finished"), stands.problems[0].label);
+});
+test("text that isn't drawn yet is a problem, not skipped; text for screen readers only is skipped", async () => {
+  const f = page(`<h2 class="rv" style="color:#b5b5b5">Revealed on scroll.</h2>
+    <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">For screen readers.</span>`, `.rv{opacity:0}`);
+  const out = await checkPage(f, { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["unread"]);
+  assert.ok(out.problems[0].detail.includes("isn't drawn now"), out.problems[0].detail);
+  const hidden = await checkPage(page(`<p style="visibility:hidden">Hidden for now.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(hidden), ["unread"]);
+});
+test("SVG drawn through use or marker is a problem it can't read", async () => {
+  const f = page(`<svg width="200" height="40"><defs><marker id="m" markerWidth="8" markerHeight="8" refX="4" refY="4"><path d="M0 0L8 4L0 8z" fill="#b3261e"/></marker></defs>
+    <line x1="0" y1="20" x2="190" y2="20" stroke="#1f3fae" stroke-width="2" marker-end="url(#m)"/></svg>`);
+  const out = await checkPage(f, { views: VIEWS, states: STATES });
+  assert.ok(rules(out).includes("unread"), JSON.stringify(out.problems));
+});
+test("a pseudo-element moved by a margin or a transform has a box it can't read", async () => {
+  const st = (extra) => `.x{position:relative;padding:10px}.x::after{content:"";position:absolute;inset:0;border-left:8px solid #000;${extra}}`;
+  const margin = await checkPage(page(`<p class="x">Text.</p>`, st("margin-left:8px")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(margin), ["unread"]);
+  const moved = await checkPage(page(`<p class="x">Text.</p>`, st("transform:translateX(8px)")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(moved), ["unread"]);
+  const frame = await checkPage(page(`<p class="x">Text.</p>`, st("")), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(frame), [], "the same frame where it stands is fine");
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

@@ -61,7 +61,8 @@ words:
    requests to other sites, anchors, and that every number has a listed
    reason. `tools/check_colours.cjs` reads the page in Chromium and checks
    contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
-   mode, on desktop and phone, at three axis positions and in three states.
+   mode, on desktop and phone, with and without reduced motion, at three
+   axis positions and in three states.
    Each header states its limits.
 4. GitHub Pages, then the domain when the founder buys it.
 
@@ -118,10 +119,11 @@ words:
 
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). After its first two independent reviews it also reads
+  test-only tool). After its first three independent reviews it also reads
   covers, shapes and pseudo-elements under text, opacity as groups, sizes
-  on screen, thin lines and the timeline's stickiness, settles animations
-  first, and leaves out only the logotype. To pass it, the page changed in seven places, each the
+  on screen, thin lines and the timeline's stickiness; reads every view
+  with and without reduced motion, settling animations first; and leaves
+  out only the logotype. To pass it, the page changed in seven places, each the
   smallest change found:
   - the timeline no longer saturates past its own colours toward ∞ (its
     spectrum stays muted; toward 0 it still greys like the rest);

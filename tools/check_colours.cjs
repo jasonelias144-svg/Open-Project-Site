@@ -6,13 +6,15 @@
  * Playwright's Chromium).
  *
  * The page is opened in light and dark mode, in a desktop and a phone
- * window, with the 0 · ∞ = 1 axis at 0, the midpoint and ∞ (the page's own
+ * window, with and without a reduced-motion setting (the page switches its
+ * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
+ * midpoint and ∞ (the page's own
  * slider, moved as a visitor moves it), and in three states: at rest, with
  * the timeline's card open (a stage focused), and with every voice
  * sounding (every voice's row and its entry in the diagram at full
  * strength at once). Before each reading, every running animation and
  * transition is finished, so the colours are the ones the state settles
- * at. tools/colour_probe.js, run in the page, reads what
+ * at; a paused one is read where it stands. tools/colour_probe.js, run in the page, reads what
  * the browser renders. Each piece of text: the colour of its letters and,
  * at three points across its first line, everything painted under it
  * there (from elementsFromPoint), composited bottom up over white, with
@@ -62,12 +64,15 @@
  *   mode or a backdrop filter; a gradient with a colour other than rgb()
  *   or color(srgb); an image's pixels; text in a pseudo-element, or styled
  *   through ::first-line, ::first-letter, ::marker or ::placeholder; text
- *   in a form control or in a display: contents element; a colour with a
- *   component it can't read; a background image; an endless animation; a
- *   script error; a slider that doesn't move.
+ *   in a form control (its value or a button's label) or in a display:
+ *   contents element; a colour with a component it can't read, or one a
+ *   style rule names that it can't resolve; a background image; an
+ *   endless animation, or an SVG animation element; a script error; a
+ *   slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
- * selected text, the axis between its three positions); lines of text
+ * selected text, the axis between its three positions); colours partway
+ * through an animation; lines of text
  * after the first; the page's grain overlay (a faint noise at half
  * opacity, multiplied); anti-aliasing, text shadows and text strokes;
  * box shadows, outlines, text decorations and border images, which are
@@ -80,7 +85,7 @@
  * the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
- * first independent review the same day.
+ * independent reviews the same day.
  */
 "use strict";
 const fs = require("fs");
@@ -88,9 +93,10 @@ const path = require("path");
 
 const PROBE = fs.readFileSync(path.join(__dirname, "colour_probe.js"), "utf8");
 const VIEWS = [];
-for (const scheme of ["light", "dark"])
-  for (const viewport of [[1280, 900], [390, 844]])
-    for (const axis of [0, 50, 100]) VIEWS.push({ scheme, viewport, axis });
+for (const motion of ["no-preference", "reduce"])
+  for (const scheme of ["light", "dark"])
+    for (const viewport of [[1280, 900], [390, 844]])
+      for (const axis of [0, 50, 100]) VIEWS.push({ scheme, viewport, axis, motion });
 const STATES = [
   { name: "at rest", scope: null, enter: null },
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
@@ -179,6 +185,7 @@ async function settle(page) {
   return page.evaluate(() => {
     const endless = [];
     for (const a of document.getAnimations()) {
+      if (a.playState !== "running" && a.playState !== "pending") continue; // a paused one shows where it stands
       try { a.finish(); } catch (_e) { endless.push(a.animationName || a.transitionProperty || "an animation"); }
     }
     return endless;
@@ -221,7 +228,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
   const out = { problems: [], notes: [], left: 0, texts: 0, views: 0, measured: [] };
   try {
     for (const v of views) {
-      const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: "reduce",
+      const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
         viewport: { width: v.viewport[0], height: v.viewport[1] } });
       const page = await ctx.newPage();
       const errors = [];
@@ -240,7 +247,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         if (!moved) { out.problems.push({ rule: "unread", where: "#axisSlider", label: v.scheme, detail: "the axis slider is missing or didn't move" }); await ctx.close(); continue; }
       }
       for (const s of states) {
-        const label = `${v.scheme} mode, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
         const endless = await settle(page);
@@ -271,7 +278,7 @@ function report(out) {
     groups.set(k, g);
   }
   for (const g of groups.values())
-    console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} view${g.n === 1 ? "" : "s"}]`);
+    console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} time${g.n === 1 ? "" : "s"}]`);
   const notes = [...new Set(out.notes)];
   for (const n of notes.slice(0, 6)) console.log("note: " + n);
   if (notes.length > 6) console.log(`note: and ${notes.length - 6} more like it`);

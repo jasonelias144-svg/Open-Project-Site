@@ -189,8 +189,8 @@ test("animations are finished before colours are read", async () => {
   const endless = await checkPage(page(`<p class="e">Pulsing.</p>`, `@keyframes p{to{opacity:.2}}.e{animation:p 1s infinite}`), { views: VIEWS, states: STATES });
   assert.ok(rules(endless).includes("unread"), "an endless one can't be settled: " + rules(endless));
 });
-test("a transparent box with a border, laid over text, is a cover", async () => {
-  const out = await checkPage(page(`<div style="position:relative"><p style="margin:0;padding:12px">Framed over.</p><div style="position:absolute;inset:0;border:8px solid #000"></div></div>`), { views: VIEWS, states: STATES });
+test("a transparent box whose border crosses the text is a cover", async () => {
+  const out = await checkPage(page(`<div style="position:relative"><p style="margin:0;padding:12px">Framed over.</p><div style="position:absolute;inset:0;border:20px solid #000"></div></div>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), ["unread"]);
 });
 test("text it can't place is a problem: display: contents, form controls", async () => {
@@ -202,6 +202,39 @@ test("text it can't place is a problem: display: contents, form controls", async
 test("the scale property counts toward size on screen", async () => {
   const out = await checkPage(page(`<p style="scale:.3;transform-origin:0 0;font-size:30px;color:#8a8e94">Scaled.</p>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), ["contrast"]);
+});
+test("animations are read as a visitor without a reduced-motion setting sees them", async () => {
+  // The page turns its animations off for those who ask, as the site does;
+  // everyone else sees the heading fade to a grey too faint to read.
+  const f = page(`<h2 class="a">Fades in.</h2>`, `@keyframes a{to{color:#c8c8c8}}.a{animation:a .8s both}@media (prefers-reduced-motion:reduce){*{animation:none!important}}`);
+  assert.deepEqual(rules(await checkPage(f, { views: VIEWS, states: STATES })), ["contrast"]);
+  assert.deepEqual(rules(await checkPage(f, { views: [{ ...VIEWS[0], motion: "reduce" }], states: STATES })), [], "with reduced motion it stays black");
+});
+test("nothing inside display: none is counted", async () => {
+  const out = await checkPage(page(`<div style="display:none"><span style="color:#b3261e">red</span> <span style="color:#1f3fae">blue</span></div><p>Shown.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), []);
+  assert.equal(out.texts, 1);
+});
+test("a pseudo-element's border over text is a cover; a frame around text is not", async () => {
+  const cover = await checkPage(page(`<div class="fr" style="position:relative"><p style="margin:0;padding:6px">Under a frame.</p></div>`, `.fr::after{content:"";position:absolute;inset:0;border:24px solid rgba(0,0,0,.95)}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(cover), ["unread"]);
+  const frame = await checkPage(page(`<div style="position:relative"><p style="margin:0;padding:24px">Inside a frame.</p><div style="position:absolute;inset:4px;border:1px solid #ccc"></div></div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(frame), [], "the text sits inside the frame's ring, not under it");
+});
+test("a range track coloured through a custom property on the input is read", async () => {
+  const out = await checkPage(page(`<input type="range" aria-label="x" style="--track:linear-gradient(90deg,#1f3fae,#b3261e)">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--track)}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["red, white and blue"]);
+});
+test("a button input's label and an SVG animation element are problems it can't read", async () => {
+  assert.deepEqual(rules(await checkPage(page(`<input type="submit" value="Send">`), { views: VIEWS, states: STATES })), ["unread"]);
+  const smil = await checkPage(page(`<svg width="40" height="40"><rect width="40" height="40" fill="#ccc"><animate attributeName="fill" to="#b3261e" dur="1s" repeatCount="indefinite"/></rect></svg>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(smil), ["unread"]);
+});
+test("text that shows outside a tiny element isn't skipped silently", async () => {
+  // Read, or reported as unread when the browser doesn't place it: never
+  // dropped for the element's size.
+  const out = await checkPage(page(`<span style="display:inline-block;width:0;white-space:nowrap;color:#bbb">Spills out.</span>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(out).length > 0, "a problem, not silence");
 });
 test("a bar that stays on screen is beside everything that scrolls under it", async () => {
   const body = (pos) => `<div style="position:${pos};top:0;height:20px;background:#fff"><div style="margin-left:40px;width:60px;height:20px;background:#1f3fae"></div></div>

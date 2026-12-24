@@ -145,8 +145,9 @@
       if (!ps.content || ps.content === "none" || ps.content === "normal") continue;
       if (num(ps.opacity) === 0 || ps.display === "none") continue;
       const bc = parse(ps.backgroundColor);
-      const paints = (bc && (bc.unparsed || bc[3] > 0)) || (ps.backgroundImage && ps.backgroundImage !== "none");
-      if (!paints) continue;
+      const fills = (bc && (bc.unparsed || bc[3] > 0)) || (ps.backgroundImage && ps.backgroundImage !== "none");
+      const ring = borderWidths(ps);
+      if (!fills && !ring) continue;
       if (!["absolute", "fixed"].includes(ps.position)) return name(e) + pseudo + " (its box can't be read)";
       const cs = getComputedStyle(e);
       if (ps.position === "absolute" && cs.position === "static") return name(e) + pseudo + " (its box can't be read)";
@@ -160,19 +161,48 @@
       const y1 = T !== null ? box.t + T : B !== null && H !== null ? box.b - B - H : null;
       const y2 = B !== null ? box.b - B : y1 !== null && H !== null ? y1 + H : null;
       if ([x1, x2, y1, y2].includes(null)) return name(e) + pseudo + " (its box can't be read)";
-      if (x >= x1 && x <= x2 && y >= y1 && y <= y2) return name(e) + pseudo;
+      // Absolutely positioned boxes size their border box from the insets
+      // when no width or height is set; a set width is the content box
+      // unless box-sizing says otherwise. Either way the point is checked
+      // against the outer box, and borders only in their ring.
+      if (!(x >= x1 && x <= x2 && y >= y1 && y <= y2)) continue;
+      if (fills) return name(e) + pseudo;
+      if (!(x >= x1 + ring.l && x <= x2 - ring.r && y >= y1 + ring.t && y <= y2 - ring.b)) return name(e) + pseudo + " (its border)";
     }
     return null;
+  }
+  // The widths of a box's visible borders, or null when it has none.
+  function borderWidths(cs) {
+    const w = {};
+    let any = false;
+    for (const [k, side] of [["t", "Top"], ["r", "Right"], ["b", "Bottom"], ["l", "Left"]]) {
+      const width = num(cs["border" + side + "Width"]) || 0, col = parse(cs["border" + side + "Color"]);
+      const shows = width > 0 && cs["border" + side + "Style"] !== "none" && col && (col.unparsed || col[3] > 0);
+      w[k] = shows ? width : 0;
+      if (shows) any = true;
+    }
+    return any ? w : null;
+  }
+  // Whether e paints at the point: its background, an image or a shape
+  // over its whole box, a border only in its ring.
+  function paintsAt(e, x, y) {
+    const cs = getComputedStyle(e);
+    const bc = parse(cs.backgroundColor);
+    if (bc && (bc.unparsed || bc[3] > 0)) return true;
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    if (MEDIA.has(e.tagName)) return true;
+    if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
+      return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
+    const ring = borderWidths(cs);
+    if (!ring) return false;
+    const r = e.getBoundingClientRect();
+    return !(x >= r.left + ring.l && x <= r.right - ring.r && y >= r.top + ring.t && y <= r.bottom - ring.b);
   }
   function paintsAnything(e) {
     const cs = getComputedStyle(e);
     const bc = parse(cs.backgroundColor);
     if (bc && (bc.unparsed || bc[3] > 0)) return true;
     if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
-    for (const side of ["Top", "Right", "Bottom", "Left"]) {
-      const w = num(cs["border" + side + "Width"]), bcol = parse(cs["border" + side + "Color"]);
-      if (w > 0 && cs["border" + side + "Style"] !== "none" && bcol && (bcol.unparsed || bcol[3] > 0)) return true;
-    }
     if (MEDIA.has(e.tagName)) return true;
     if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
       return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
@@ -207,7 +237,7 @@
     if (i < 0) return { unknown: "something covers the text, or it is clipped" };
     for (const e of all.slice(0, i)) {
       if (el.contains(e) && getComputedStyle(e).position === "static") continue;
-      if (paintsAnything(e) || pseudoAt(e, x, y)) return { unknown: "something is painted over the text: " + name(e) };
+      if (paintsAt(e, x, y) || pseudoAt(e, x, y)) return { unknown: "something is painted over the text: " + name(e) };
     }
     // Down from the text to the first layer that hides what is under it (an
     // opaque background, in no opacity group and blending normally);
@@ -258,11 +288,6 @@
     }
     return false;
   }
-  // Too small to hold readable text (one pixel or less across).
-  function tiny(el) {
-    const r = el.getBoundingClientRect();
-    return r.width <= 1 || r.height <= 1;
-  }
   function textBox(el) {
     const range = document.createRange();
     for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
@@ -304,16 +329,22 @@
   const pageBox = (r) => ({ left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY });
   const stuck = (el) => chain(el).some((a) => ["sticky", "fixed"].includes(getComputedStyle(a).position));
 
+  // Elements that are laid out (an element inside display: none has no
+  // boxes) and drawn; display: contents ones are kept for the text pass.
   const elements = [...document.querySelectorAll("body *")].filter((el) =>
     !["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(el.tagName) &&
-    getComputedStyle(el).display !== "none" && !invisible(el) && !el.closest(".grain"));
+    (getComputedStyle(el).display === "contents" || el.getClientRects().length > 0) &&
+    !invisible(el) && !el.closest(".grain"));
+  const smil = document.querySelector("animate, animateColor, animateMotion, animateTransform, set");
+  if (smil) out.unread.push({ where: name(smil), why: "an SVG animation element, which can't be settled" });
 
   // 1. Every colour painted, with its box in page coordinates (at the top of
   //    the page; a box that stays on screen as the page scrolls is marked,
   //    since anything can pass beneath it).
-  scrollTo(0, 0);
+  scrollTo({ left: 0, top: 0, behavior: "instant" });
   for (const el of elements) {
     const cs = getComputedStyle(el);
+    if (cs.display === "contents") continue; // it paints nothing itself
     let box = pageBox(el.getBoundingClientRect());
     if (el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement) && cs.stroke && cs.stroke !== "none") {
       // A shape's box leaves out its stroke: a straight line's is zero
@@ -430,10 +461,17 @@
           for (const p of props) {
             const v = rule.style.getPropertyValue(p);
             probe.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+            // The host's custom properties, so a var() set on the host itself
+            // resolves as it does in the pseudo-element.
+            const hcs = getComputedStyle(h);
+            for (let i = 0; i < hcs.length; i++) if (hcs[i].startsWith("--")) probe.style.setProperty(hcs[i], hcs.getPropertyValue(hcs[i]));
             const target = p.startsWith("background") ? "background" : p === "border-color" ? "border-color" : "color";
             probe.style.setProperty(target, v);
             const pc = getComputedStyle(probe);
             const raw = target === "background" ? [pc.backgroundColor, pc.backgroundImage] : [target === "color" ? pc.color : pc.borderTopColor];
+            const empty = target === "background" && (pc.backgroundImage === "none") && (parse(pc.backgroundColor) || [0, 0, 0, 0])[3] === 0;
+            if (empty && !/^\s*(none|transparent|initial|unset|inherit|revert)\s*$/i.test(v) && /var\(|gradient|#|rgb|color|[a-z]/i.test(v))
+              out.unread.push({ where: sel.trim(), why: "a colour it couldn't resolve: " + v.slice(0, 50) });
             for (const r of raw) {
               if (!r || r === "none") continue;
               const list = /gradient\(/.test(r) ? stopsOf(r) : [parse(r)];
@@ -454,11 +492,13 @@
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
+  const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
   for (const el of elements) {
     if (scope && !el.closest(scope)) continue;
     const where = name(el);
+    const type = (el.type || "").toLowerCase();
     if (el.tagName === "TEXTAREA" || el.tagName === "SELECT" ||
-        (el.tagName === "INPUT" && TEXT_INPUTS.has((el.type || "").toLowerCase()) && (el.value || el.placeholder))) {
+        (el.tagName === "INPUT" && ((TEXT_INPUTS.has(type) && (el.value || el.placeholder)) || BUTTON_INPUTS.has(type)))) {
       out.unread.push({ where, why: "text in a form control" }); continue;
     }
     const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent)
@@ -466,12 +506,20 @@
     if (!own) continue;
     const cs = getComputedStyle(el);
     if (cs.display === "contents") { out.unread.push({ where, text: own.slice(0, 60), why: "text in a display: contents element" }); continue; }
-    if (tiny(el)) continue; // one pixel or less: no text a visitor can read
+    // Text is read where it shows, which can be outside a tiny element's
+    // box; text with no visible line at all is skipped.
+    const range = document.createRange();
+    let shows = false;
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) shows = true;
+    }
+    if (!shows) continue;
     const col = letters(el, cs);
     if (!col || col.unparsed) { out.unread.push({ where, text: own, why: "text colour " + (col && col.unparsed) }); continue; }
     const fg = filtered(el, col);
     if (!fg) { out.unread.push({ where, text: own, why: "a filter this check doesn't model" }); continue; }
-    el.scrollIntoView({ block: "center", inline: "center" });
+    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     const box = textBox(el);
     const y = box.top + box.height / 2;
     const xs = [box.left + Math.min(2, box.width / 2), box.left + box.width / 2, box.right - Math.min(2, box.width / 2)];
@@ -492,6 +540,6 @@
     });
   }
   hit.remove();
-  scrollTo(0, 0);
+  scrollTo({ left: 0, top: 0, behavior: "instant" });
   return out;
 }

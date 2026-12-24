@@ -33,7 +33,7 @@ ways a page could reach elsewhere or show a figure. What it checks:
   in the page's scripts and styles once read, with any space before a
   bracket closed up. The page's text and the attributes shown as words may
   name these ("JavaScript:", "a location."); words a script or style shows,
-  and an input's value, may not. in scripts, no open() (alone or on
+  and an input's value, may not. In scripts, no open() (alone or on
   self, top, parent, frames, globalThis or window), no location looked into
   (also with ?.) or assigned (also with += and the like), and no
   ["location"]; no speculation rules; the one `<link>` is the empty icon.
@@ -236,8 +236,8 @@ def scripts(text):
 
 
 # What may come before a regular expression; after anything else a / is a
-# division.
-REGEX_BEFORE = re.compile(r"(^|[(,=:\[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$")
+# division (after a postfix ++ or -- too).
+REGEX_BEFORE = re.compile(r"(^|[(,=:\[!&|?{};*%<>~^]|(?<!\+)\+|(?<!-)-|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw))\s*$")
 
 
 def _regex_end(code, i):

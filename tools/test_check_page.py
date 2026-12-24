@@ -318,6 +318,15 @@ class Breaks(unittest.TestCase):
             self.caught(broken("</script>", f"var t = `${{s.replace({rx}, '-')}}: 377 of 480 tests passed`;</script>"), "'480'")
         self.assertEqual(check_page.strings("`${a / 2} b ${c.match(/'/)} d`"), ["  b   d"])
 
+    def test_a_division_after_a_postfix_increment(self):
+        # A / after ++ or -- is a division, inside a template's ${...} part
+        # and outside one, so the string after it is still read.
+        for code in ("var t = `${i++ / 2} of 480 tests`;", 'var t = i++ / 2 + " of 480 tests";',
+                     "var t = `${i-- / 2} of 480 tests`;", 'var t = i-- / 2 + " of 480 tests";'):
+            self.caught(broken("</script>", code + "</script>"), "'480'")
+        # And a regular expression after a plain + or - is still one.
+        self.assertEqual(check_page.strings("x = a + /'/.source + 'b c'"), ["b c"])
+
     def test_a_comment_opener_in_a_script(self):
         self.caught(broken("</script>", "var x = 1; <!-- y\n</script>"), "<!-- in a script")
 
@@ -349,6 +358,7 @@ class Breaks(unittest.TestCase):
                                                  ALLOWED, LINKS), [], words)
         # Words a script or style shows, and an input's value, are still matched.
         for page in (broken("</script>", 'var w = "Each record has a location.";</script>'),
+                     broken("</style>", '.x::after{content:"Each record has a location."}</style>'),
                      broken("</body>", '<input type="submit" value="JavaScript: nothing else"></body>')):
             self.caught(page, "a way to send, keep or leave")
 

@@ -153,11 +153,13 @@ words:
   wrappers. Two short lines at one height within 10 ems of each other count
   as one line however the page is built around them (tiles, captions above
   or below, groups, wrappers, floats), unless either is a word in a
-  paragraph that wraps. Farther apart, the line context decides: short
-  labels across a flex row or grid count as one line, and columns or cards
-  holding wrapping paragraphs count as apart. The check's header lists the
-  cases, the false problems it accepts, and what it can't see. `AGENTS.md`
-  takes his words.
+  paragraph that wraps, and so do lines chained through such lines (the
+  glyphs of a wider formula) and lines side by side whose heights differ
+  by up to three quarters of a line. Otherwise the line context decides:
+  short labels across a flex row or grid count as one line, and columns or
+  cards holding wrapping paragraphs count as apart. The check's header
+  lists the cases, the false problems it accepts, and the cases it leaves
+  as notes. `AGENTS.md` takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
   fails and the page has stopped answering, the view is tried once more in
   a fresh browser (#11); a pass then is printed as "retried" and, in CI, as

@@ -106,12 +106,18 @@ words:
 
   Today the colour check still fails a clearly red colour within 24px of a
   clearly blue one, and the page passes. Once he confirms, a follow-up
-  makes that 24px rule a note rather than a problem, keeping red and blue
-  in one line of text a problem, as Muse suggests, and updates `AGENTS.md`
-  to his words. The separate rule that red and blue text never appear
-  together is about something else and stays as it is unless he says
-  otherwise. The timeline's saturation cap, made for the 24px rule, can
-  then be looked at again with Muse. (asked 2026-12-24; answer relayed
+  makes that 24px rule a note rather than a problem, as Muse suggests, and
+  updates `AGENTS.md` to his words. Muse's origin case, red and blue in one
+  line of text on a white ground, stays a problem: the separate rule in
+  `AGENTS.md` that red and blue text never appear together already catches
+  it anywhere in a view. That rule stays as it is unless he says otherwise;
+  his answer was about "assemble", and whether the text rule means a whole
+  page or one formula is worth asking him too. The timeline's saturation
+  cap was made for the 24px rule, but the stages' darker colours also rely
+  on it for contrast at ∞ (without it the check reports five problems:
+  three of red beside blue, and the stage numbers' contrast at ∞ falling to
+  3.97:1), so looking at it again means looking at those colours again,
+  with Muse. (asked 2026-12-24; answer relayed
   2026-12-25)
 
 ## Noticed
@@ -123,8 +129,8 @@ words:
   Its cause isn't known. Since `4e17520` a step goes on after 1 s without
   frames, and since `1e6b3b4` the report names where; on a timeout it says
   whether the page still answered, so the next one will say more. The page
-  also lays out about 3% taller in CI than here, so a view can take one
-  more step there.
+  also lays out 2 to 3% taller in CI than here, so a view can take one more
+  step there.
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
@@ -136,10 +142,12 @@ words:
 
 ## Log
 
+- 2026-12-25 UTC · Claude (AI): the colour check merged (#8, `8a07624`);
+  STATUS took the eleventh review's notes.
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). After nine independent reviews (the fifth to ninth on
-  2026-12-25) it also reads covers, shapes and pseudo-elements under text,
+  test-only tool). After eleven independent reviews (the fifth to
+  eleventh on 2026-12-25) it also reads covers, shapes and pseudo-elements under text,
   opacity as groups, sizes on screen, thin lines and the timeline's
   stickiness; reads every view with and without reduced motion, settling
   animations first; scrolls through each view as a visitor does, reporting

@@ -385,6 +385,35 @@ test("a page that keeps growing as it scrolls is a problem, not followed for eve
     <script>addEventListener("scroll", () => { document.getElementById("g").style.height = (scrollY + 3000) + "px"; }, { passive: true });</script>`), { views: VIEWS, states: STATES });
   assert.ok(out.problems.some((p) => p.where === "the page, as it scrolls" && p.detail.startsWith("the page kept growing as it scrolled")), JSON.stringify(out.problems));
 });
+test("a page that stops answering as it scrolls is a problem, even after one more try in a fresh browser", async () => {
+  const out = await checkPage(page(`<div style="height:1400px"></div><p>After.</p>
+    <script>addEventListener("scroll", () => { if (scrollY > 400) for (;;) {} }, { passive: true });</script>`), { views: VIEWS, states: STATES, stepMs: 5000 });
+  assert.equal(out.retried.length, 1, JSON.stringify(out.retried));
+  assert.ok(out.problems.some((p) => p.where === "the page" && p.detail === "the scroll-through didn't finish in 5 s (the page didn't answer within 5 s, on its second try in a fresh browser)"), JSON.stringify(out.problems));
+});
+test("a scroll-through that hangs once, and not in a fresh browser, is reported as retried, not as a pass or a problem", async () => {
+  // The first browser's pages hang as they scroll; the second's don't.
+  const real = require("playwright").chromium;
+  let launches = 0;
+  const once = { launch: async (o) => {
+    const b = await real.launch(o);
+    if (++launches === 1) {
+      const newContext = b.newContext.bind(b);
+      b.newContext = async (opts) => {
+        const c = await newContext(opts);
+        await c.addInitScript(() => addEventListener("scroll", () => { if (scrollY > 400) for (;;) {} }, { passive: true }));
+        return c;
+      };
+    }
+    return b;
+  } };
+  const out = await checkPage(page(`<div style="height:1400px"></div><p>After.</p>`), { views: VIEWS, states: STATES, stepMs: 5000, chromium: once });
+  assert.equal(launches, 2);
+  assert.deepEqual(out.problems, []);
+  assert.equal(out.retried.length, 1, JSON.stringify(out.retried));
+  assert.ok(out.retried[0].endsWith("the scroll-through hung (the page didn't answer within 5 s) and was tried again in a fresh browser"), out.retried[0]);
+  assert.equal(out.texts, 1, "the view was still read, in the fresh browser");
+});
 
 (async () => {
   let failed = 0;

@@ -128,9 +128,16 @@ words:
   at ∞) didn't finish in 120 s, while the other 23 took about 1.5 s each.
   Its cause isn't known. Since `4e17520` a step goes on after 1 s without
   frames, and since `1e6b3b4` the report names where; on a timeout it says
-  whether the page still answered, so the next one will say more. The page
-  also lays out 2 to 3% taller in CI than here, so a view can take one more
-  step there.
+  whether the page still answered. It hung again in #9's first run, in the
+  two reduced-motion phone views at ∞, at the same step, with the page not
+  answering; #9's re-run passed. An experiment (#10, closed) ran the same
+  code 31 times in CI without a hang: those two views alone, the whole
+  check, and the whole check after the tests. Nothing in the page reacts to
+  scrolling, loops or loads anything from the network. So when the page
+  stops answering, the view is now tried once more in a fresh browser: a
+  hang that passes then is printed as "retried", with the busiest Chromium
+  threads, and a second hang is a problem. The page also lays out 2 to 3%
+  taller in CI than here, so a view can take one more step there.
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call

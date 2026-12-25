@@ -32,7 +32,7 @@ jobs:
           npm ci --prefix tools/colour-test --ignore-scripts --no-audit --no-fund
           npx --no-install --prefix tools/colour-test playwright install --with-deps chromium
       # Experiment, not for merge: repeat the two views that hang in CI.
-      - run: node diag/colour-hang.cjs 8
+      - run: node diag/colour-hang.cjs 10 full
         env:
           NODE_PATH: tools/colour-test/node_modules
           COLOUR_PROGRESS: "1"

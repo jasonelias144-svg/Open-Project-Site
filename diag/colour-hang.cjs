@@ -69,12 +69,15 @@ setInterval(async () => {
 }, 2000);
 
 (async () => {
-  const views = m.VIEWS.filter((v) => v.motion === "reduce" && v.viewport[0] === 390 && v.axis === 100);
-  log(`views: ${views.length}; runs: ${N}`);
+  // "full" repeats the whole check (all views and states, in one browser
+  // each time); otherwise only the two views that hang.
+  const full = process.argv[3] === "full";
+  const views = full ? m.VIEWS : m.VIEWS.filter((v) => v.motion === "reduce" && v.viewport[0] === 390 && v.axis === 100);
+  log(`views: ${views.length}; runs: ${N}; ${full ? "with every state" : "scroll-throughs only"}`);
   for (let i = 0; i < N; i++) {
     dumped = false; last = Date.now();
     const t0 = Date.now();
-    const out = await m.checkPage(path.resolve("index.html"), { views, states: [], chromium });
+    const out = await m.checkPage(path.resolve("index.html"), full ? { chromium } : { views, states: [], chromium });
     log(`run ${i + 1}: ${Date.now() - t0} ms; ${out.problems.length} problem(s) ${out.problems.map((p) => p.detail).join(" | ")}`);
   }
   process.exit(0);

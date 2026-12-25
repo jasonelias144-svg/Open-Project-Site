@@ -579,45 +579,43 @@
     const pd = getComputedStyle(p);
     return (pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid";
   }
-  // Whether text sits in a box nested inside b: a block, a ruby annotation,
-  // or a box taken out of the flow (absolutely placed or fixed).
+  // Whether text sits in a box nested inside b: a block, an inline-block
+  // (or inline flex, grid or table), a ruby annotation, or a box taken out
+  // of the flow (absolutely placed or fixed).
   function nestedIn(n, b) {
     for (let e = n.parentElement; e && e !== b; e = e.parentElement) {
       const cs = getComputedStyle(e);
-      if (!/^(inline|contents|ruby$|ruby-base)/.test(cs.display) || /^(absolute|fixed)$/.test(cs.position)) return true;
+      if (!/^(inline$|contents|ruby$|ruby-base)/.test(cs.display) || /^(absolute|fixed)$/.test(cs.position)) return true;
     }
     return false;
   }
-  // Whether the line a box lays out itself (its own inline content, nested
-  // boxes left out) is one line.
-  const ownLineCache = new Map();
-  function ownLineIsOne(b) {
-    if (ownLineCache.has(b)) return ownLineCache.get(b);
+  // Whether a text's line holds together: every piece of text that a box
+  // lays out itself (its own inline content, nested boxes left out) and
+  // that has a fragment on that line keeps all its fragments on it. A glyph
+  // alone on its line before a <br> holds; a word in a paragraph that wraps
+  // doesn't.
+  function lineHolds(b, line) {
+    const on = (r) => Math.min(line.bottom, r.bottom) - Math.max(line.top, r.top) >= 0.5 * Math.min(line.height, r.height);
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    let first = null, one = true;
-    for (let n = walker.nextNode(); n && one; n = walker.nextNode()) {
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent.trim() || clipped(n.parentElement) || nestedIn(n, b)) continue;
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) {
-        if (r.width <= 1 || r.height <= 1) continue;
-        if (!first) { first = r; continue; }
-        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
-        if (overlap < 0.5 * Math.min(first.height, r.height)) { one = false; break; }
-      }
+      const rs = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+      if (rs.some(on) && !rs.every(on)) return false;
     }
-    ownLineCache.set(b, one);
-    return one;
+    return true;
   }
-  // The top, in page coordinates, of the first text in an item that wraps
-  // onto a second line (Infinity if none). Text taken out of the flow inside
-  // the item is left out.
-  const wrapTopCache = new Map();
-  function wrapTop(item) {
-    if (wrapTopCache.has(item)) return wrapTopCache.get(item);
+  // Where, in page coordinates, the text in an item that wraps onto a
+  // second line begins and ends: the top of the highest such text and the
+  // bottom of the lowest (Infinity and -Infinity if none). Text taken out
+  // of the flow inside the item is left out.
+  const wrapCache = new Map();
+  function wrapSpan(item) {
+    if (wrapCache.has(item)) return wrapCache.get(item);
     const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    let top = Infinity;
+    let top = Infinity, bottom = -Infinity;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent.trim() || clipped(n.parentElement)) continue;
       let out = false;
@@ -625,23 +623,26 @@
         if (/^(absolute|fixed)$/.test(getComputedStyle(e).position)) { out = true; break; }
       if (out) continue;
       range.selectNodeContents(n);
-      let first = null;
-      for (const r of range.getClientRects()) {
-        if (r.width <= 1 || r.height <= 1) continue;
-        if (!first) { first = r; continue; }
-        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
-        if (overlap < 0.5 * Math.min(first.height, r.height)) { top = Math.min(top, first.top + scrollY); break; }
+      const rs = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+      const f = rs[0];
+      if (rs.some((r) => Math.min(f.bottom, r.bottom) - Math.max(f.top, r.top) < 0.5 * Math.min(f.height, r.height))) {
+        top = Math.min(top, Math.min(...rs.map((r) => r.top)) + scrollY);
+        bottom = Math.max(bottom, Math.max(...rs.map((r) => r.bottom)) + scrollY);
       }
     }
-    wrapTopCache.set(item, top);
-    return top;
+    const span = { top, bottom };
+    wrapCache.set(item, span);
+    return span;
   }
   // A text leads a flex-row or grid item that holds text that wraps (a glyph
-  // over a long caption, a card's heading over its paragraph) when the line
-  // it sits in is one line and starts no lower than the first text there
-  // that wraps. Such a text is on the row's line.
+  // over or under a long caption, a card's heading over its paragraph) when
+  // its line holds together and lies above all the text there that wraps,
+  // or below it (no more than half a line into it). Such a text is on the
+  // row's line.
   function leadsItem(item, b, box) {
-    return ownLineIsOne(b) && box.top + scrollY < wrapTop(item) + 0.5 * box.height;
+    if (!lineHolds(b, box)) return false;
+    const t = box.top + scrollY, w = wrapSpan(item);
+    return t < w.top + 0.5 * box.height || t > w.bottom - 0.5 * box.height;
   }
   function partOfLine(e) {
     if (/^(inline|contents)/.test(getComputedStyle(e).display)) return true;
@@ -717,8 +718,9 @@
     // line that box sits in, so the walk goes on from that box.
     // And a text that leads the nearest flex-row or grid item holding text
     // that wraps (above) is on that item's row line: the walk goes on from
-    // the row. Only the nearest such item is tried, so a short line deep in
-    // a page column doesn't join the whole page.
+    // the row. Only the nearest such item is tried, and then the row it
+    // leads into if that is an item too, so a short line deep in a page
+    // column doesn't join the whole page.
     let blk = el, ownBlk = null, tried = false;
     for (;;) {
       while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
@@ -728,7 +730,9 @@
         if (a !== blk && (/^inline/.test(getComputedStyle(a).display) || oneLineItem(a))) { up = a; break; }
         if (!tried && isRowItem(a) && !onRowLine(a)) {
           tried = true;
-          if (leadsItem(a, ownBlk, box)) { up = layoutParent(a); break; }
+          // After a lead, the row may itself be an item of a larger row (a
+          // group of tiles in a formula), which is tried in its turn.
+          if (leadsItem(a, ownBlk, box)) { up = layoutParent(a); if (up && isRowItem(up)) tried = false; break; }
         }
       }
       if (!up || up === document.body) break;

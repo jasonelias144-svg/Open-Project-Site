@@ -72,12 +72,15 @@
  *     flex-row or grid item on its row's line (a glyph set as a block in a
  *     tile, a caption under it) is on the line that box sits in. In a
  *     flex-row or grid item that holds text that wraps, a text still leads
- *     the item, and is on the row's line, when the line it sits in doesn't
- *     wrap and starts no lower than the first text there that wraps (a glyph
- *     over a long caption, a card's heading over its paragraph); text taken
- *     out of the flow there (absolutely placed) is left out of that test.
- *     Only the nearest such item is tried, so a short line deep in a page
- *     column doesn't join the whole page;
+ *     the item, and is on the row's line, when its line holds together
+ *     (every piece of text its box lays out on that line keeps all its
+ *     fragments there; nested boxes, inline-blocks included, left out) and
+ *     lies above or below all the text in the item that wraps (a glyph over
+ *     or under a long caption, before a line break, a card's heading over
+ *     its paragraph); text placed absolutely in the item is left out of that
+ *     test. Only the nearest such item is tried, and then the row it leads
+ *     into if that is an item too (a group of tiles in a formula), so a
+ *     short line deep in a page column doesn't join the whole page;
  *   - in one line on a ground that isn't light, or both in a view but never
  *     in one line, they are a note. Flex and grid items holding text that
  *     wraps (page columns, cards with a paragraph), floats, table cells, and
@@ -87,7 +90,8 @@
  *     row's line, where they count as on that line: a false problem, never a
  *     silent pass. Short labels set side by side in a flex row or grid count
  *     as one line, however far apart along it, and so do short cards and
- *     page columns whose texts don't wrap, and the leading lines of cards,
+ *     page columns whose texts don't wrap, and the leading lines of cards
+ *     and page columns (a sidebar's first link beside a column's heading),
  *     at the heights where their lines meet, so red and blue ones there are
  *     a problem; so are red and blue at one height in a paragraph that flows
  *     across CSS columns;

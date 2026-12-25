@@ -741,7 +741,10 @@
     if (!blocks.has(blk)) blocks.set(blk, blocks.size + 1);
     out.texts.push({
       where, text: own.slice(0, 60), fg, pairs,
-      line: { top: box.top + scrollY, bottom: box.bottom + scrollY, block: blocks.get(blk) },
+      // Its first line's sides too, and whether that line holds together
+      // (no text on it wraps onto another), for the side-by-side test.
+      line: { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left + scrollX,
+        right: box.right + scrollX, holds: lineHolds(ownBlk, box), block: blocks.get(blk) },
       size: num(cs.fontSize) * scale, weight: num(cs.fontWeight) || 400,
       code: !!el.closest("code, pre, kbd, samp"),
       logotype: !!el.closest("[data-logotype]"),

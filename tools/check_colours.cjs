@@ -58,9 +58,16 @@
  *   - red text (OKLCH hue from 345° through 40°) and blue text (hue 220° to
  *     280°), counting text with chroma of at least 0.04, in one line on a
  *     light ground (OKLCH lightness at least 0.85 behind either) is a
- *     problem, in code too. "One line" means the same line context, with
- *     their first lines overlapping by at least half the shorter one's
- *     height. The line context is the nearest ancestor that isn't part of a
+ *     problem, in code too. "One line" means their first lines overlap by
+ *     at least half the shorter one's height, and either they sit side by
+ *     side or they share a line context. Side by side: both lines hold
+ *     together (no text on them wraps onto another line, so neither is a
+ *     word in a paragraph) and the gap between them is at most 10 ems of the
+ *     larger text, however the page is built around them (tiles, captions
+ *     above or below, groups, wrappers, links, floats, table cells). The 10
+ *     ems are this check's bound, not his words: a formula's glyphs, set
+ *     apart by tiles and captions, sit closer. For lines farther apart, the
+ *     line context decides. It is the nearest ancestor that isn't part of a
  *     line; inline elements are part of one, and so are the parts of a
  *     MathML formula, the pieces of one SVG drawing, the items of an inline
  *     flex or grid, and the items of a flex row or a grid that each draw one
@@ -82,19 +89,21 @@
  *     into if that is an item too (a group of tiles in a formula), so a
  *     short line deep in a page column doesn't join the whole page;
  *   - in one line on a ground that isn't light, or both in a view but never
- *     in one line, they are a note. Flex and grid items holding text that
- *     wraps (page columns, cards with a paragraph), floats, table cells, and
- *     stacked parts such as a fraction's numerator and denominator count as
- *     apart, except inside an inline-level box (a link or inline-block around
- *     a card or a whole layout) or inside a flex-row or grid item on its
- *     row's line, where they count as on that line: a false problem, never a
- *     silent pass. Short labels set side by side in a flex row or grid count
- *     as one line, however far apart along it, and so do short cards and
- *     page columns whose texts don't wrap, and the leading lines of cards
- *     and page columns (a sidebar's first link beside a column's heading),
- *     at the heights where their lines meet, so red and blue ones there are
- *     a problem; so are red and blue at one height in a paragraph that flows
- *     across CSS columns;
+ *     in one line, they are a note. Words in paragraphs that wrap, in
+ *     separate page columns or cards, count as apart. So do texts more than
+ *     10 ems apart in flex and grid items holding text that wraps, floats,
+ *     table cells, and stacked parts such as a fraction's numerator and
+ *     denominator, except inside an inline-level box (a link or inline-block
+ *     around a card or a whole layout) or inside a flex-row or grid item on
+ *     its row's line, where they count as on that line. Short labels set
+ *     side by side in a flex row or grid count as one line, however far
+ *     apart along it, and so do short cards and page columns whose texts
+ *     don't wrap, and the leading lines of cards and page columns, at the
+ *     heights where their lines meet. And any two short lines at one height
+ *     within 10 ems count as one line, such as a red button beside a blue
+ *     one, or a sidebar's link beside a column's heading. Red and blue ones
+ *     there are a problem: a false problem, never a silent pass. So are red
+ *     and blue at one height in a paragraph that flows across CSS columns;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
  *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
@@ -156,7 +165,10 @@
  * neither read for contrast nor for red and blue; red and blue in one line
  * set in a vertical writing mode or rotated, or as glyphs placed absolutely
  * in a positioned block, since lines are compared by their height on the
- * page alone; a formula drawn as SVG shapes or on a canvas rather than as
+ * page alone; glyphs of one formula set at different heights, such as
+ * tiles whose captions above and below differ in length, so that their
+ * lines overlap by less than half the shorter one's height (a note, not a
+ * problem); a formula drawn as SVG shapes or on a canvas rather than as
  * text, which is read only as paint (a note for the eye); and a script
  * that hangs as the slider moves or in one of the three states, which only
  * CI's 20-minute job limit stops (the scroll-through has its own limit, and
@@ -184,6 +196,10 @@ const STATES = [
 ];
 const NEAR = 24; // px: "side by side", reported for the eye, not as a rule
 const LIGHT = 0.85; // OKLCH lightness of a light ground (white, stone, light grey)
+// Two short lines at one height this close (in ems of the larger text) are
+// side by side, however the page is built: a formula's glyphs, set apart by
+// tiles and captions, sit closer than this. This check's bound, not his words.
+const NEAR_EMS = 10;
 
 function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
 function luminance(c) { return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
@@ -241,11 +257,18 @@ function judge(m, label) {
     const k = hue(t.fg, 0.04);
     if (k === "red") reds.push(t); if (k === "blue") blues.push(t);
   }
-  // Red and blue text in one line: the same block, with their first lines
-  // overlapping by at least half the shorter one's height.
-  const oneLine = (a, b) => a.line && b.line && a.line.block === b.line.block &&
-    Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
-      0.5 * Math.min(a.line.bottom - a.line.top, b.line.bottom - b.line.top);
+  // Red and blue text in one line: their first lines overlap by at least
+  // half the shorter one's height, and either they share a line context
+  // (the same block), or they sit side by side: both lines hold together
+  // (no text on them wraps onto another line, so neither is a word in a
+  // paragraph) and the gap between them is at most NEAR_EMS times the
+  // larger text's size, however the page is built around them.
+  const level = (a, b) => Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
+    0.5 * Math.min(a.line.bottom - a.line.top, b.line.bottom - b.line.top);
+  const sideBySide = (a, b) => a.line.holds && b.line.holds && a.line.left !== undefined &&
+    Math.max(0, Math.max(a.line.left, b.line.left) - Math.min(a.line.right, b.line.right)) <=
+      NEAR_EMS * Math.max(a.size, b.size);
+  const oneLine = (a, b) => a.line && b.line && level(a, b) && (a.line.block === b.line.block || sideBySide(a, b));
   const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
   let line = null, dark = null;
   for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }

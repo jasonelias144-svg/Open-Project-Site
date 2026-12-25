@@ -150,12 +150,14 @@ words:
   line on a light ground fails; red beside blue, and red and blue text apart,
   are notes for the eye. "One line" follows the line as the page draws it,
   through inline flex and grid formulas, MathML, SVG and display: contents
-  wrappers; short labels side by side in a flex row or grid count as one
-  line, and so do the glyphs of tiles with a caption, an annotation or
-  limits stacked above or below them, long or short, or after a line
-  break, and of groups of such tiles, while text in a paragraph that wraps
-  in a column or card counts as apart (the check's header lists the cases,
-  and what it can't see). `AGENTS.md` takes his words.
+  wrappers. Two short lines at one height within 10 ems of each other count
+  as one line however the page is built around them (tiles, captions above
+  or below, groups, wrappers, floats), unless either is a word in a
+  paragraph that wraps. Farther apart, the line context decides: short
+  labels across a flex row or grid count as one line, and columns or cards
+  holding wrapping paragraphs count as apart. The check's header lists the
+  cases, the false problems it accepts, and what it can't see. `AGENTS.md`
+  takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
   fails and the page has stopped answering, the view is tried once more in
   a fresh browser (#11); a pass then is printed as "retried" and, in CI, as

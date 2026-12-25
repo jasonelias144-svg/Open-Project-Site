@@ -119,13 +119,13 @@ words:
 
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). After six independent reviews it also reads covers,
+  test-only tool). After seven independent reviews it also reads covers,
   shapes and pseudo-elements under text, opacity as groups, sizes on
   screen, thin lines and the timeline's stickiness; reads every view with
   and without reduced motion, settling animations first; scrolls through
-  each view as a visitor does, reporting the endless animations it sees and
-  the changes the page's scripts make to its elements; and leaves out only
-  the logotype. To pass it, the page changed in seven
+  each view as a visitor does, reporting the animations the page's scripts
+  play and the changes they make to its elements; and leaves out only the
+  logotype. To pass it, the page changed in seven
   places, each the smallest change found:
   - the timeline no longer saturates past its own colours toward ∞ (its
     spectrum stays muted; toward 0 it still greys like the rest);

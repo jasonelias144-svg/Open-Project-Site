@@ -14,17 +14,17 @@
  * in the diagram at full strength at once). First, each view is scrolled
  * through a window at a time, letting the page draw frames as a visitor
  * scrolls and resting 300 ms when it stops, so scripts that react to
- * scrolling act; the endless animations seen and the changes they make to
- * the document's elements are reported (below). Before each reading, every
- * running animation and transition is finished, so the colours are the ones
- * the state settles at; a paused one is read where it stands and again
- * finished, since a script may play it later (later states see it
- * finished). tools/colour_probe.js, run in the page, reads what the browser
- * renders. Each piece of text: the colour of its letters and, at three
- * points across its first line, everything painted under it there (from
- * elementsFromPoint), composited bottom up over white, with opacity applied
- * by groups as browsers apply it, the saturate filters of each element's
- * ancestors applied, and every stop of a gradient tried.
+ * scrolling act; the animations and transitions they play and the changes
+ * they make to the document's elements are reported (below). Before each
+ * reading, every running animation and transition is finished, so the
+ * colours are the ones the state settles at; a paused one is read where it
+ * stands and again finished, since a script may play it later (later states
+ * see it finished). tools/colour_probe.js, run in the page, reads what the
+ * browser renders. Each piece of text: the colour of its letters and, at
+ * three points across its first line, everything painted under it there
+ * (from elementsFromPoint), composited bottom up over white, with opacity
+ * applied by groups as browsers apply it, the saturate filters of each
+ * element's ancestors applied, and every stop of a gradient tried.
  * Every colour the page paints: text, backgrounds and gradient stops,
  * borders (of elements and of ::before and ::after), SVG fills and strokes
  * (a stroke's box widened by half its width, so a straight line counts),
@@ -76,11 +76,12 @@
  *   style rule names that it can't resolve (a text or border colour it
  *   can't resolve falls back to the current colour, as the browser paints
  *   it); a background image; an endless animation, running, paused, or seen
- *   as the page scrolls; an element, <html> included, whose attributes or
- *   content a script changes as the page scrolls or within 300 ms of its
- *   stopping; the axis moving from its position before a reading; an SVG
- *   animation element, or SVG drawn through use or marker; a pseudo-element
- *   at the text with a margin or a transform; a script error; a slider that
+ *   as the page scrolls; any animation or transition a script plays as the
+ *   page scrolls; an element, <html> included, whose attributes or content
+ *   a script changes as the page scrolls or within 300 ms of its stopping;
+ *   the axis moving from its position before a reading; an SVG animation
+ *   element, or SVG drawn through use or marker; a pseudo-element at the
+ *   text with a margin or a transform; a script error; a slider that
  *   doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
@@ -93,11 +94,13 @@
  * borders under text, which are read for red and blue but not composited;
  * Firefox and Safari, which may render filters differently; colours as a
  * person with a colour vision deficiency sees them; and "purple mediates
- * where warm meets cool", which needs a designer's eye; and changes a
- * script makes through the CSSOM (insertRule, adopted style sheets) rather
- * than to elements, or more than 300 ms after scrolling stops. Filters are
- * applied to each layer rather than to the group they belong to, which is
- * the same except where a colour is clipped at 0 or 1.
+ * where warm meets cool", which needs a designer's eye; and, as the page
+ * scrolls, changes a script makes through the CSSOM (insertRule, adopted
+ * style sheets) or to properties that aren't attributes (a checkbox's
+ * checked state, an input's value) rather than to elements' attributes or
+ * content, and anything a script does more than 300 ms after scrolling
+ * stops. Filters are applied to each layer rather than to the group they
+ * belong to, which is the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
  * independent reviews the same day.
@@ -235,10 +238,17 @@ async function visit(page) {
     } };
     const mo = new MutationObserver(note);
     mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
-    const endless = new Set();
+    const endless = new Set(), before = new Set(document.getAnimations()), played = new Set();
+    const key = (el, name) => (el && el.nodeType === 1 ? label(el) : "the page") + "\u0000" + (name || "an animation");
+    const what = (a) => key(a.effect && a.effect.target, a.animationName || a.transitionProperty);
+    // CSS animations and transitions that start and end between two looks.
+    const started = (ev) => played.add(key(ev.target, ev.animationName || ev.propertyName));
+    document.addEventListener("animationstart", started, true);
+    document.addEventListener("transitionrun", started, true);
     const look = () => { for (const a of document.getAnimations()) {
       const t = a.effect && a.effect.getComputedTiming();
       if (!t || t.endTime === Infinity) endless.add(a.animationName || a.transitionProperty || "an animation");
+      else if (!before.has(a)) played.add(what(a));
     } };
     await frame();
     const step = Math.max(1, Math.floor(innerHeight * 0.8));
@@ -250,7 +260,9 @@ async function visit(page) {
     scrollTo({ left: 0, top: 0, behavior: "instant" });
     await frame(); await rest(REST); await frame(); look();
     note(mo.takeRecords()); mo.disconnect();
-    return { endless: [...endless], changed: [...changed].map(([e, what]) => [label(e), what]) };
+    document.removeEventListener("animationstart", started, true);
+    document.removeEventListener("transitionrun", started, true);
+    return { endless: [...endless], played: [...played].map((k) => k.split("\u0000")), changed: [...changed].map(([e, how]) => [label(e), how]) };
   }, REST);
 }
 async function finishPaused(page) {
@@ -317,6 +329,8 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
         const seen = await visit(page);
         if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });
+        for (const [where, name] of seen.played)
+          out.problems.push({ rule: "unread", where, label, detail: "a script plays an animation or transition as the page scrolls: " + name });
         for (const [where, what] of seen.changed)
           out.problems.push({ rule: "unread", where, label, detail: `a script changes ${what} as the page scrolls` });
       }

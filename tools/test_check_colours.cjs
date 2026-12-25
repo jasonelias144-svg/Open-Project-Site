@@ -351,6 +351,17 @@ test("a view whose axis moves away from its position before a reading is a probl
   assert.ok(out.problems.some((p) => p.detail === "the axis moved away from its position before this reading"), JSON.stringify(out.problems));
 });
 
+test("an animation a script plays as an element comes on screen and cancels as it leaves is a problem, not silence", async () => {
+  const io = `<script>const io = new IntersectionObserver((es) => es.forEach((e) => {
+      const el = e.target;
+      if (e.isIntersecting) el._a = el.animate([{ color: "#c4c4c4" }], { duration: 400, fill: "forwards" });
+      else if (el._a) el._a.cancel();
+    }));
+    document.querySelectorAll(".n").forEach((el) => io.observe(el));</script>`;
+  const out = await checkPage(page(`<div style="height:1400px"></div><p class="n">Numbered.</p><div style="height:1400px"></div>${io}`), { views: VIEWS, states: STATES });
+  assert.ok(out.problems.some((p) => p.where.endsWith("p.n") && p.detail.startsWith("a script plays an animation or transition as the page scrolls")), JSON.stringify(out.problems));
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

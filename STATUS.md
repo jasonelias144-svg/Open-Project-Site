@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-24 by Claude (AI)
+**Updated:** 2026-12-25 by Claude (AI)
 
 ## Live
 
@@ -90,22 +90,33 @@ words:
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
-- For the founder: does "red, white and blue never assemble" mean never
-  side by side, or never anywhere on the page at once? The colour check
-  reads it as side by side: no clearly red colour within 24px of a clearly
-  blue one, and the timeline, which stays at the top as the page scrolls,
-  is beside everything that scrolls under it. It reads it that way because
-  the design language he approved puts a cool ground behind a warm
-  foreground, with purple between. The bounds for "clearly red" and
-  "clearly blue" (OKLCH chroma 0.08, and hue ranges) are the check's, not
-  his. As the page stands, both readings give the same answer: by those
-  bounds no view paints a clear blue. The bluest paint is the timeline's
-  last stage, ∞, in dark mode at ∞: a deep navy just under the bound
-  (chroma 0.074). On a phone, rose card strips can scroll beneath it; on a
-  desktop the nearest red is 22px to the side. He may see that navy as
-  blue; if so, the bound or the stage changes. (asked 2026-12-24)
+- For the founder, on his return: confirm his answer on "red, white and
+  blue never assemble", which Muse relayed on 2026-12-25 at 03:01 UTC from
+  their conversation that evening (Pacific). In substance: he meant side by
+  side, from a red symbol and a blue symbol in one formula on a white
+  ground; it is a general idea, not set in stone; red, white and blue may
+  share a page without drawing attention to the combination; proximity
+  isn't to be quantified; and the site is judged by eye on the built page
+  and changed afterwards if anything jumps out. As Muse quotes him:
+  "let's not be concerned with this condition, it is something we can
+  adjust after the fact much more efficiently." The colour check still
+  fails a clearly red
+  colour within 24px of a clearly blue one, and red text with blue text
+  anywhere on the page; the page passes both. Once he confirms, a follow-up
+  makes those notes rather than problems, keeping red and blue in one line
+  of text a problem, and updates `AGENTS.md` to his words. (asked
+  2026-12-24; answer relayed 2026-12-25)
 
 ## Noticed
+
+- The colour check's scroll-through stalled once in CI and never here: at
+  `cdb04c2` one view (light mode, reduced motion, 390×844, axis at ∞) didn't
+  finish in 120 s, while the other 23 took about 1.5 s each; at `c029450`
+  the whole step hung for about 20 minutes. Its cause isn't known. Since
+  `4e17520` a step goes on after 1 s without frames and the places are
+  reported, and on a timeout the report says whether the page still
+  answered, so the next one will say more. The page also lays out a little
+  taller in CI (10,156 and 17,127 px against 9,952 and 16,680 px here).
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
@@ -119,13 +130,13 @@ words:
 
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI
   (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
-  test-only tool). After eight independent reviews (the fifth to eighth on
+  test-only tool). After nine independent reviews (the fifth to ninth on
   2026-12-25) it also reads covers, shapes and pseudo-elements under text,
   opacity as groups, sizes on screen, thin lines and the timeline's
   stickiness; reads every view with and without reduced motion, settling
   animations first; scrolls through each view as a visitor does, reporting
   the animations the page's scripts play and the changes they make to its
-  elements; and leaves out only the logotype. To pass it, the page changed
+  elements, and where frames stopped; and leaves out only the logotype. To pass it, the page changed
   in seven places, each the smallest change found:
   - the timeline no longer saturates past its own colours toward ∞ (its
     spectrum stays muted; toward 0 it still greys like the rest);

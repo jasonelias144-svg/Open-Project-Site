@@ -101,8 +101,10 @@
  * style sheets) or to properties that aren't attributes (a checkbox's
  * checked state, an input's value) rather than to elements' attributes or
  * content, and anything a script does more than 300 ms after scrolling
- * stops. Filters are applied to each layer rather than to the group they
- * belong to, which is the same except where a colour is clipped at 0 or 1.
+ * stops; and a script that hangs in one of the three states, which only
+ * CI's 20-minute job limit stops (the scroll-through has its own limit).
+ * Filters are applied to each layer rather than to the group they belong
+ * to, which is the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
  * independent reviews on 2026-12-24 and 2026-12-25.
@@ -342,8 +344,11 @@ async function leave(page) {
   });
 }
 
-// A step that doesn't finish in time is a problem, not a hang. COLOUR_PROGRESS
-// prints each step as it starts (CI sets it), so a slow one can be found.
+// A scroll-through that doesn't finish in time is a problem, not a hang.
+// Only the scroll-through has a time limit; entering a state, settling and
+// the probe have none, and CI's 20-minute job limit stops them.
+// COLOUR_PROGRESS prints each view and state as it starts, and each step of
+// a scroll-through (CI sets it), so a slow one can be found.
 const STEP_MS = 120000;
 function within(promise, what) {
   let timer;
@@ -383,13 +388,15 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through"); }
         catch (e) {
           // Whether the page still answers says whether its main thread was
-          // busy or the frames had stopped.
-          const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => setTimeout(() => r(false), 5000))]);
+          // busy (stopped frames alone no longer cause a timeout).
+          let wait;
+          const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => { wait = setTimeout(() => r(false), 5000); })]);
+          clearTimeout(wait);
           out.problems.push({ rule: "unread", where: "the page", label, detail: `${e.message} (the page ${answer ? "still answered" : "didn't answer within 5 s"})` });
           await ctx.close(); continue;
         }
         if (seen.stalls.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
-          detail: `frames stopped for more than ${STALL / 1000} s at ${seen.stalls.length} scroll position(s), so what scripts do there wasn't seen` });
+          detail: `frames stopped for more than ${STALL / 1000} s at scroll position(s) ${[...new Set(seen.stalls)].join(", ")} px, so what scripts do there wasn't seen` });
         if (seen.grew) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
           detail: `the page kept growing as it scrolled (from ${seen.grew[0]} to ${seen.grew[1]} px), so it wasn't scrolled to the end` });
         if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });

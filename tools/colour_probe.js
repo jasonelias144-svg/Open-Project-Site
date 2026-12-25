@@ -594,13 +594,15 @@
   // that has a fragment on that line keeps all its fragments on it. A glyph
   // alone on its line before a <br> holds; a word in a paragraph that wraps
   // doesn't. The fragments of each box's own text are measured once per
-  // box, relative to the box (so a scroll in between doesn't move them),
-  // since this is asked about every text in a box: measured each time, the
-  // cost would grow with the square of the texts in it.
+  // box, relative to the top of its content (so neither a scroll of the
+  // page nor one of the box itself moves them; only heights are compared,
+  // so a sideways scroll doesn't matter), since this is asked about every
+  // text in a box: measured each time, the cost would grow with the square
+  // of the texts in it.
   const holdsCache = new Map();
   function ownFragments(b) {
     const o = b.getBoundingClientRect();
-    const key = `${b.scrollLeft},${b.scrollTop},${o.width},${o.height}`;
+    const key = `${o.width},${o.height}`;
     const c = holdsCache.get(b);
     if (c && c.key === key) return { o, frags: c.frags };
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
@@ -610,7 +612,7 @@
       if (!n.textContent.trim() || clipped(n.parentElement) || nestedIn(n, b)) continue;
       range.selectNodeContents(n);
       const rs = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1)
-        .map((r) => ({ top: r.top - o.top, bottom: r.bottom - o.top, height: r.height }));
+        .map((r) => ({ top: r.top - o.top + b.scrollTop, bottom: r.bottom - o.top + b.scrollTop, height: r.height }));
       if (rs.length) frags.push(rs);
     }
     holdsCache.set(b, { key, frags });
@@ -618,7 +620,7 @@
   }
   function lineHolds(b, line) {
     const { o, frags } = ownFragments(b);
-    const top = line.top - o.top, bottom = line.bottom - o.top;
+    const top = line.top - o.top + b.scrollTop, bottom = line.bottom - o.top + b.scrollTop;
     const on = (r) => Math.min(bottom, r.bottom) - Math.max(top, r.top) >= 0.5 * Math.min(line.height, r.height);
     for (const rs of frags) if (rs.some(on) && !rs.every(on)) return false;
     return true;

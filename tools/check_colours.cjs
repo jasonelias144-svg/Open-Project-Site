@@ -57,26 +57,26 @@
  *   case, and note the rest for the eye. So:
  *   - red text (OKLCH hue from 345° through 40°) and blue text (hue 220° to
  *     280°), counting text with chroma of at least 0.04, in one line on a
- *     light ground (OKLCH lightness at least 0.85 behind either) is a
- *     problem, in code too. Two lines are level when their first lines
- *     overlap by at least half the shorter one's height, and side by side
- *     when both hold together (no text on them wraps onto another line, so
- *     neither is a word in a paragraph) and the gap between them is at most
- *     10 ems of the larger text, however the page is built around them
- *     (tiles, captions above or below, groups, wrappers, links, floats,
- *     table cells). Red and blue are in one line when they are level and
- *     either side by side, or joined by a chain of level lines each side by
- *     side with the next (the glyphs of a formula wider than 10 ems), or in
- *     one line context; and when they are side by side, apart along the
- *     row, and overlap by a quarter of a line (tiles whose captions differ
- *     by a line, centred). The 10 ems are this check's bound, not his
- *     words. The line context decides for lines farther apart than that and
- *     not chained. It is the nearest ancestor that isn't part of a
- *     line; inline elements are part of one, and so are the parts of a
- *     MathML formula, the pieces of one SVG drawing, the items of an inline
- *     flex or grid, and the items of a flex row or a grid that each draw one
- *     line or whose texts don't wrap (a formula of tiles, with or without a
- *     caption, an annotation or limits stacked in a tile; a row of labels).
+ *     light ground (OKLCH lightness at least 0.85 behind either) is a problem,
+ *     in code too. Two lines are level when their first lines overlap by at
+ *     least half the shorter one's height, and at one height when they are
+ *     level, or apart along the row and overlapping by a quarter (centred
+ *     tiles whose captions differ by a line). They are side by side when both
+ *     hold together (no text on them wraps onto another line, so neither is a
+ *     word in a paragraph) and the gap between them is at most 10 ems of the
+ *     larger text, however the page is built around them (tiles, captions
+ *     above or below, groups, wrappers, links, floats, table cells). Red and
+ *     blue are in one line when they are at one height and either side by side
+ *     or joined by a chain of lines, each at one height with the next and side
+ *     by side with it (the glyphs of a formula wider than 10 ems); or when
+ *     they are level and in one line context. The 10 ems are this check's
+ *     bound, not his words. The line context decides for lines that aren't
+ *     chained. It is the nearest ancestor that isn't part of a line; inline
+ *     elements are part of one, and so are the parts of a MathML formula, the
+ *     pieces of one SVG drawing, the items of an inline flex or grid, and the
+ *     items of a flex row or a grid that each draw one line or whose texts
+ *     don't wrap (a formula of tiles, with or without a caption, an annotation
+ *     or limits stacked in a tile; a row of labels).
  *     Text clipped away for screen readers doesn't count in that test.
  *     Display: contents wrappers are looked through, and a block inside an
  *     inline-level box (an inline-block, an inline flex or grid) or inside a
@@ -93,20 +93,22 @@
  *     into if that is an item too (a group of tiles in a formula), so a
  *     short line deep in a page column doesn't join the whole page;
  *   - in one line on a ground that isn't light, or both in a view but never
- *     in one line, they are a note. Words in paragraphs that wrap, in
- *     separate page columns or cards, count as apart. So do texts more than
- *     10 ems apart in flex and grid items holding text that wraps, floats,
- *     table cells, and stacked parts such as a fraction's numerator and
- *     denominator, except inside an inline-level box (a link or inline-block
- *     around a card or a whole layout) or inside a flex-row or grid item on
- *     its row's line, where they count as on that line. Short labels set
- *     side by side in a flex row or grid count as one line, however far
- *     apart along it, and so do short cards and page columns whose texts
+ *     in one line, they are a note. Words in paragraphs that wrap, in separate
+ *     page columns or cards, count as apart. So do texts more than 10 ems
+ *     apart, and not chained, in flex and grid items holding text that wraps,
+ *     floats, table cells, and stacked parts such as a fraction's numerator
+ *     and denominator, except inside an inline-level box (a link or
+ *     inline-block around a card or a whole layout) or inside a flex-row or
+ *     grid item on its row's line, where they count as on that line. Short
+ *     labels set side by side in a flex row or grid count as one line, however
+ *     far apart along it, and so do short cards and page columns whose texts
  *     don't wrap, and the leading lines of cards and page columns, at the
  *     heights where their lines meet. And any two short lines at one height
- *     within 10 ems, or chained through such lines, count as one line, such
- *     as a red button beside a blue one, a sidebar's link beside a column's
- *     heading, or the ends of a row of short labels. Red and blue ones
+ *     (their heights differing by up to three quarters of a line, when apart
+ *     along the row) within 10 ems, or chained through such lines, count as
+ *     one line, such as a red button beside a blue one, a sidebar's link
+ *     beside a column's heading, the ends of a row of short labels, or the
+ *     first and last cells of a table row of short cells. Red and blue ones
  *     there are a problem: a false problem, never a silent pass. So are red
  *     and blue at one height in a paragraph that flows across CSS columns;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
@@ -170,20 +172,21 @@
  * neither read for contrast nor for red and blue; red and blue in one line
  * set in a vertical writing mode or rotated, or as glyphs placed absolutely
  * in a positioned block, since lines are compared by their height on the
- * page alone; glyphs of one formula set at different heights, so that
- * their lines overlap by less than a quarter of the shorter one's height,
- * as in tiles aligned at their tops, bottoms or captions' baselines
- * whose captions above or below differ by a line, or by less than half
- * when they aren't side by side within 10 ems (a note, not a problem); two
- * glyphs of one formula more than 10 ems apart with no level line that
- * holds between them, such as a raised "·" in wide tiles (a note); a glyph
- * that shares its line with a gloss that wraps, so its line doesn't hold
- * (a note, unless the line context joins them); a formula drawn as SVG
- * shapes or on a canvas rather than as text, which is read only as paint
- * (a note for the eye); and a script
- * that hangs as the slider moves or in one of the three states, which only
- * CI's 20-minute job limit stops (the scroll-through has its own limit, and
- * loading the page Playwright's).
+ * page alone; glyphs of one formula set at different heights, so that their
+ * lines overlap by less than a quarter of the shorter one's height, as in
+ * tiles aligned at their tops, bottoms or captions' baselines whose captions
+ * above or below differ by a line, or centred tiles whose captions differ by
+ * two lines or more (as on a phone, where captions wrap further) (a note,
+ * unless the line context joins them); two glyphs of one formula more than 10
+ * ems apart with no chain between them, that is, no lines that hold, each at
+ * one height with the next and within 10 ems of it, such as a raised "·" in
+ * wide tiles or glyphs spread far apart (a note, unless the line context joins
+ * them); a glyph that shares its line with a gloss that wraps, so its line
+ * doesn't hold (a note, unless the line context joins them); a formula drawn
+ * as SVG shapes or on a canvas rather than as text, which is read only as
+ * paint (a note for the eye); and a script that hangs as the slider moves or
+ * in one of the three states, which only CI's 20-minute job limit stops (the
+ * scroll-through has its own limit, and loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
  *
@@ -269,16 +272,16 @@ function judge(m, label) {
     if (k === "red") reds.push(t); if (k === "blue") blues.push(t);
   }
   // Red and blue text in one line. Two lines are level when their first
-  // lines overlap by at least half the shorter one's height (a quarter, for
-  // two lines side by side that are apart along the row). They sit side by
+  // lines overlap by at least half the shorter one's height, and at one
+  // height when they are level, or apart along the row and overlapping by
+  // a quarter (tiles whose captions differ by a line). They sit side by
   // side when both hold together (no text on them wraps onto another line,
   // so neither is a word in a paragraph) and the gap between them is at
   // most NEAR_EMS times the larger text's size. Red and blue are in one
   // line when they are level and share a line context (the same block);
-  // or are level and side by side, or joined by a chain of level lines
-  // each side by side with the next (the glyphs of one formula, however
-  // wide); or are side by side, apart along the row, and overlap by a
-  // quarter of a line (tiles whose captions differ by a line).
+  // or are at one height and either side by side or joined by a chain of
+  // lines, each at one height with the next and side by side with it (the
+  // glyphs of one formula, however wide).
   const overlap = (a, b, f) => Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
     f * Math.min(a.line.bottom - a.line.top, b.line.bottom - b.line.top);
   const level = (a, b) => overlap(a, b, 0.5);
@@ -286,19 +289,19 @@ function judge(m, label) {
     Math.max(0, Math.max(a.line.left, b.line.left) - Math.min(a.line.right, b.line.right)) <=
       NEAR_EMS * Math.max(a.size, b.size);
   const apartAlong = (a, b) => Math.max(a.line.left, b.line.left) > Math.min(a.line.right, b.line.right);
-  // The chains: lines that hold, joined when level and side by side. Sorted
-  // by top, so only lines that can overlap are compared.
+  const atOneHeight = (a, b) => level(a, b) || (overlap(a, b, 0.25) && apartAlong(a, b));
+  // The chains: lines that hold, joined when at one height and side by
+  // side. Sorted by top, so only lines that can overlap are compared.
   const held = m.texts.filter((t) => t.line && t.line.holds && t.line.left !== undefined)
     .sort((x, y) => x.line.top - y.line.top);
   const up = new Map(held.map((t) => [t, t]));
   const find = (x) => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
   for (let i = 0; i < held.length; i++)
     for (let j = i + 1; j < held.length && held[j].line.top < held[i].line.bottom; j++)
-      if (level(held[i], held[j]) && sideBySide(held[i], held[j])) up.set(find(held[i]), find(held[j]));
+      if (sideBySide(held[i], held[j]) && atOneHeight(held[i], held[j])) up.set(find(held[i]), find(held[j]));
   const chained = (a, b) => up.has(a) && up.has(b) && find(a) === find(b);
   const oneLine = (a, b) => a.line && b.line &&
-    ((level(a, b) && (a.line.block === b.line.block || sideBySide(a, b) || chained(a, b))) ||
-      (overlap(a, b, 0.25) && apartAlong(a, b) && sideBySide(a, b)));
+    ((level(a, b) && a.line.block === b.line.block) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
   const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
   let line = null, dark = null;
   for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }

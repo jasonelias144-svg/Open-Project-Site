@@ -154,8 +154,9 @@ words:
   as one line however the page is built around them (tiles, captions above
   or below, groups, wrappers, floats), unless either is a word in a
   paragraph that wraps, and so do lines chained through such lines (the
-  glyphs of a wider formula) and lines side by side whose heights differ
-  by up to three quarters of a line. Otherwise the line context decides:
+  glyphs of a wider formula); lines side by side and apart along the row
+  count as at one height when they overlap by a quarter of a line (centred
+  tiles whose captions differ by a line). Otherwise the line context decides:
   short labels across a flex row or grid count as one line, and columns or
   cards holding wrapping paragraphs count as apart. The check's header
   lists the cases, the false problems it accepts, and the cases it leaves

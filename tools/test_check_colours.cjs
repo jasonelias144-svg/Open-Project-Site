@@ -127,6 +127,9 @@ test("one line through wrappers and boxes: display: contents, tiles in an inline
     "an inline grid": `<p><code style="display:inline-grid;grid-auto-flow:column;gap:4px"><span style="color:${R}">0</span><span style="color:${B}">∞</span></code></p>`,
     "a grid row of short labels": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px"><code style="color:${R}">0</code><code style="color:${B}">∞</code></div>`,
     "a raised exponent": `<p><code><span style="color:${R}">x</span><span style="color:${B};vertical-align:.3em">2</span></code></p>`,
+    "a flex row of column tiles": `<code style="display:flex;gap:6px"><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${R}">0</span></span><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${B}">∞</span></span></code>`,
+    "grid cells holding a block glyph": `<code style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px"><span><span style="display:block;color:${R}">0</span></span><span><span style="display:block;color:${B}">∞</span></span></code>`,
+    "short labels in a grid, each in a paragraph": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:12px"><div><p style="margin:0"><code style="color:${R}">0</code></p></div><div><p style="margin:0"><code style="color:${B}">∞</code></p></div></div>`,
   };
   for (const [name, body] of Object.entries(cases)) {
     const out = await checkPage(page(body), { views: VIEWS, states: STATES });

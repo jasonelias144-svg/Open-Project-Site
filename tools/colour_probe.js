@@ -558,6 +558,16 @@
     if ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") return drawsOneLine(e);
     return false;
   }
+  // A flex-row or grid item that draws one line, such as a tile of a formula:
+  // the blocks inside it (a glyph set as a block, a column of a tile) are on
+  // that line too.
+  function oneLineItem(a) {
+    if (getComputedStyle(a).display === "contents") return false;
+    const p = layoutParent(a);
+    if (!p) return false;
+    const pd = getComputedStyle(p);
+    return ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") && drawsOneLine(a);
+  }
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
   for (const el of elements) {
@@ -607,14 +617,15 @@
     // pieces of one SVG drawing, the items of an inline flex or grid, and
     // the items of a flex row or a grid that each draw one line (all of
     // which the browser treats as blocks). A block inside an inline-level
-    // box (an inline-block, an inline flex or grid) is still on the line
-    // that box sits in, so the walk goes on from that box.
+    // box (an inline-block, an inline flex or grid), or inside a flex-row or
+    // grid item that draws one line, is still on the line that box sits in,
+    // so the walk goes on from that box.
     let blk = el;
     for (;;) {
       while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
       let up = null;
       for (let a = blk.parentElement; a && a !== document.body; a = a.parentElement)
-        if (/^inline/.test(getComputedStyle(a).display)) { up = a; break; }
+        if (/^inline/.test(getComputedStyle(a).display) || oneLineItem(a)) { up = a; break; }
       if (!up) break;
       blk = up;
     }

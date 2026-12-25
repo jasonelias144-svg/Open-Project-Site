@@ -66,13 +66,19 @@
  *     flex or grid, and the items of a flex row or a grid that each draw one
  *     line (a formula of tiles, a row of labels). Display: contents wrappers
  *     are looked through, and a block inside an inline-level box (an
- *     inline-block, an inline flex or grid) is on the line that box sits in;
+ *     inline-block, an inline flex or grid) or inside a flex-row or grid
+ *     item that draws one line (a glyph set as a block in a tile) is on the
+ *     line that box sits in;
  *   - in one line on a ground that isn't light, or both in a view but never
  *     in one line, they are a note. Flex and grid items that hold more than
  *     one line (page columns, cards), floats, table cells, and stacked parts
- *     such as a fraction's numerator and denominator count as apart. Short
- *     labels set side by side in a flex row or grid count as one line, so
- *     red and blue ones there are a problem;
+ *     such as a fraction's numerator and denominator count as apart, except
+ *     inside an inline-level box (a link or inline-block around a card or a
+ *     whole layout), where they count as on its line: a false problem, never
+ *     a silent pass. Short labels set side by side in a flex row or grid
+ *     count as one line, however far apart along it, so red and blue ones
+ *     there are a problem; so are red and blue at one height in a paragraph
+ *     that flows across CSS columns;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
  *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
@@ -131,7 +137,11 @@
  * on the page (each piece is placed as it was scrolled into view, so two
  * lines far apart in one scroller can seem to share a line: a false
  * problem, never a silent pass); text inside a shadow root, which is
- * neither read for contrast nor for red and blue; and a script that hangs
+ * neither read for contrast nor for red and blue; red and blue in one line
+ * set in a vertical writing mode or rotated, or as glyphs placed absolutely
+ * in a positioned block, since lines are compared by their height on the
+ * page alone; a formula drawn as SVG shapes rather than text, which is read
+ * only as paint (a note for the eye); and a script that hangs
  * as the slider moves or in one of the three states, which only CI's
  * 20-minute job limit stops (the scroll-through has its own limit, and
  * loading the page Playwright's).

@@ -19,7 +19,7 @@ jobs:
     # Contrast and the founder's palette rules, read from what a browser
     # renders (tools/check_colours.cjs says what it checks and can't see).
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,10 +31,8 @@ jobs:
         run: |
           npm ci --prefix tools/colour-test --ignore-scripts --no-audit --no-fund
           npx --no-install --prefix tools/colour-test playwright install --with-deps chromium
-      - run: node tools/test_check_colours.cjs
-        env:
-          NODE_PATH: tools/colour-test/node_modules
-      - run: node tools/check_colours.cjs
+      # Experiment, not for merge: repeat the two views that hang in CI.
+      - run: node diag/colour-hang.cjs 8
         env:
           NODE_PATH: tools/colour-test/node_modules
           COLOUR_PROGRESS: "1"

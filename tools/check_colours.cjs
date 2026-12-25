@@ -13,17 +13,18 @@
  * focused), and with every voice sounding (every voice's row and its entry
  * in the diagram at full strength at once). First, each view is scrolled
  * through a window at a time, letting the page draw frames as a visitor
- * scrolls, so scripts that react to scrolling act; what they change is
- * reported (below). Before each reading, every running animation and
- * transition is finished, so the colours are the ones the state settles at;
- * a paused one is read where it stands and again finished, since a script
- * may play it later (later states see it finished). tools/colour_probe.js,
- * run in the page, reads what the browser renders. Each piece of text: the
- * colour of its letters and, at three points across its first line,
- * everything painted under it there (from elementsFromPoint), composited
- * bottom up over white, with opacity applied by groups as browsers apply
- * it, the saturate filters of each element's ancestors applied, and every
- * stop of a gradient tried.
+ * scrolls and resting 300 ms when it stops, so scripts that react to
+ * scrolling act; the endless animations seen and the changes they make to
+ * the document's elements are reported (below). Before each reading, every
+ * running animation and transition is finished, so the colours are the ones
+ * the state settles at; a paused one is read where it stands and again
+ * finished, since a script may play it later (later states see it
+ * finished). tools/colour_probe.js, run in the page, reads what the browser
+ * renders. Each piece of text: the colour of its letters and, at three
+ * points across its first line, everything painted under it there (from
+ * elementsFromPoint), composited bottom up over white, with opacity applied
+ * by groups as browsers apply it, the saturate filters of each element's
+ * ancestors applied, and every stop of a gradient tried.
  * Every colour the page paints: text, backgrounds and gradient stops,
  * borders (of elements and of ::before and ::after), SVG fills and strokes
  * (a stroke's box widened by half its width, so a straight line counts),
@@ -75,8 +76,9 @@
  *   style rule names that it can't resolve (a text or border colour it
  *   can't resolve falls back to the current colour, as the browser paints
  *   it); a background image; an endless animation, running, paused, or seen
- *   as the page scrolls; an element whose class, style, hidden or open
- *   attribute or content a script changes as the page scrolls; an SVG
+ *   as the page scrolls; an element, <html> included, whose attributes or
+ *   content a script changes as the page scrolls or within 300 ms of its
+ *   stopping; the axis moving from its position before a reading; an SVG
  *   animation element, or SVG drawn through use or marker; a pseudo-element
  *   at the text with a margin or a transform; a script error; a slider that
  *   doesn't move.
@@ -91,9 +93,11 @@
  * borders under text, which are read for red and blue but not composited;
  * Firefox and Safari, which may render filters differently; colours as a
  * person with a colour vision deficiency sees them; and "purple mediates
- * where warm meets cool", which needs a designer's eye. Filters are applied
- * to each layer rather than to the group they belong to, which is the same
- * except where a colour is clipped at 0 or 1.
+ * where warm meets cool", which needs a designer's eye; and changes a
+ * script makes through the CSSOM (insertRule, adopted style sheets) rather
+ * than to elements, or more than 300 ms after scrolling stops. Filters are
+ * applied to each layer rather than to the group they belong to, which is
+ * the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
  * independent reviews the same day.
@@ -209,24 +213,28 @@ async function settle(page) {
   });
 }
 // Scroll through the view a window at a time, letting the page draw two
-// frames at each step, as a visitor scrolls. The probe's own scrolls draw no
-// frames, so a script that reacts to scrolling (an IntersectionObserver, a
-// scroll listener) acts only here. What it changes isn't read: every endless
-// animation seen, and every element whose class, style, hidden or open
-// attribute or content a script changes, is reported as unread.
+// frames at each step, as a visitor scrolls, and resting REST ms at the
+// last step and again back at the top, so a handler that waits for
+// scrolling to stop acts too. The probe's own scrolls draw no frames, so a
+// script that reacts to scrolling (an IntersectionObserver, a scroll
+// listener) acts only here. What it changes isn't read: every endless
+// animation seen, and every element of the document, <html> included, whose
+// attributes or content a script changes, is reported as unread.
+const REST = 300;
 async function visit(page) {
-  return page.evaluate(async () => {
+  return page.evaluate(async (REST) => {
     const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const label = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id
+    const one = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id
       : typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/)[0] : "");
+    const label = (e) => (e.parentElement ? one(e.parentElement) + " > " : "") + one(e);
+    const rest = (ms) => new Promise((res) => setTimeout(res, ms));
     const changed = new Map();
     const note = (ms) => { for (const m of ms) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (t && !changed.has(t)) changed.set(t, m.type === "attributes" ? "its " + m.attributeName : "its content");
     } };
     const mo = new MutationObserver(note);
-    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "hidden", "open"] });
+    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
     const endless = new Set();
     const look = () => { for (const a of document.getAnimations()) {
       const t = a.effect && a.effect.getComputedTiming();
@@ -238,11 +246,12 @@ async function visit(page) {
       scrollTo({ left: 0, top: y, behavior: "instant" });
       await frame(); look();
     }
+    await rest(REST); await frame(); look();
     scrollTo({ left: 0, top: 0, behavior: "instant" });
-    await frame(); look();
+    await frame(); await rest(REST); await frame(); look();
     note(mo.takeRecords()); mo.disconnect();
     return { endless: [...endless], changed: [...changed].map(([e, what]) => [label(e), what]) };
-  });
+  }, REST);
 }
 async function finishPaused(page) {
   return page.evaluate(() => {
@@ -307,7 +316,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
       {
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
         const seen = await visit(page);
-        if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation as the page scrolls: " + seen.endless.join(", ") });
+        if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });
         for (const [where, what] of seen.changed)
           out.problems.push({ rule: "unread", where, label, detail: `a script changes ${what} as the page scrolls` });
       }
@@ -316,6 +325,10 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
         const { endless, paused } = await settle(page);
+        if (v.axis !== null && v.axis !== undefined) {
+          const still = await page.evaluate((a) => getComputedStyle(document.documentElement).getPropertyValue("--t").trim() === (a / 100).toFixed(3), v.axis);
+          if (!still) out.problems.push({ rule: "unread", where: "#axisSlider", label, detail: "the axis moved away from its position before this reading" });
+        }
         if (endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation: " + endless.join(", ") });
         const m = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
         if (keep) out.measured.push({ label, ...m });

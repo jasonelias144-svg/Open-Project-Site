@@ -266,8 +266,8 @@ test("an endless animation is a problem even while it is paused", async () => {
   const f = page(`<p class="e">Breathing.</p>`, `@keyframes b{50%{opacity:.35}} .e{animation:b 2s infinite paused}`);
   const out = await checkPage(f, { views: VIEWS, states: STATES });
   assert.deepEqual([...new Set(rules(out))], ["unread"]);
-  assert.ok(out.problems.some((p) => p.detail.startsWith("an endless animation:")), "in the state's reading");
-  assert.ok(out.problems.some((p) => p.detail.startsWith("an endless animation as the page scrolls")), "and in the scroll-through");
+  assert.ok(out.problems.some((p) => p.where === "the page" && p.detail.startsWith("an endless animation:")), "in the state's reading");
+  assert.ok(out.problems.some((p) => p.where === "the page, as it scrolls" && p.detail.startsWith("an endless animation:")), "and in the scroll-through");
 });
 test("a paused animation that ends is read where it stands and where it ends", async () => {
   const ends = await checkPage(page(`<p class="f">Fades later.</p>`, `@keyframes f{to{color:#c4c4c4}} .f{animation:f 1s forwards paused}`), { views: VIEWS, states: STATES });
@@ -307,7 +307,7 @@ test("motion a script adds as an element comes on screen is a problem, not silen
     document.querySelectorAll(".n").forEach((el) => io.observe(el));</script>`;
   const body = `<div style="height:1400px"></div><p class="n">Numbered.</p><div style="height:400px"></div>${io}`;
   const pulse = await checkPage(page(body, `@keyframes b{50%{opacity:.35}} .n.on{animation:b 2s infinite}`), { views: VIEWS, states: STATES });
-  assert.ok(pulse.problems.some((p) => p.detail.startsWith("an endless animation as the page scrolls")), JSON.stringify(pulse.problems));
+  assert.ok(pulse.problems.some((p) => p.where === "the page, as it scrolls" && p.detail.startsWith("an endless animation:")), JSON.stringify(pulse.problems));
   const fade = await checkPage(page(body, `@keyframes f{to{color:#c4c4c4}} .n.on{animation:f .5s both}`), { views: VIEWS, states: STATES });
   assert.ok(fade.problems.some((p) => p.detail === "a script changes its class as the page scrolls"), JSON.stringify(fade.problems));
   const still = await checkPage(page(`<div style="height:1400px"></div><p class="n">Numbered.</p>`), { views: VIEWS, states: STATES });
@@ -328,6 +328,27 @@ test("a pseudo-element that clicks pass through, outside its host, is still foun
   const st = `.bar{position:relative;height:20px;background:#fff}.bar::after{content:"";position:absolute;left:0;right:0;top:100%;height:60px;background:linear-gradient(#fff,transparent);pointer-events:none}`;
   const out = await checkPage(page(`<div class="bar"></div><p style="margin:10px 0">Under the fade.</p>`, st), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), ["unread"]);
+});
+
+test("changes a script makes as the page scrolls are seen anywhere: on html, after a pause, in any attribute", async () => {
+  const tall = `<div style="height:1400px"></div><p class="n">Numbered.</p><div style="height:400px"></div>`;
+  const onHtml = await checkPage(page(tall + `<script>addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 40), { passive: true });</script>`,
+    `html.scrolled .n{color:#a8a8a8}`), { views: VIEWS, states: STATES });
+  assert.ok(onHtml.problems.some((p) => p.where === "html" && p.detail === "a script changes its class as the page scrolls"), JSON.stringify(onHtml.problems));
+  const later = await checkPage(page(tall + `<script>let t; addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => document.body.classList.toggle("scrolled", scrollY > 40), 120); }, { passive: true });</script>`,
+    `body.scrolled .n{color:#a8a8a8}`), { views: VIEWS, states: STATES });
+  assert.ok(later.problems.some((p) => p.where.endsWith("body") && p.detail === "a script changes its class as the page scrolls"), JSON.stringify(later.problems));
+  const aria = await checkPage(page(tall + `<script>const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting ? e.target.setAttribute("aria-current", "true") : e.target.removeAttribute("aria-current")));
+    document.querySelectorAll(".n").forEach((el) => io.observe(el));</script>`, `.n[aria-current]{color:#a8a8a8}`), { views: VIEWS, states: STATES });
+  assert.ok(aria.problems.some((p) => p.detail === "a script changes its aria-current as the page scrolls"), JSON.stringify(aria.problems));
+});
+test("a view whose axis moves away from its position before a reading is a problem", async () => {
+  const f = page(`<input type="range" id="axisSlider" min="0" max="100" value="0"><div style="height:1400px"></div><p>Words.</p>
+    <script>const s = document.getElementById("axisSlider"), r = document.documentElement;
+    s.addEventListener("input", () => r.style.setProperty("--t", (s.value / 100).toFixed(3)));
+    addEventListener("scroll", () => { if (scrollY > 40) r.style.setProperty("--t", "0.000"); }, { passive: true });</script>`);
+  const out = await checkPage(f, { views: [{ scheme: "light", viewport: [800, 600], axis: 50 }], states: STATES });
+  assert.ok(out.problems.some((p) => p.detail === "the axis moved away from its position before this reading"), JSON.stringify(out.problems));
 });
 
 (async () => {

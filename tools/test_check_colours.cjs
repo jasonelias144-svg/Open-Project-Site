@@ -117,8 +117,10 @@ test("one line is a line as the page draws it: an inline flex, MathML, one SVG d
     assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
   }
 });
-test("one line through wrappers and boxes: display: contents, tiles in an inline flex, a block in an inline-block, an inline grid, a grid row of labels, a raised exponent", async () => {
+test("one line through wrappers and boxes: display: contents, tiles in an inline flex, a block in an inline-block, an inline grid, a grid row of labels, a raised exponent, tiles with screen-reader labels or stacked captions", async () => {
   const R = "#a3201a", B = "#1d3fa6";
+  const SR = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)";
+  const COL = "display:flex;flex-direction:column;align-items:center";
   const cases = {
     "contents wrappers in an inline flex": `<p><code style="display:inline-flex;gap:.25em"><span style="display:contents"><span style="color:${R}">0</span></span><span>·</span><span style="display:contents"><span style="color:${B}">∞</span></span></code></p>`,
     "a contents wrapper around a flex row's items": `<div style="display:flex;gap:8px"><span style="display:contents"><code style="color:${R}">0</code><code style="color:${B}">∞</code></span></div>`,
@@ -130,6 +132,14 @@ test("one line through wrappers and boxes: display: contents, tiles in an inline
     "a flex row of column tiles": `<code style="display:flex;gap:6px"><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${R}">0</span></span><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${B}">∞</span></span></code>`,
     "grid cells holding a block glyph": `<code style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px"><span><span style="display:block;color:${R}">0</span></span><span><span style="display:block;color:${B}">∞</span></span></code>`,
     "short labels in a grid, each in a paragraph": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:12px"><div><p style="margin:0"><code style="color:${R}">0</code></p></div><div><p style="margin:0"><code style="color:${B}">∞</code></p></div></div>`,
+    "contents wrappers around tiles holding a block glyph": `<code style="display:flex;gap:.3em"><span style="display:contents"><span><span style="display:block;color:${R}">0</span></span></span><span>·</span><span style="display:contents"><span><span style="display:block;color:${B}">∞</span></span></span></code>`,
+    "tiles each with a label for screen readers": `<code style="display:flex;gap:.3em"><span><span aria-hidden="true" style="color:${R}">0</span><span style="${SR}">red zero</span></span><span>·</span><span><span aria-hidden="true" style="color:${B}">∞</span><span style="${SR}">blue infinity</span></span></code>`,
+    "tiles with a caption under each glyph": `<code style="display:flex;gap:.6em;align-items:flex-start"><span><span style="color:${R}">0</span><small style="display:block">stone</small></span><span>·</span><span><span style="color:${B}">∞</span><small style="display:block">garden</small></span></code>`,
+    "column tiles with a caption": `<code style="display:flex;gap:.6em"><span style="${COL}"><span style="color:${R}">0</span><small>none</small></span><span style="${COL}"><span>·</span></span><span style="${COL}"><span style="color:${B}">∞</span><small>all</small></span></code>`,
+    "tiles with a ruby annotation": `<code style="display:flex;gap:.5em;padding-top:1em"><span><ruby><span style="color:${R}">0</span><rt>stone</rt></ruby></span><span>·</span><span><ruby><span style="color:${B}">∞</span><rt>garden</rt></ruby></span></code>`,
+    "a sum with limits in a tile": `<code style="display:flex;align-items:center;gap:.2em"><span style="${COL}"><small>n</small><span style="color:${R};font-size:1.6em">∑</span><small>i=1</small></span><span style="color:${B}">x</span></code>`,
+    "a table row in a one-line flex item": `<div style="display:flex;gap:1em"><div><table style="border-collapse:collapse"><tr><td><code style="color:${R}">0</code></td><td><code>·</code></td><td><code style="color:${B}">∞</code></td></tr></table></div><div><code>= 1</code></div></div>`,
+    "floats in a one-line grid item": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:1em"><div><p style="float:left;margin:0 .5em 0 0"><code style="color:${R}">0</code></p><p style="float:left;margin:0"><code style="color:${B}">∞</code></p></div><div><code>= 1</code></div></div>`,
   };
   for (const [name, body] of Object.entries(cases)) {
     const out = await checkPage(page(body), { views: VIEWS, states: STATES });
@@ -145,6 +155,7 @@ test("not one line: one block on two lines (also set tight), columns or cards of
     "grid columns of more than one line": `<div style="display:grid;grid-template-columns:8em 8em;gap:16px"><p><code style="color:${R}">red</code> and more words that run on to a second line</p><p><code style="color:${B}">blue</code> and more words that run on to a second line</p></div>`,
     "a flex row of cards": `<div style="display:flex;gap:16px"><div style="width:8em"><code style="color:${R}">red</code> and more words that run on to a second line</div><div style="width:8em"><code style="color:${B}">blue</code> and more words that run on to a second line</div></div>`,
     "floats side by side": `<div><p style="float:left;margin:0 16px 0 0"><code style="color:${R}">a</code></p><p style="float:left;margin:0"><code style="color:${B}">b</code></p></div>`,
+    "floats inside a card of a flex row that holds a wrapping paragraph": `<div style="display:flex;gap:16px"><div style="width:14em"><p style="float:left;margin:0 1em 0 0"><code style="color:${R}">red</code></p><p style="float:left;margin:0"><code style="color:${B}">blue</code></p><p style="clear:both">and more words that run on to a second line here</p></div><div>other</div></div>`,
   };
   for (const [name, body] of Object.entries(cases)) {
     const out = await checkPage(page(body), { views: VIEWS, states: STATES });

@@ -64,21 +64,25 @@
  *     line; inline elements are part of one, and so are the parts of a
  *     MathML formula, the pieces of one SVG drawing, the items of an inline
  *     flex or grid, and the items of a flex row or a grid that each draw one
- *     line (a formula of tiles, a row of labels). Display: contents wrappers
- *     are looked through, and a block inside an inline-level box (an
- *     inline-block, an inline flex or grid) or inside a flex-row or grid
- *     item that draws one line (a glyph set as a block in a tile) is on the
- *     line that box sits in;
+ *     line or whose texts don't wrap (a formula of tiles, with or without a
+ *     caption, an annotation or limits stacked in a tile; a row of labels).
+ *     Text clipped away for screen readers doesn't count in that test.
+ *     Display: contents wrappers are looked through, and a block inside an
+ *     inline-level box (an inline-block, an inline flex or grid) or inside a
+ *     flex-row or grid item on its row's line (a glyph set as a block in a
+ *     tile, a caption under it) is on the line that box sits in;
  *   - in one line on a ground that isn't light, or both in a view but never
- *     in one line, they are a note. Flex and grid items that hold more than
- *     one line (page columns, cards), floats, table cells, and stacked parts
- *     such as a fraction's numerator and denominator count as apart, except
- *     inside an inline-level box (a link or inline-block around a card or a
- *     whole layout), where they count as on its line: a false problem, never
- *     a silent pass. Short labels set side by side in a flex row or grid
- *     count as one line, however far apart along it, so red and blue ones
- *     there are a problem; so are red and blue at one height in a paragraph
- *     that flows across CSS columns;
+ *     in one line, they are a note. Flex and grid items holding text that
+ *     wraps (page columns, cards with a paragraph), floats, table cells, and
+ *     stacked parts such as a fraction's numerator and denominator count as
+ *     apart, except inside an inline-level box (a link or inline-block around
+ *     a card or a whole layout) or inside a flex-row or grid item on its
+ *     row's line, where they count as on that line: a false problem, never a
+ *     silent pass. Short labels set side by side in a flex row or grid count
+ *     as one line, however far apart along it, and so do short cards whose
+ *     texts don't wrap, at the heights where their lines meet, so red and
+ *     blue ones there are a problem; so are red and blue at one height in a
+ *     paragraph that flows across CSS columns;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
  *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
@@ -140,8 +144,8 @@
  * neither read for contrast nor for red and blue; red and blue in one line
  * set in a vertical writing mode or rotated, or as glyphs placed absolutely
  * in a positioned block, since lines are compared by their height on the
- * page alone; a formula drawn as SVG shapes rather than text, which is read
- * only as paint (a note for the eye); and a script that hangs
+ * page alone; a formula drawn as SVG shapes or on a canvas rather than as
+ * text, which is read only as paint (a note for the eye); and a script that hangs
  * as the slider moves or in one of the three states, which only CI's
  * 20-minute job limit stops (the scroll-through has its own limit, and
  * loading the page Playwright's).

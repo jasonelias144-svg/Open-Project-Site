@@ -526,13 +526,14 @@
     return p;
   }
   // Whether a box draws one line: every line fragment of its text overlaps
-  // the first by at least half the shorter one's height.
+  // the first by at least half the shorter one's height. Text clipped away
+  // for screen readers is left out, as it is everywhere else here.
   function drawsOneLine(e) {
     const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     let first = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.textContent.trim()) continue;
+      if (!n.textContent.trim() || clipped(n.parentElement)) continue;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         if (r.width <= 1 || r.height <= 1) continue;
@@ -543,6 +544,29 @@
     }
     return true;
   }
+  // Whether no piece of text in a box wraps onto a second line: each text's
+  // own line fragments overlap its first by at least half the shorter one's
+  // height. A tile with a caption, an annotation or limits stacked over or
+  // under its glyph passes; a card with a paragraph that wraps doesn't.
+  function noTextWraps(e) {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || clipped(n.parentElement)) continue;
+      range.selectNodeContents(n);
+      let first = null;
+      for (const r of range.getClientRects()) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        if (!first) { first = r; continue; }
+        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
+        if (overlap < 0.5 * Math.min(first.height, r.height)) return false;
+      }
+    }
+    return true;
+  }
+  // A flex-row or grid item is on the line its row draws when it draws one
+  // line itself or its texts don't wrap (stacked short parts).
+  function onRowLine(e) { return drawsOneLine(e) || noTextWraps(e); }
   function partOfLine(e) {
     if (/^(inline|contents)/.test(getComputedStyle(e).display)) return true;
     if (e.namespaceURI === MATHML) return true;
@@ -553,20 +577,21 @@
     // (The items of an inline flex or grid need no clause here: the walk
     // below goes on from any inline-level box a block sits in.)
     // The items of a flex row or of a grid are part of the line they sit in
-    // when each draws one line itself (a formula of tiles, a row of labels),
-    // but not when they hold more (page columns, cards).
-    if ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") return drawsOneLine(e);
+    // when each draws one line itself (a formula of tiles, a row of labels)
+    // or its texts don't wrap (a tile with a caption or limits), but not
+    // when they hold text that wraps (page columns, cards with a paragraph).
+    if ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") return onRowLine(e);
     return false;
   }
-  // A flex-row or grid item that draws one line, such as a tile of a formula:
-  // the blocks inside it (a glyph set as a block, a column of a tile) are on
-  // that line too.
+  // A flex-row or grid item on its row's line, such as a tile of a formula:
+  // the blocks inside it (a glyph set as a block, a column of a tile, a
+  // caption) are on that line too.
   function oneLineItem(a) {
     if (getComputedStyle(a).display === "contents") return false;
     const p = layoutParent(a);
     if (!p) return false;
     const pd = getComputedStyle(p);
-    return ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") && drawsOneLine(a);
+    return ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") && onRowLine(a);
   }
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
@@ -615,11 +640,11 @@
     // The line context is the nearest ancestor that isn't part of a line:
     // inline elements are, and so are the parts of a MathML formula, the
     // pieces of one SVG drawing, the items of an inline flex or grid, and
-    // the items of a flex row or a grid that each draw one line (all of
-    // which the browser treats as blocks). A block inside an inline-level
-    // box (an inline-block, an inline flex or grid), or inside a flex-row or
-    // grid item that draws one line, is still on the line that box sits in,
-    // so the walk goes on from that box.
+    // the items of a flex row or a grid that each draw one line or whose
+    // texts don't wrap (all of which the browser treats as blocks). A block
+    // inside an inline-level box (an inline-block, an inline flex or grid),
+    // or inside a flex-row or grid item on its row's line, is still on the
+    // line that box sits in, so the walk goes on from that box.
     let blk = el;
     for (;;) {
       while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;

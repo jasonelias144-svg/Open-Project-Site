@@ -84,7 +84,8 @@
  *   page that keeps growing as it scrolls; a scroll-through that doesn't
  *   finish in two minutes (when the page has stopped answering, after one
  *   more try in a fresh browser; a hang that passes on that try is printed
- *   as "retried", with the busiest Chromium threads, and isn't a problem);
+ *   as "retried", and in CI as a warning, and isn't a problem; at each hang
+ *   the busiest of this check's Chromium threads go to stderr);
  *   the axis moving from its position before a
  *   reading; an SVG animation element, or SVG drawn through use or marker;
  *   a pseudo-element at the text with a margin or a transform; a script
@@ -365,7 +366,7 @@ const progress = (msg) => { if (process.env.COLOUR_PROGRESS) console.error(`[${n
 // Opens one view: a context with its colour scheme, motion setting and
 // viewport, the page loaded, and the axis moved. Returns the context and
 // page, or null when the axis slider is missing (the problem is recorded).
-async function openView(browser, v, file, out) {
+async function openView(browser, v, file, out, again = false) {
   const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
     viewport: { width: v.viewport[0], height: v.viewport[1] } });
   const page = await ctx.newPage();
@@ -374,7 +375,12 @@ async function openView(browser, v, file, out) {
   if (process.env.COLOUR_PROGRESS) page.on("console", (m) => { if (m.text().startsWith("[scroll-through]")) progress("  " + m.text()); });
   await page.goto("file://" + path.resolve(file));
   await page.evaluate(() => document.fonts && document.fonts.ready);
-  for (const e of errors) out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail: "a script error: " + e });
+  for (const e of errors) {
+    const detail = "a script error: " + e;
+    // On a second try, an error already recorded for this view isn't recorded again.
+    if (again && out.problems.some((p) => p.label === v.scheme && p.detail === detail)) continue;
+    out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail });
+  }
   if (v.axis !== null && v.axis !== undefined) {
     const moved = await page.evaluate((a) => {
       const s = document.getElementById("axisSlider");
@@ -397,7 +403,14 @@ async function busyThreads() {
     const out = {};
     let pids = [];
     try { pids = fs.readdirSync("/proc").filter((d) => /^\d+$/.test(d)); } catch (_e) { return out; }
+    // Only this process's descendants: other Chromium on the machine isn't ours.
+    const parent = {};
     for (const d of pids) {
+      try { const st = fs.readFileSync(`/proc/${d}/stat`, "utf8"); parent[d] = st.slice(st.lastIndexOf(")") + 2).split(" ")[1]; } catch (_e) { /* gone */ }
+    }
+    const ours = (d) => { for (let i = 0; d && i < 64; i++, d = parent[d]) if (d === String(process.pid)) return true; return false; };
+    for (const d of pids) {
+      if (!ours(parent[d])) continue;
       let cmd = "";
       try { cmd = fs.readFileSync(`/proc/${d}/cmdline`, "utf8"); } catch (_e) { continue; }
       if (!/chrom|headless_shell/.test(cmd)) continue;
@@ -451,10 +464,10 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
               // view that passes on every other run of the same code. One
               // more try, in a fresh browser; the first hang is reported
               // whatever happens.
-              out.retried.push(`${label}: the scroll-through hung (the page didn't answer within 5 s) and was tried again in a fresh browser`);
+              out.retried.push(`${label}: ${e.message}, and the page didn't answer within 5 s; it was tried again in a fresh browser`);
               await browser.close().catch(() => {});
               browser = await chromium.launch();
-              opened = await openView(browser, v, file, out);
+              opened = await openView(browser, v, file, out, true);
               if (!opened) break;
               ({ ctx, page } = opened);
               continue;
@@ -524,7 +537,10 @@ function report(out) {
   }
   for (const g of groups.values())
     console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} time${g.n === 1 ? "" : "s"}]`);
-  for (const r of out.retried || []) console.log("retried: " + r);
+  for (const r of out.retried || []) {
+    console.log("retried: " + r);
+    if (process.env.GITHUB_ACTIONS) console.log("::warning title=Colour check retried a view::" + r);
+  }
   const notes = [...new Set(out.notes)];
   for (const n of notes.slice(0, 6)) console.log("note: " + n);
   if (notes.length > 6) console.log(`note: and ${notes.length - 6} more like it`);

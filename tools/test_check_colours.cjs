@@ -10,7 +10,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const assert = require("assert");
-const { checkPage, ratio, oklch, hue } = require("./check_colours.cjs");
+const { checkPage, report, ratio, oklch, hue } = require("./check_colours.cjs");
 
 const VIEWS = [{ scheme: "light", viewport: [800, 600], axis: null }];
 const STATES = [{ name: "at rest", scope: null, enter: null }];
@@ -391,7 +391,7 @@ test("a page that stops answering as it scrolls is a problem, even after one mor
   assert.equal(out.retried.length, 1, JSON.stringify(out.retried));
   assert.ok(out.problems.some((p) => p.where === "the page" && p.detail === "the scroll-through didn't finish in 5 s (the page didn't answer within 5 s, on its second try in a fresh browser)"), JSON.stringify(out.problems));
 });
-test("a scroll-through that hangs once, and not in a fresh browser, is reported as retried, not as a pass or a problem", async () => {
+test("a scroll-through that hangs once, and not in a fresh browser, is reported as retried, not as a problem", async () => {
   // The first browser's pages hang as they scroll; the second's don't.
   const real = require("playwright").chromium;
   let launches = 0;
@@ -411,8 +411,26 @@ test("a scroll-through that hangs once, and not in a fresh browser, is reported 
   assert.equal(launches, 2);
   assert.deepEqual(out.problems, []);
   assert.equal(out.retried.length, 1, JSON.stringify(out.retried));
-  assert.ok(out.retried[0].endsWith("the scroll-through hung (the page didn't answer within 5 s) and was tried again in a fresh browser"), out.retried[0]);
+  assert.ok(out.retried[0].endsWith(": the scroll-through didn't finish in 5 s, and the page didn't answer within 5 s; it was tried again in a fresh browser"), out.retried[0]);
   assert.equal(out.texts, 1, "the view was still read, in the fresh browser");
+  // The report prints it on its own line, and it doesn't fail the check.
+  const lines = [], log = console.log;
+  console.log = (l) => lines.push(String(l));
+  let n;
+  try { n = report(out); } finally { console.log = log; }
+  assert.equal(n, 0);
+  assert.ok(lines.some((l) => l.startsWith("retried: ")), JSON.stringify(lines));
+});
+test("a scroll-through that runs out of time while the page still answers isn't retried", async () => {
+  // Frames stopped: each step waits 1 s, so a 2 s limit runs out, but the page answers.
+  let launches = 0;
+  const real = require("playwright").chromium;
+  const counted = { launch: async (o) => { launches++; return real.launch(o); } };
+  const out = await checkPage(page(`<div style="height:1400px"></div><p>After.</p>
+    <script>window.requestAnimationFrame = function () { return 0; };</script>`), { views: VIEWS, states: STATES, stepMs: 2000, chromium: counted });
+  assert.equal(launches, 1);
+  assert.deepEqual(out.retried, []);
+  assert.ok(out.problems.some((p) => p.detail === "the scroll-through didn't finish in 2 s (the page still answered)"), JSON.stringify(out.problems));
 });
 
 (async () => {

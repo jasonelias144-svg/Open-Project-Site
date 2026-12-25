@@ -103,7 +103,7 @@
  * belong to, which is the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
- * independent reviews the same day.
+ * independent reviews on 2026-12-24 and 2026-12-25.
  */
 "use strict";
 const fs = require("fs");
@@ -221,8 +221,11 @@ async function settle(page) {
 // scrolling to stop acts too. The probe's own scrolls draw no frames, so a
 // script that reacts to scrolling (an IntersectionObserver, a scroll
 // listener) acts only here. What it changes isn't read: every endless
-// animation seen, and every element of the document, <html> included, whose
-// attributes or content a script changes, is reported as unread.
+// animation seen; every animation or transition that starts, or that a
+// script plays, reverses or speeds up, during it (one already running when
+// it begins, such as a fade on load, isn't counted); and every element of
+// the document, <html> included, whose attributes or content a script
+// changes, is reported as unread.
 const REST = 300;
 async function visit(page) {
   return page.evaluate(async (REST) => {
@@ -238,17 +241,31 @@ async function visit(page) {
     } };
     const mo = new MutationObserver(note);
     mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
-    const endless = new Set(), before = new Set(document.getAnimations()), played = new Set();
+    const endless = new Set(), played = new Set();
+    // Each animation's state as the scroll-through begins. One that was
+    // running then (a fade on load) isn't counted; one that is new, or that
+    // starts running or changes rate or direction, is.
+    const state = (a) => a.playState + "|" + a.playbackRate;
+    const before = new Map(document.getAnimations().map((a) => [a, state(a)]));
+    const moved = (a) => !before.has(a) || (before.get(a) !== state(a) && a.playState === "running");
     const key = (el, name) => (el && el.nodeType === 1 ? label(el) : "the page") + "\u0000" + (name || "an animation");
     const what = (a) => key(a.effect && a.effect.target, a.animationName || a.transitionProperty);
-    // CSS animations and transitions that start and end between two looks.
-    const started = (ev) => played.add(key(ev.target, ev.animationName || ev.propertyName));
+    // CSS animations and transitions that start and end between two looks;
+    // an event from one that already existed (a delayed fade on load
+    // reaching its start) isn't counted unless the animation moved.
+    const started = (ev) => {
+      const name = ev.animationName || ev.propertyName;
+      const own = ev.target && ev.target.getAnimations ? ev.target.getAnimations().filter((a) =>
+        (a.animationName || a.transitionProperty) === name && ((a.effect && a.effect.pseudoElement) || "") === (ev.pseudoElement || "")) : [];
+      if (own.length && own.every((a) => !moved(a))) return;
+      played.add(key(ev.target, name));
+    };
     document.addEventListener("animationstart", started, true);
     document.addEventListener("transitionrun", started, true);
     const look = () => { for (const a of document.getAnimations()) {
       const t = a.effect && a.effect.getComputedTiming();
       if (!t || t.endTime === Infinity) endless.add(a.animationName || a.transitionProperty || "an animation");
-      else if (!before.has(a)) played.add(what(a));
+      else if (moved(a)) played.add(what(a));
     } };
     await frame();
     const step = Math.max(1, Math.floor(innerHeight * 0.8));
@@ -369,12 +386,12 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
 }
 
 function report(out) {
-  // One line per rule and element, with how many readings (a state, a
-  // view's scroll-through, or a reading with paused animations finished)
-  // and the worst one.
+  // One line per rule and element (and, for unread, per kind), with how
+  // many readings (a state, a view's scroll-through, or a reading with
+  // paused animations finished) and the worst one.
   const groups = new Map();
   for (const p of out.problems) {
-    const k = p.rule + "\u0000" + p.where;
+    const k = p.rule + "\u0000" + p.where + (p.rule === "unread" ? "\u0000" + p.detail.split(":")[0] : "");
     const g = groups.get(k) || { rule: p.rule, where: p.where, n: 0, worst: p };
     g.n++;
     if (p.value !== undefined && (g.worst.value === undefined || p.value < g.worst.value)) g.worst = p;

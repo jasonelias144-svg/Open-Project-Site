@@ -362,6 +362,19 @@ test("an animation a script plays as an element comes on screen and cancels as i
   assert.ok(out.problems.some((p) => p.where.endsWith("p.n") && p.detail.startsWith("a script plays an animation or transition as the page scrolls")), JSON.stringify(out.problems));
 });
 
+test("an animation made at load, paused, and played by a script as the page scrolls is a problem, not silence", async () => {
+  const io = `<script>document.querySelectorAll(".n").forEach((el) => { el._a = el.animate([{ color: "#c4c4c4" }], { duration: 400, fill: "forwards" }); el._a.pause(); });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const a = e.target._a;
+      if (e.isIntersecting) { a.playbackRate = 1; a.play(); } else if (a.currentTime > 0) { a.playbackRate = -1; a.play(); } }));
+    document.querySelectorAll(".n").forEach((el) => io.observe(el));</script>`;
+  const out = await checkPage(page(`<div style="height:1400px"></div><p class="n">Numbered.</p><div style="height:1400px"></div>${io}`), { views: VIEWS, states: STATES });
+  assert.ok(out.problems.some((p) => p.where.endsWith("p.n") && p.detail.startsWith("a script plays an animation or transition as the page scrolls")), JSON.stringify(out.problems));
+});
+test("a fade on load that starts after a delay isn't counted as played by a script", async () => {
+  const out = await checkPage(page(`<h2 class="a">Fades in.</h2>`, `@keyframes a{to{color:#555}}.a{animation:a .8s .4s both}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), [], JSON.stringify(out.problems));
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

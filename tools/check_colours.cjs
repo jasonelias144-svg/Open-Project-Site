@@ -59,8 +59,9 @@
  *   is compared by its horizontal distance alone, since anything below it
  *   can scroll under it. This reads "assemble" as side by side; red and
  *   blue far apart in one view are reported as a note, not a problem. The
- *   reading, and the hue and chroma bounds, are this check's, not the
- *   founder's words: STATUS.md asks him which he means.
+ *   24px and the hue and chroma bounds are this check's, not the founder's
+ *   words. STATUS.md records his answer, relayed by Muse (side by side, a
+ *   general idea, not to be quantified), for him to confirm.
  * - **Nothing unread.** Each of these is a problem, never a pass:
  *   something painted over the text (a background, a gradient, a border, a
  *   shape or an image); text over an SVG shape, a canvas, an image or a
@@ -101,8 +102,9 @@
  * style sheets) or to properties that aren't attributes (a checkbox's
  * checked state, an input's value) rather than to elements' attributes or
  * content, and anything a script does more than 300 ms after scrolling
- * stops; and a script that hangs in one of the three states, which only
- * CI's 20-minute job limit stops (the scroll-through has its own limit).
+ * stops; and a script that hangs as the slider moves or in one of the
+ * three states, which only CI's 20-minute job limit stops (the
+ * scroll-through has its own limit, and loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
  *
@@ -345,8 +347,9 @@ async function leave(page) {
 }
 
 // A scroll-through that doesn't finish in time is a problem, not a hang.
-// Only the scroll-through has a time limit; entering a state, settling and
-// the probe have none, and CI's 20-minute job limit stops them.
+// The scroll-through has this limit and loading the page has Playwright's
+// 30 s; moving the slider, entering a state, settling and the probe have
+// none, and CI's 20-minute job limit stops them.
 // COLOUR_PROGRESS prints each view and state as it starts, and each step of
 // a scroll-through (CI sets it), so a slow one can be found.
 const STEP_MS = 120000;
@@ -388,7 +391,8 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through"); }
         catch (e) {
           // Whether the page still answers says whether its main thread was
-          // busy (stopped frames alone no longer cause a timeout).
+          // busy. Stopped frames alone reach the limit only on a very long
+          // page (about 100 steps or more), and then the places aren't named.
           let wait;
           const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => { wait = setTimeout(() => r(false), 5000); })]);
           clearTimeout(wait);

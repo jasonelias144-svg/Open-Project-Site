@@ -91,32 +91,40 @@ words:
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
 - For the founder, on his return: confirm his answer on "red, white and
-  blue never assemble", which Muse relayed on 2026-12-25 at 03:01 UTC from
-  their conversation that evening (Pacific). In substance: he meant side by
+  blue never assemble". Muse relayed it on 2026-12-25 at 03:01 UTC from
+  their conversation that evening (Pacific), writing with his
+  authorization, and took it off the waiting list; it's asked here only so
+  that his own confirmation is on record. In substance: he meant side by
   side, from a red symbol and a blue symbol in one formula on a white
   ground; it is a general idea, not set in stone; red, white and blue may
-  share a page without drawing attention to the combination; proximity
-  isn't to be quantified; and the site is judged by eye on the built page
-  and changed afterwards if anything jumps out. As Muse quotes him:
-  "let's not be concerned with this condition, it is something we can
-  adjust after the fact much more efficiently." The colour check still
-  fails a clearly red
-  colour within 24px of a clearly blue one, and red text with blue text
-  anywhere on the page; the page passes both. Once he confirms, a follow-up
-  makes those notes rather than problems, keeping red and blue in one line
-  of text a problem, and updates `AGENTS.md` to his words. (asked
-  2026-12-24; answer relayed 2026-12-25)
+  share a page without drawing attention to the combination; and proximity
+  isn't to be quantified. As Muse quotes him: "I wouldn't think about it,
+  just make the site as you would and then we can play it by ear, if
+  anything jumps out, we change it. So let's not be concerned with this
+  condition, it is something we can adjust after the fact much more
+  efficiently."
+
+  Today the colour check still fails a clearly red colour within 24px of a
+  clearly blue one, and the page passes. Once he confirms, a follow-up
+  makes that 24px rule a note rather than a problem, keeping red and blue
+  in one line of text a problem, as Muse suggests, and updates `AGENTS.md`
+  to his words. The separate rule that red and blue text never appear
+  together is about something else and stays as it is unless he says
+  otherwise. The timeline's saturation cap, made for the 24px rule, can
+  then be looked at again with Muse. (asked 2026-12-24; answer relayed
+  2026-12-25)
 
 ## Noticed
 
-- The colour check's scroll-through stalled once in CI and never here: at
-  `cdb04c2` one view (light mode, reduced motion, 390×844, axis at ∞) didn't
-  finish in 120 s, while the other 23 took about 1.5 s each; at `c029450`
-  the whole step hung for about 20 minutes. Its cause isn't known. Since
-  `4e17520` a step goes on after 1 s without frames and the places are
-  reported, and on a timeout the report says whether the page still
-  answered, so the next one will say more. The page also lays out a little
-  taller in CI (10,156 and 17,127 px against 9,952 and 16,680 px here).
+- The colour check stalled in CI twice and never here. At `c029450` the
+  whole step hung for about 20 minutes, with no progress lines to say
+  where. At `cdb04c2` one view (light mode, reduced motion, 390×844, axis
+  at ∞) didn't finish in 120 s, while the other 23 took about 1.5 s each.
+  Its cause isn't known. Since `4e17520` a step goes on after 1 s without
+  frames, and since `1e6b3b4` the report names where; on a timeout it says
+  whether the page still answered, so the next one will say more. The page
+  also lays out about 3% taller in CI than here, so a view can take one
+  more step there.
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
@@ -136,8 +144,9 @@ words:
   stickiness; reads every view with and without reduced motion, settling
   animations first; scrolls through each view as a visitor does, reporting
   the animations the page's scripts play and the changes they make to its
-  elements, and where frames stopped; and leaves out only the logotype. To pass it, the page changed
-  in seven places, each the smallest change found:
+  elements, and where frames stopped; and leaves out only the logotype. To
+  pass it, the page changed in seven places, each the smallest change
+  found:
   - the timeline no longer saturates past its own colours toward ∞ (its
     spectrum stays muted; toward 0 it still greys like the rest);
   - its stages are darker, each in lightness only, so their light numbers

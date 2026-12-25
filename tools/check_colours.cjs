@@ -79,10 +79,12 @@
  *   as the page scrolls; any animation or transition a script plays as the
  *   page scrolls; an element, <html> included, whose attributes or content
  *   a script changes as the page scrolls or within 300 ms of its stopping;
- *   the axis moving from its position before a reading; an SVG animation
- *   element, or SVG drawn through use or marker; a pseudo-element at the
- *   text with a margin or a transform; a script error; a slider that
- *   doesn't move.
+ *   frames that stop for more than a second during the scroll-through, or a
+ *   page that keeps growing as it scrolls; a scroll-through that doesn't
+ *   finish in two minutes; the axis moving from its position before a
+ *   reading; an SVG animation element, or SVG drawn through use or marker;
+ *   a pseudo-element at the text with a margin or a transform; a script
+ *   error; a slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); colours partway
@@ -225,11 +227,25 @@ async function settle(page) {
 // script plays, reverses or speeds up, during it (one already running when
 // it begins, such as a fade on load, isn't counted); and every element of
 // the document, <html> included, whose attributes or content a script
-// changes, is reported as unread.
+// changes, is reported as unread. So are the scroll positions where frames
+// stopped for more than STALL ms (the step goes on after STALL ms, so a
+// stall can't hang the check), and a page that keeps growing as it scrolls
+// (it is followed for 100 steps past its first height, then left). With
+// COLOUR_PROGRESS set, each step is printed as it is taken.
 const REST = 300;
-async function visit(page) {
-  return page.evaluate(async (REST) => {
-    const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+const STALL = 1000;
+async function visit(page, diag = false) {
+  return page.evaluate(async ({ REST, STALL, diag }) => {
+    // Two frames after each scroll, or STALL ms if frames stop coming: the
+    // scroll positions where that happened are reported, since what scripts
+    // do as a frame is drawn wasn't seen there.
+    const stalls = [];
+    const frame = () => new Promise((res) => {
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; stalls.push(Math.round(scrollY)); res(); } }, STALL);
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (!done) { done = true; clearTimeout(t); res(); } }));
+    });
+    const say = diag ? (m) => console.debug("[scroll-through] " + m) : () => {};
     const one = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id
       : typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/)[0] : "");
     const label = (e) => (e.parentElement ? one(e.parentElement) + " > " : "") + one(e);
@@ -269,9 +285,15 @@ async function visit(page) {
     } };
     await frame();
     const step = Math.max(1, Math.floor(innerHeight * 0.8));
+    // The page's height is read again at each step, in case it grows as it
+    // scrolls; a page that keeps growing is reported rather than followed.
+    const first = document.documentElement.scrollHeight, most = Math.ceil(first / step) + 100;
+    let steps = 0, grew = 0;
     for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+      if (++steps > most) { grew = document.documentElement.scrollHeight; break; }
       scrollTo({ left: 0, top: y, behavior: "instant" });
       await frame(); look();
+      say(`step ${steps} at ${Math.round(scrollY)} of ${document.documentElement.scrollHeight} px, ${Math.round(performance.now())} ms`);
     }
     await rest(REST); await frame(); look();
     scrollTo({ left: 0, top: 0, behavior: "instant" });
@@ -279,8 +301,10 @@ async function visit(page) {
     note(mo.takeRecords()); mo.disconnect();
     document.removeEventListener("animationstart", started, true);
     document.removeEventListener("transitionrun", started, true);
-    return { endless: [...endless], played: [...played].map((k) => k.split("\u0000")), changed: [...changed].map(([e, how]) => [label(e), how]) };
-  }, REST);
+    say(`done: ${steps} steps, ${stalls.length} without frames`);
+    return { endless: [...endless], played: [...played].map((k) => k.split("\u0000")), changed: [...changed].map(([e, how]) => [label(e), how]),
+      stalls, grew: grew ? [first, grew] : null };
+  }, { REST, STALL, diag });
 }
 async function finishPaused(page) {
   return page.evaluate(() => {
@@ -338,6 +362,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      if (process.env.COLOUR_PROGRESS) page.on("console", (m) => { if (m.text().startsWith("[scroll-through]")) progress("  " + m.text()); });
       await page.goto("file://" + path.resolve(file));
       await page.evaluate(() => document.fonts && document.fonts.ready);
       for (const e of errors) out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail: "a script error: " + e });
@@ -355,8 +380,18 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
         progress(label);
         let seen;
-        try { seen = await within(visit(page), "the scroll-through"); }
-        catch (e) { out.problems.push({ rule: "unread", where: "the page", label, detail: e.message }); await ctx.close(); continue; }
+        try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through"); }
+        catch (e) {
+          // Whether the page still answers says whether its main thread was
+          // busy or the frames had stopped.
+          const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => setTimeout(() => r(false), 5000))]);
+          out.problems.push({ rule: "unread", where: "the page", label, detail: `${e.message} (the page ${answer ? "still answered" : "didn't answer within 5 s"})` });
+          await ctx.close(); continue;
+        }
+        if (seen.stalls.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
+          detail: `frames stopped for more than ${STALL / 1000} s at ${seen.stalls.length} scroll position(s), so what scripts do there wasn't seen` });
+        if (seen.grew) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
+          detail: `the page kept growing as it scrolled (from ${seen.grew[0]} to ${seen.grew[1]} px), so it wasn't scrolled to the end` });
         if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });
         for (const [where, name] of seen.played)
           out.problems.push({ rule: "unread", where, label, detail: "a script plays an animation or transition as the page scrolls: " + name });

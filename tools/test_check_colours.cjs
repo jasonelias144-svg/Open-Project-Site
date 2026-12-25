@@ -374,6 +374,16 @@ test("a fade on load that starts after a delay isn't counted as played by a scri
   const out = await checkPage(page(`<h2 class="a">Fades in.</h2>`, `@keyframes a{to{color:#555}}.a{animation:a .8s .4s both}`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(out), [], JSON.stringify(out.problems));
 });
+test("a page whose frames stop as it scrolls is a problem, not a hang", async () => {
+  const out = await checkPage(page(`<div style="height:1400px"></div><p>After.</p>
+    <script>window.requestAnimationFrame = function () { return 0; };</script>`), { views: VIEWS, states: STATES });
+  assert.ok(out.problems.some((p) => p.where === "the page, as it scrolls" && p.detail.startsWith("frames stopped for more than 1 s")), JSON.stringify(out.problems));
+});
+test("a page that keeps growing as it scrolls is a problem, not followed for ever", async () => {
+  const out = await checkPage(page(`<div id="g" style="height:1400px"></div><p>After.</p>
+    <script>addEventListener("scroll", () => { document.getElementById("g").style.height = (scrollY + 3000) + "px"; }, { passive: true });</script>`), { views: VIEWS, states: STATES });
+  assert.ok(out.problems.some((p) => p.where === "the page, as it scrolls" && p.detail.startsWith("the page kept growing as it scrolled")), JSON.stringify(out.problems));
+});
 
 (async () => {
   let failed = 0;

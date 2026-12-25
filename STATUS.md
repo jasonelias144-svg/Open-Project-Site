@@ -151,9 +151,10 @@ words:
   are notes for the eye. "One line" follows the line as the page draws it,
   through inline flex and grid formulas, MathML, SVG and display: contents
   wrappers; short labels side by side in a flex row or grid count as one
-  line, and so do tiles with a caption, an annotation or limits stacked in
-  them, while columns or cards with text that wraps count as apart (the
-  check's header lists the cases). `AGENTS.md` takes his words.
+  line, and so do the glyphs of tiles with a caption, an annotation or
+  limits stacked in them, long or short, while text in a paragraph that
+  wraps in a column or card counts as apart (the check's header lists the
+  cases). `AGENTS.md` takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
   fails and the page has stopped answering, the view is tried once more in
   a fresh browser (#11); a pass then is printed as "retried" and, in CI, as

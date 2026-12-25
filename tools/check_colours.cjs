@@ -70,7 +70,14 @@
  *     Display: contents wrappers are looked through, and a block inside an
  *     inline-level box (an inline-block, an inline flex or grid) or inside a
  *     flex-row or grid item on its row's line (a glyph set as a block in a
- *     tile, a caption under it) is on the line that box sits in;
+ *     tile, a caption under it) is on the line that box sits in. In a
+ *     flex-row or grid item that holds text that wraps, a text still leads
+ *     the item, and is on the row's line, when the line it sits in doesn't
+ *     wrap and starts no lower than the first text there that wraps (a glyph
+ *     over a long caption, a card's heading over its paragraph); text taken
+ *     out of the flow there (absolutely placed) is left out of that test.
+ *     Only the nearest such item is tried, so a short line deep in a page
+ *     column doesn't join the whole page;
  *   - in one line on a ground that isn't light, or both in a view but never
  *     in one line, they are a note. Flex and grid items holding text that
  *     wraps (page columns, cards with a paragraph), floats, table cells, and
@@ -79,10 +86,11 @@
  *     a card or a whole layout) or inside a flex-row or grid item on its
  *     row's line, where they count as on that line: a false problem, never a
  *     silent pass. Short labels set side by side in a flex row or grid count
- *     as one line, however far apart along it, and so do short cards whose
- *     texts don't wrap, at the heights where their lines meet, so red and
- *     blue ones there are a problem; so are red and blue at one height in a
- *     paragraph that flows across CSS columns;
+ *     as one line, however far apart along it, and so do short cards and
+ *     page columns whose texts don't wrap, and the leading lines of cards,
+ *     at the heights where their lines meet, so red and blue ones there are
+ *     a problem; so are red and blue at one height in a paragraph that flows
+ *     across CSS columns;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
  *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
@@ -145,9 +153,9 @@
  * set in a vertical writing mode or rotated, or as glyphs placed absolutely
  * in a positioned block, since lines are compared by their height on the
  * page alone; a formula drawn as SVG shapes or on a canvas rather than as
- * text, which is read only as paint (a note for the eye); and a script that hangs
- * as the slider moves or in one of the three states, which only CI's
- * 20-minute job limit stops (the scroll-through has its own limit, and
+ * text, which is read only as paint (a note for the eye); and a script
+ * that hangs as the slider moves or in one of the three states, which only
+ * CI's 20-minute job limit stops (the scroll-through has its own limit, and
  * loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.

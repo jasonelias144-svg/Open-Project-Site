@@ -517,6 +517,7 @@
   // 2. Every piece of text, with what is behind it at three points across
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
+  const blocks = new Map();
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
   for (const el of elements) {
@@ -558,8 +559,15 @@
     }
     if (why) { out.unread.push({ where, text: own.slice(0, 60), why }); continue; }
     const scale = scaleOf(el);
+    // Its first line in page coordinates and the block it sits in, so two
+    // pieces of text can be told to share a line (a red symbol and a blue
+    // one in one formula).
+    let blk = el;
+    while (blk.parentElement && /^(inline|contents)/.test(getComputedStyle(blk).display)) blk = blk.parentElement;
+    if (!blocks.has(blk)) blocks.set(blk, blocks.size + 1);
     out.texts.push({
       where, text: own.slice(0, 60), fg, pairs,
+      line: { top: box.top + scrollY, bottom: box.bottom + scrollY, block: blocks.get(blk) },
       size: num(cs.fontSize) * scale, weight: num(cs.fontWeight) || 400,
       code: !!el.closest("code, pre, kbd, samp"),
       logotype: !!el.closest("[data-logotype]"),

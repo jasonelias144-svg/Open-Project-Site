@@ -24,6 +24,8 @@ function page(body, style = "") {
   return f;
 }
 const rules = (out) => out.problems.map((p) => p.rule);
+// Red painted within 24px of blue: a note for the eye, not a problem.
+const isNear = (out) => out.notes.some((n) => / within 24px of blue .*; for the eye$/.test(n));
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
@@ -90,14 +92,22 @@ test("coloured prose breaks 'words stay ink'; in code it doesn't", async () => {
   const code = await checkPage(page(`<p><code style="color:#9c2a1f">red()</code></p>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(code), []);
 });
-test("red text and blue text on one page is a problem, even in code", async () => {
-  const out = await checkPage(page(`<p><code style="color:#a3201a">red</code></p><p style="margin-top:400px"><code style="color:#1d3fa6">blue</code></p>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red and blue text"]);
+test("red and blue text in one line on a light ground is a problem, even in code; apart, or on a dark ground, a note", async () => {
+  const apart = await checkPage(page(`<p><code style="color:#a3201a">red</code></p><p style="margin-top:400px"><code style="color:#1d3fa6">blue</code></p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(apart), []);
+  assert.ok(apart.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(apart.notes));
+  const formula = `<p><code><span style="color:#a3201a">0</span> · <span style="color:#1d3fa6">∞</span> = 1</code></p>`;
+  const line = await checkPage(page(formula), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(line), ["red and blue text"]);
+  assert.ok(line.problems[0].detail.endsWith("in one line on a light ground"), line.problems[0].detail);
+  const dark = await checkPage(page(`<div style="background:#16181d;color:#e6e6e6;padding:8px">${formula.replace(/#a3201a/, "#ff6b6b").replace(/#1d3fa6/, "#7aa2ff")}</div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(dark), []);
+  assert.ok(dark.notes.some((n) => n.includes("in one line on a dark ground")), JSON.stringify(dark.notes));
 });
-test("red painted beside blue is a problem; far apart, a note", async () => {
+test("red painted beside blue is a note for the eye, not a problem; far apart, a note too", async () => {
   const pair = (gapPx) => `<div style="display:flex;gap:${gapPx}px"><div style="width:60px;height:40px;background:#b3261e"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`;
   const near = await checkPage(page(pair(10)), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(near), ["red, white and blue"]);
+  assert.deepEqual([rules(near), isNear(near)], [[], true]);
   const far = await checkPage(page(pair(300)), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(far), []);
   assert.equal(far.notes.length, 1);
@@ -168,9 +178,9 @@ test("size is the size on screen: an SVG's viewBox and CSS transforms count", as
 });
 test("a pseudo-element's gradient and a range input's track are read for red and blue", async () => {
   const strip = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:linear-gradient(90deg,#b3261e,#1f3fae)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(strip), ["red, white and blue"]);
+  assert.deepEqual([rules(strip), isNear(strip)], [[], true]);
   const track = await checkPage(page(`<input type="range" aria-label="x">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#1f3fae,#b3261e)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(track), ["red, white and blue"]);
+  assert.deepEqual([rules(track), isNear(track)], [[], true]);
 });
 test("text styled through ::first-line is a problem it can't read", async () => {
   const out = await checkPage(page(`<p class="f">First line.</p>`, `.f::first-line{color:#bbb}`), { views: VIEWS, states: STATES });
@@ -178,14 +188,14 @@ test("text styled through ::first-line is a problem it can't read", async () => 
 });
 test("thin paints count: a straight SVG line's stroke and a 1px hairline", async () => {
   const line = await checkPage(page(`<svg width="200" height="60"><line x1="0" y1="30" x2="200" y2="30" stroke="#1f3fae" stroke-width="2"/><circle cx="100" cy="30" r="6" fill="#b3261e"/></svg>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(line), ["red, white and blue"], "a blue line under a red note");
+  assert.deepEqual([rules(line), isNear(line)], [[], true], "a blue line under a red note");
   const hair = await checkPage(page(`<div style="height:1px;width:200px;background:#1f3fae"></div><div style="margin-top:6px;width:40px;height:20px;background:#b3261e"></div>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(hair), ["red, white and blue"]);
+  assert.deepEqual([rules(hair), isNear(hair)], [[], true]);
 });
 test("animations are finished before colours are read", async () => {
   const out = await checkPage(page(`<div style="display:flex;gap:4px"><div class="r" style="width:60px;height:40px"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`,
     `@keyframes k{from{background:#fff}to{background:#b3261e}}.r{animation:k 60s forwards}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"], "read at its end, red, not at its start, white");
+  assert.deepEqual([rules(out), isNear(out)], [[], true], "read at its end, red, not at its start, white");
   const endless = await checkPage(page(`<p class="e">Pulsing.</p>`, `@keyframes p{to{opacity:.2}}.e{animation:p 1s infinite}`), { views: VIEWS, states: STATES });
   assert.ok(rules(endless).includes("unread"), "an endless one can't be settled: " + rules(endless));
 });
@@ -223,7 +233,7 @@ test("a pseudo-element's border over text is a cover; a frame around text is not
 });
 test("a range track coloured through a custom property on the input is read", async () => {
   const out = await checkPage(page(`<input type="range" aria-label="x" style="--track:linear-gradient(90deg,#1f3fae,#b3261e)">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--track)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"]);
+  assert.deepEqual([rules(out), isNear(out)], [[], true]);
 });
 test("a button input's label and an SVG animation element are problems it can't read", async () => {
   assert.deepEqual(rules(await checkPage(page(`<input type="submit" value="Send">`), { views: VIEWS, states: STATES })), ["unread"]);
@@ -240,7 +250,7 @@ test("a bar that stays on screen is beside everything that scrolls under it", as
   const body = (pos) => `<div style="position:${pos};top:0;height:20px;background:#fff"><div style="margin-left:40px;width:60px;height:20px;background:#1f3fae"></div></div>
     <div style="height:800px"></div><div style="margin-left:50px;width:60px;height:20px;background:#b3261e"></div>`;
   const sticky = await checkPage(page(body("sticky")), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(sticky), ["red, white and blue"]);
+  assert.deepEqual([rules(sticky), isNear(sticky)], [[], true]);
   const still = await checkPage(page(body("static")), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(still), []);
   assert.equal(still.notes.length, 1);
@@ -250,7 +260,7 @@ test("a canvas's pixels are read", async () => {
     const x = document.getElementById("c").getContext("2d");
     x.fillStyle = "#b3261e"; x.fillRect(0, 0, 60, 40); x.fillStyle = "#1f3fae"; x.fillRect(70, 0, 60, 40);</script>`;
   const out = await checkPage(page(body), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"]);
+  assert.deepEqual([rules(out), isNear(out)], [[], true]);
 });
 test("in dark mode the page's own colours are read", async () => {
   const f = page(`<p>Words.</p>`, `@media (prefers-color-scheme:dark){body{background:#111;color:#333}}`);

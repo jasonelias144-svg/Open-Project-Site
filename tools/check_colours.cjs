@@ -48,20 +48,28 @@
  *   grey isn't checked. Code, pre, kbd and samp may take syntax colours.
  *   The logotype is left out here too: its purple dot is a mark, not a
  *   word, as the design has it.
- * - **Red and blue text never appear together.** No view has both red text
- *   (OKLCH hue from 345° through 40°) and blue text (hue 220° to 280°),
- *   counting text with chroma of at least 0.04, wherever it is.
- * - **Red, white and blue never assemble.** No clearly red colour (chroma
- *   at least 0.08) is painted within 24px of a clearly blue one, so the
- *   three can't meet in one place on the page's white or light grounds.
- *   Paints shown at less than half opacity are not counted. A box that
- *   stays on screen as the page scrolls (inside position: sticky or fixed)
- *   is compared by its horizontal distance alone, since anything below it
- *   can scroll under it. This reads "assemble" as side by side; red and
- *   blue far apart in one view are reported as a note, not a problem. The
- *   24px and the hue and chroma bounds are this check's, not the founder's
- *   words. STATUS.md records his answer, relayed by Muse (side by side, a
- *   general idea, not to be quantified), for him to confirm.
+ * - **Red and blue, as the founder put it.** His words, 2026-12-24: "I
+ *   meant side by side. It was in response to a single equation or formula
+ *   had a red symbol and a blue symbol on a white background. That was all.
+ *   Also, not set in stone, just a general idea. Red, white, and blue should
+ *   be able to co-exist on the same page without drawing attention to that
+ *   particular combination." So:
+ *   - red text (OKLCH hue from 345° through 40°) and blue text (hue 220° to
+ *     280°), counting text with chroma of at least 0.04, in one line on a
+ *     light ground (OKLCH lightness at least 0.85 behind either) is a
+ *     problem, in code too. "One line" is the same block, with their first
+ *     lines overlapping by at least half the shorter one's height;
+ *   - in one line on a dark ground, or both in a view but never in one line,
+ *     they are a note;
+ *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
+ *     clearly blue one is a note "for the eye", not a problem: he asked that
+ *     proximity not be quantified, and that the built page be judged by eye
+ *     and changed if anything jumps out. Paints shown at less than half
+ *     opacity aren't counted, and a box that stays on screen as the page
+ *     scrolls (inside position: sticky or fixed) is compared by its
+ *     horizontal distance alone, since anything below it can scroll under
+ *     it. Red and blue farther apart in one view are a note too.
+ *   The bounds and the 24px are this check's, not his words.
  * - **Nothing unread.** Each of these is a problem, never a pass:
  *   something painted over the text (a background, a gradient, a border, a
  *   shape or an image); text over an SVG shape, a canvas, an image or a
@@ -130,7 +138,8 @@ const STATES = [
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
   { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
 ];
-const NEAR = 24; // px: "side by side"
+const NEAR = 24; // px: "side by side", reported for the eye, not as a rule
+const LIGHT = 0.85; // OKLCH lightness of a light ground (white, stone, light grey)
 
 function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
 function luminance(c) { return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
@@ -188,9 +197,22 @@ function judge(m, label) {
     const k = hue(t.fg, 0.04);
     if (k === "red") reds.push(t); if (k === "blue") blues.push(t);
   }
-  if (reds.length && blues.length)
-    problems.push({ rule: "red and blue text", where: `${reds[0].where} and ${blues[0].where}`, label,
-      detail: `red text ("${reds[0].text}", ${hex(reds[0].fg)}) and blue text ("${blues[0].text}", ${hex(blues[0].fg)})` });
+  // Red and blue text in one line: the same block, with their first lines
+  // overlapping by at least half the shorter one's height.
+  const oneLine = (a, b) => a.line && b.line && a.line.block === b.line.block &&
+    Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
+      0.5 * Math.min(a.line.bottom - a.line.top, b.line.bottom - b.line.top);
+  const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
+  let line = null, dark = null;
+  for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }
+  const both = (r, b) => `red text ("${r.text}", ${hex(r.fg)}) and blue text ("${b.text}", ${hex(b.fg)})`;
+  if (line)
+    problems.push({ rule: "red and blue text", where: `${line[0].where} and ${line[1].where}`, label,
+      detail: `${both(line[0], line[1])} in one line on a light ground` });
+  else if (dark)
+    notes.push(`${label}: ${both(dark[0], dark[1])} in one line on a dark ground; for the eye`);
+  else if (reds.length && blues.length)
+    notes.push(`${label}: ${both(reds[0], blues[0])} both appear, never in one line`);
   const R = [], B = [];
   for (const p of m.paints) {
     if (p.c[3] < 0.5) continue;
@@ -200,8 +222,7 @@ function judge(m, label) {
   let near = null;
   for (const r of R) { for (const b of B) if (gap(r.box, b.box, r.stuck !== b.stuck) <= NEAR) { near = [r, b]; break; } if (near) break; }
   if (near)
-    problems.push({ rule: "red, white and blue", where: `${near[0].where} and ${near[1].where}`, label,
-      detail: `red ${near[0].role} ${hex(near[0].c)} within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)}` });
+    notes.push(`${label}: red ${near[0].role} ${hex(near[0].c)} (${near[0].where}) within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)} (${near[1].where}); for the eye`);
   else if (R.length && B.length)
     notes.push(`${label}: red (${R[0].where}, ${hex(R[0].c)}) and blue (${B[0].where}, ${hex(B[0].c)}) both appear, never side by side`);
   return { problems, notes, left, texts: m.texts.length };

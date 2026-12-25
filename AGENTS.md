@@ -50,11 +50,17 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   the [design language](docs/design-language.md) is an enhancement only:
   nothing depends on seeing it.
 - **The founder's palette rules.** Text is black in light mode and white or
-  light grey in dark mode. Red and blue text never appear together, and red,
-  white and blue never assemble; purple mediates where warm meets cool.
-  `tools/check_colours.cjs` checks contrast and its reading of these rules
-  in CI; its header says what that reading is. "Purple mediates" needs a
-  designer's eye.
+  light grey in dark mode. Red and blue are never side by side on a white
+  ground, as a red symbol and a blue symbol would be in one formula; purple
+  mediates where warm meets cool. In his words, 2026-12-24: "not set in
+  stone, just a general idea. Red, white, and blue should be able to
+  co-exist on the same page without drawing attention to that particular
+  combination. … just make the site as you would and then we can play it by
+  ear, if anything jumps out, we change it." `tools/check_colours.cjs`
+  checks contrast and fails red and blue text in one line on a light
+  ground; red and blue near each other otherwise are notes for the eye. Its
+  header says what that reading is. "Purple mediates" needs a designer's
+  eye.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

@@ -28,7 +28,7 @@
      the temperature lives in ground and panels, never in the letterforms,
      so red and blue never meet as font. Purple stands between warm and
      cool wherever they would otherwise touch. */
-  --ink:#000; --ink2:#26262a; --grey:#565a60; --faint:#8a8e94;
+  --ink:#000; --ink2:#26262a; --grey:#565a60; --faint:#74787e;
   --line:color-mix(in srgb,#c2beb2 calc(100% - var(--temp)*60%),#c78f72 calc(var(--temp)*60%));
   --line2:color-mix(in srgb,#d6d2c7 calc(100% - var(--temp)*58%),#dda98c calc(var(--temp)*58%));
   --edge:#000; /* pure black, sparingly: the outer frame of a box only.
@@ -83,9 +83,12 @@ h1,h2,h3{font-weight:400;margin:0}
 .tl-head{display:flex;justify-content:space-between;gap:16px;padding:7px clamp(14px,3vw,36px) 17px;color:var(--grey)}
 .tl-head b{color:var(--ink);font-weight:500}
 .tl-bar{position:relative;display:flex;height:26px;border-top:1px solid var(--line2)}
+/* the spectrum stays muted: toward 0 it greys like the rest, but it never
+   saturates past its own colours toward ∞ */
+.tl-bar.sat{filter:saturate(min(1, calc(.12 + var(--t)*1.55)))}
 .seg{position:relative;display:block;height:100%;text-decoration:none;border-right:1px solid rgba(247,245,238,.85)}
 .seg-no{position:absolute;left:5px;bottom:4px;font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;color:rgba(247,245,238,.92);font-weight:500}
-.seg .yr{position:absolute;top:-16px;transform:translateX(-50%);font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--faint)}
+.seg .yr{position:absolute;top:-16px;transform:translateX(-50%);font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--grey)}
 .seg.inf{background:repeating-linear-gradient(115deg,var(--stone2) 0 6px,var(--line2) 6px 7px)}
 .seg.inf .seg-no{color:var(--ink2);font-size:.8rem;bottom:2px}
 .seg:hover,.seg:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;z-index:2}
@@ -128,7 +131,7 @@ nav.site .links a:hover{color:var(--ink);text-decoration:underline;text-decorati
 .plate{background:color-mix(in srgb,var(--paper) calc(100% - var(--t)*40%),var(--night) calc(var(--t)*40%));
   border:1px solid var(--edge);padding:14px 14px 10px;box-shadow:0 24px 50px rgba(74,38,28,.10);margin:0}
 .plate canvas{display:block;width:100%;height:340px}
-.plate .cap{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:9px;color:var(--grey)}
+.plate .cap{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:9px;color:var(--ink2)}
 .plate .cap .fig{color:var(--ink)}
 .hero .marginalia{margin-top:26px;max-width:44em}
 /* ---------- the axis: 0 — 1 — ∞ ---------- */
@@ -213,20 +216,20 @@ section.block{padding:clamp(56px,8vw,96px) 0}
     <span class="hide-s">log time · hover a stage</span>
   </div>
   <div class="tl-bar sat" id="tlBar" role="navigation" aria-label="Project timeline by stage, logarithmic time scale">
-    <a class="seg" style="width:43.5%;background:linear-gradient(90deg,#5b6474,#6a7185)" href="#history" data-stage="0" aria-label="Origin, 2001 — the notebook"><span class="seg-no">2001</span><span class="yr" style="left:46%">2020</span><span class="yr" style="left:88%">2025</span></a>
-    <a class="seg" style="width:7.5%;background:#6d7494" href="#history" data-stage="1" aria-label="Stage 002 — Living Codex"><span class="seg-no">002</span></a>
-    <a class="seg" style="width:3.2%;background:#7678a8" href="#history" data-stage="2" aria-label="Stage 003 — LRL formalization"><span class="seg-no">003</span></a>
-    <a class="seg" style="width:2.4%;background:#7f74b0" href="#history" data-stage="3" aria-label="Stage 004 — Living Institute and Alexander Patterns"><span class="seg-no">004</span></a>
-    <a class="seg" style="width:2.4%;background:#8a6fb0" href="#history" data-stage="4" aria-label="Stage 005 — Open Inquiry named"><span class="seg-no">005</span></a>
-    <a class="seg" style="width:2.4%;background:#966ba6" href="#history" data-stage="5" aria-label="Stage 006 — Grok reading"><span class="seg-no">006</span></a>
-    <a class="seg" style="width:2.4%;background:#a2689c" href="#history" data-stage="6" aria-label="Stage 007 — Claude reading"><span class="seg-no">007</span></a>
-    <a class="seg" style="width:2.4%;background:#ab6a90" href="#history" data-stage="7" aria-label="Stage 008 — Multi-agent audit"><span class="seg-no">008</span></a>
-    <a class="seg" style="width:2.6%;background:#b26e82" href="#history" data-stage="8" aria-label="Stage 009 — Strategy, Art of War and Peace"><span class="seg-no">009</span></a>
-    <a class="seg" style="width:3.6%;background:#bc7c84" href="#history" data-stage="9" aria-label="Stage 010 — Living Way"><span class="seg-no">010</span></a>
-    <a class="seg" style="width:4.6%;background:#c18172" href="#history" data-stage="10" aria-label="Stage 011 — Opposites V1 and V2"><span class="seg-no">011</span></a>
-    <a class="seg" style="width:5.2%;background:#c48a5e" href="#history" data-stage="11" aria-label="Stage 012 — Patterns, multiverse, TriNet"><span class="seg-no">012</span></a>
-    <a class="seg" style="width:4.8%;background:#c6954c" href="#history" data-stage="12" aria-label="Stage 013 — Quantum AI, growing architecture"><span class="seg-no">013</span></a>
-    <a class="seg now" style="width:7%;background:linear-gradient(90deg,#8a4514,#a86a24)" href="#now" data-stage="13" aria-label="Stage 014 — Parallel builds, current stage"><span class="seg-no">014</span></a>
+    <a class="seg" style="width:43.5%;background:linear-gradient(90deg,#5b6474,#61687c)" href="#history" data-stage="0" aria-label="Origin, 2001 — the notebook"><span class="seg-no">2001</span><span class="yr" style="left:46%">2020</span><span class="yr" style="left:88%">2025</span></a>
+    <a class="seg" style="width:7.5%;background:#606786" href="#history" data-stage="1" aria-label="Stage 002 — Living Codex"><span class="seg-no">002</span></a>
+    <a class="seg" style="width:3.2%;background:#636493" href="#history" data-stage="2" aria-label="Stage 003 — LRL formalization"><span class="seg-no">003</span></a>
+    <a class="seg" style="width:2.4%;background:#6b609b" href="#history" data-stage="3" aria-label="Stage 004 — Living Institute and Alexander Patterns"><span class="seg-no">004</span></a>
+    <a class="seg" style="width:2.4%;background:#765b9a" href="#history" data-stage="4" aria-label="Stage 005 — Open Inquiry named"><span class="seg-no">005</span></a>
+    <a class="seg" style="width:2.4%;background:#825892" href="#history" data-stage="5" aria-label="Stage 006 — Grok reading"><span class="seg-no">006</span></a>
+    <a class="seg" style="width:2.4%;background:#8c5487" href="#history" data-stage="6" aria-label="Stage 007 — Claude reading"><span class="seg-no">007</span></a>
+    <a class="seg" style="width:2.4%;background:#925378" href="#history" data-stage="7" aria-label="Stage 008 — Multi-agent audit"><span class="seg-no">008</span></a>
+    <a class="seg" style="width:2.6%;background:#965468" href="#history" data-stage="8" aria-label="Stage 009 — Strategy, Art of War and Peace"><span class="seg-no">009</span></a>
+    <a class="seg" style="width:3.6%;background:#93575f" href="#history" data-stage="9" aria-label="Stage 010 — Living Way"><span class="seg-no">010</span></a>
+    <a class="seg" style="width:4.6%;background:#94584a" href="#history" data-stage="10" aria-label="Stage 011 — Opposites V1 and V2"><span class="seg-no">011</span></a>
+    <a class="seg" style="width:5.2%;background:#925b30" href="#history" data-stage="11" aria-label="Stage 012 — Patterns, multiverse, TriNet"><span class="seg-no">012</span></a>
+    <a class="seg" style="width:4.8%;background:#8c5e05" href="#history" data-stage="12" aria-label="Stage 013 — Quantum AI, growing architecture"><span class="seg-no">013</span></a>
+    <a class="seg now" style="width:7%;background:linear-gradient(90deg,#8a4514,#965a0b)" href="#now" data-stage="13" aria-label="Stage 014 — Parallel builds, current stage"><span class="seg-no">014</span></a>
     <a class="seg inf" style="width:6%" href="#history" data-stage="14" aria-label="The next stage — unwritten"><span class="seg-no">∞</span></a>
     <div id="tlPop" hidden role="status">
       <div class="pop-top mono"><span id="popCoord"></span><span id="popState"></span></div>
@@ -241,7 +244,7 @@ section.block{padding:clamp(56px,8vw,96px) 0}
 
 <div class="wrap">
   <nav class="site" aria-label="Site">
-    <a class="wordmark" href="#top">OPEN<span class="dot">·</span>PROJECT</a>
+    <a class="wordmark" href="#top" data-logotype>OPEN<span class="dot">·</span>PROJECT</a>
     <div class="links">
       <a href="#now">Current work</a>
       <a href="#voices">Voices</a>
@@ -396,7 +399,7 @@ button.voice .desc{display:block;color:var(--ink2);font-size:.93rem;line-height:
 .door p{color:var(--bone-dim);font-size:.96rem;margin:0 0 14px}
 .door a{font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--bone);text-decoration:none;padding:8px 0;display:inline-block}
 .door a:hover{color:#fff;text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:5px}
-.history .marginalia{color:var(--bone-dim)}
+.history .marginalia,.history .marginalia sup{color:var(--bone-dim)}
 .history .back{margin-top:34px}
 .history .back a{font-family:var(--mono);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase;color:var(--bone);text-decoration:none;padding:10px 0;display:inline-block}
 .history .back a:hover{color:#fff;text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:5px}
@@ -645,7 +648,7 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
   <footer>
     <div class="foot-grid">
       <div>
-        <a class="wordmark" href="#top">OPEN<span class="dot">·</span>PROJECT</a>
+        <a class="wordmark" href="#top" data-logotype>OPEN<span class="dot">·</span>PROJECT</a>
         <p style="margin-top:16px">A continuing, cross-disciplinary research program, assessed as a whole, the way a fugue is heard: no single voice is the piece.</p>
         <p class="marginalia"><sup>6</sup> Caveats kept beside claims, in the open. A cornerstone, meanwhile, need not appear in every room — that is rather the point of cornerstones.</p>
       </div>
@@ -901,9 +904,12 @@ var voices=[
     t.setAttribute("x",x0);t.setAttribute("y",182);
     t.setAttribute("font-family","IBM Plex Mono, monospace");t.setAttribute("font-size","11");
     t.setAttribute("letter-spacing","2");t.setAttribute("fill",window.matchMedia("(prefers-color-scheme: dark)").matches?"#c6c4bd":"#000");
-    t.textContent=v.rn; g.appendChild(t);
+    t.textContent=v.rn;
     g.setAttribute("opacity",".45");
     staff.appendChild(g);
+    /* the label names the voice, so it stays at full strength while the
+       entry waits; only the notes dim */
+    staff.appendChild(t);
     return g;
   });
   var audioCtx=null;

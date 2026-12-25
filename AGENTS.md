@@ -24,9 +24,11 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   exploring the project, its current work and its history.
 - **Run:** no site yet. When there is one, serve the repository root with any
   static server, for example `python3 -m http.server`.
-- **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`
-  and `python3 -B -m unittest discover -s tools` (must pass before a pull
-  request is marked ready).
+- **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
+  `python3 -B -m unittest discover -s tools`, and, with Playwright's
+  Chromium, `node tools/test_check_colours.cjs` and
+  `node tools/check_colours.cjs` (all must pass before a pull request is
+  marked ready).
 - **Merge method:** squash
 - **Release:** GitHub Pages from `main`, once there is a page. The domain, its
   purchase and its DNS are the founder's.
@@ -49,8 +51,10 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   nothing depends on seeing it.
 - **The founder's palette rules.** Text is black in light mode and white or
   light grey in dark mode. Red and blue text never appear together, and red,
-  white and blue never assemble; purple mediates where warm meets cool. A
-  check enforces this once there is a palette.
+  white and blue never assemble; purple mediates where warm meets cool.
+  `tools/check_colours.cjs` checks contrast and its reading of these rules
+  in CI; its header says what that reading is. "Purple mediates" needs a
+  designer's eye.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

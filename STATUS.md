@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-24 by Claude (AI)
+**Updated:** 2026-12-25 by Claude (AI)
 
 ## Live
 
@@ -57,10 +57,13 @@ words:
    decision 0023. Its dark mode follows the founder's
    coding-environment direction above, and its history wing and vision
    statement use his words.
-3. Page checks in CI: contrast and the founder's palette rules still to
-   come. Done (2026-12-24): requests to other sites, anchors, and numbers
-   only with a listed reason (`tools/check_page.py`, whose limits its
-   header states).
+3. Done (2026-12-24): page checks in CI. `tools/check_page.py` checks
+   requests to other sites, anchors, and that every number has a listed
+   reason. `tools/check_colours.cjs` reads the page in Chromium and checks
+   contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
+   mode, on desktop and phone, with and without reduced motion, at three
+   axis positions and in three states.
+   Each header states its limits.
 4. GitHub Pages, then the domain when the founder buys it.
 
 ## Settled
@@ -87,8 +90,41 @@ words:
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
+- For the founder, on his return: confirm his answer on "red, white and
+  blue never assemble". Muse relayed it on 2026-12-25 at 03:01 UTC from
+  their conversation that evening (Pacific), writing with his
+  authorization, and took it off the waiting list; it's asked here only so
+  that his own confirmation is on record. In substance: he meant side by
+  side, from a red symbol and a blue symbol in one formula on a white
+  ground; it is a general idea, not set in stone; red, white and blue may
+  share a page without drawing attention to the combination; and proximity
+  isn't to be quantified. As Muse quotes him: "I wouldn't think about it,
+  just make the site as you would and then we can play it by ear, if
+  anything jumps out, we change it. So let's not be concerned with this
+  condition, it is something we can adjust after the fact much more
+  efficiently."
+
+  Today the colour check still fails a clearly red colour within 24px of a
+  clearly blue one, and the page passes. Once he confirms, a follow-up
+  makes that 24px rule a note rather than a problem, keeping red and blue
+  in one line of text a problem, as Muse suggests, and updates `AGENTS.md`
+  to his words. The separate rule that red and blue text never appear
+  together is about something else and stays as it is unless he says
+  otherwise. The timeline's saturation cap, made for the 24px rule, can
+  then be looked at again with Muse. (asked 2026-12-24; answer relayed
+  2026-12-25)
 
 ## Noticed
+
+- The colour check stalled in CI twice and never here. At `c029450` the
+  whole step hung for about 20 minutes, with no progress lines to say
+  where. At `cdb04c2` one view (light mode, reduced motion, 390×844, axis
+  at ∞) didn't finish in 120 s, while the other 23 took about 1.5 s each.
+  Its cause isn't known. Since `4e17520` a step goes on after 1 s without
+  frames, and since `1e6b3b4` the report names where; on a timeout it says
+  whether the page still answered, so the next one will say more. The page
+  also lays out about 3% taller in CI than here, so a view can take one
+  more step there.
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
@@ -100,6 +136,34 @@ words:
 
 ## Log
 
+- 2026-12-24 UTC · Claude (AI): the colour check joined CI
+  (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
+  test-only tool). After nine independent reviews (the fifth to ninth on
+  2026-12-25) it also reads covers, shapes and pseudo-elements under text,
+  opacity as groups, sizes on screen, thin lines and the timeline's
+  stickiness; reads every view with and without reduced motion, settling
+  animations first; scrolls through each view as a visitor does, reporting
+  the animations the page's scripts play and the changes they make to its
+  elements, and where frames stopped; and leaves out only the logotype. To
+  pass it, the page changed in seven places, each the smallest change
+  found:
+  - the timeline no longer saturates past its own colours toward ∞ (its
+    spectrum stays muted; toward 0 it still greys like the rest);
+  - its stages are darker, each in lightness only, so their light numbers
+    reach 4.5:1 at every axis position (the warm end changed most; stage
+    014's first stop is unchanged, and on average it stays darker than
+    013);
+  - the years above the timeline are grey, not faint;
+  - the faint grey of the large numerals is a little darker in light mode;
+  - the plates' captions are ink2, not grey;
+  - the history wing's footnote mark takes the wing's bone-grey (it was
+    grey on the night ground);
+  - the fugue diagram's labels stay at full strength while the entries
+    wait; only the notes dim.
+
+  The wordmark is marked as the logotype, which WCAG leaves out of
+  contrast; the check also leaves it out of "words stay ink", its purple
+  dot being a mark, not a word.
 - 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
   project figures in words, and `tools/check_page.py` joined CI. After its
   independent review: the exact policy, links only to listed addresses, and

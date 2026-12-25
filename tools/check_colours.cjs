@@ -1,0 +1,474 @@
+#!/usr/bin/env node
+/*
+ * Check the colours of the site's page (index.html) in a browser, against
+ * the site's rules (AGENTS.md): contrast, and this check's reading of the
+ * founder's palette rules. Run in CI: node tools/check_colours.cjs (needs
+ * Playwright's Chromium).
+ *
+ * The page is opened in light and dark mode, in a desktop and a phone
+ * window, with and without a reduced-motion setting (the page switches its
+ * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
+ * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
+ * in three states: at rest, with the timeline's card open (a stage
+ * focused), and with every voice sounding (every voice's row and its entry
+ * in the diagram at full strength at once). First, each view is scrolled
+ * through a window at a time, letting the page draw frames as a visitor
+ * scrolls and resting 300 ms when it stops, so scripts that react to
+ * scrolling act; the animations and transitions they play and the changes
+ * they make to the document's elements are reported (below). Before each
+ * reading, every running animation and transition is finished, so the
+ * colours are the ones the state settles at; a paused one is read where it
+ * stands and again finished, since a script may play it later (later states
+ * see it finished). tools/colour_probe.js, run in the page, reads what the
+ * browser renders. Each piece of text: the colour of its letters and, at
+ * three points across its first line, everything painted under it there
+ * (from elementsFromPoint), composited bottom up over white, with opacity
+ * applied by groups as browsers apply it, the saturate filters of each
+ * element's ancestors applied, and every stop of a gradient tried.
+ * Every colour the page paints: text, backgrounds and gradient stops,
+ * borders (of elements and of ::before and ::after), SVG fills and strokes
+ * (a stroke's box widened by half its width, so a straight line counts),
+ * canvas pixels, and the colours of style rules for other pseudo-elements
+ * (a range input's track, for instance), each with its box, however thin,
+ * marking boxes that stay on screen as the page scrolls.
+ *
+ * What it checks, in every view and state:
+ *
+ * - **Contrast (WCAG 2.1 AA).** Every piece of text has a contrast ratio
+ *   of at least 4.5:1 with what is behind it, or 3:1 for large text (24px,
+ *   or 18.66px at weight 700 or more, at its size on screen: its font size
+ *   times any scaling of an SVG's viewBox or a CSS transform), at the worst
+ *   of its points and stops. Only the logotype (inside data-logotype) is
+ *   left out, as WCAG allows; the check says how many pieces.
+ * - **Words stay ink.** The colour of prose letters has an OKLCH chroma
+ *   below 0.03: black, grey or white. This reads the founder's "text is
+ *   black in light mode and white or light grey in dark mode" as "no
+ *   coloured prose"; that the text is dark in light mode and light in dark
+ *   mode follows from contrast with the page's grounds, and black against
+ *   grey isn't checked. Code, pre, kbd and samp may take syntax colours.
+ *   The logotype is left out here too: its purple dot is a mark, not a
+ *   word, as the design has it.
+ * - **Red and blue text never appear together.** No view has both red text
+ *   (OKLCH hue from 345° through 40°) and blue text (hue 220° to 280°),
+ *   counting text with chroma of at least 0.04, wherever it is.
+ * - **Red, white and blue never assemble.** No clearly red colour (chroma
+ *   at least 0.08) is painted within 24px of a clearly blue one, so the
+ *   three can't meet in one place on the page's white or light grounds.
+ *   Paints shown at less than half opacity are not counted. A box that
+ *   stays on screen as the page scrolls (inside position: sticky or fixed)
+ *   is compared by its horizontal distance alone, since anything below it
+ *   can scroll under it. This reads "assemble" as side by side; red and
+ *   blue far apart in one view are reported as a note, not a problem. The
+ *   24px and the hue and chroma bounds are this check's, not the founder's
+ *   words. STATUS.md records his answer, relayed by Muse (side by side, a
+ *   general idea, not to be quantified), for him to confirm.
+ * - **Nothing unread.** Each of these is a problem, never a pass:
+ *   something painted over the text (a background, a gradient, a border, a
+ *   shape or an image); text over an SVG shape, a canvas, an image or a
+ *   video; a pseudo-element painting at the text, or one whose box can't be
+ *   read; a filter other than saturate; a blend mode or a backdrop filter;
+ *   a gradient with a colour other than rgb() or color(srgb); an image's
+ *   pixels (an SVG image's too); a mask on the text or under it; text in a
+ *   pseudo-element, or styled through ::first-line, ::first-letter,
+ *   ::marker or ::placeholder; text in a form control (its value or a
+ *   button's label) or in a display: contents element; text that isn't
+ *   drawn when it is read (at opacity 0 or hidden), which a script may show
+ *   later; a colour with a component it can't read; a background colour a
+ *   style rule names that it can't resolve (a text or border colour it
+ *   can't resolve falls back to the current colour, as the browser paints
+ *   it); a background image; an endless animation, running, paused, or seen
+ *   as the page scrolls; any animation or transition a script plays as the
+ *   page scrolls; an element, <html> included, whose attributes or content
+ *   a script changes as the page scrolls or within 300 ms of its stopping;
+ *   frames that stop for more than a second during the scroll-through, or a
+ *   page that keeps growing as it scrolls; a scroll-through that doesn't
+ *   finish in two minutes; the axis moving from its position before a
+ *   reading; an SVG animation element, or SVG drawn through use or marker;
+ *   a pseudo-element at the text with a margin or a transform; a script
+ *   error; a slider that doesn't move.
+ *
+ * What it can't see: states other than those three (hover outlines,
+ * selected text, the axis between its three positions); colours partway
+ * through an animation, or where a paused one would stop if a script played
+ * it partway; lines of text after the first; the page's grain overlay (a
+ * faint noise at half opacity, multiplied); anti-aliasing, text shadows and
+ * text strokes; box shadows, outlines, text decorations and border images,
+ * which are neither composited under text nor read for red and blue;
+ * borders under text, which are read for red and blue but not composited;
+ * Firefox and Safari, which may render filters differently; colours as a
+ * person with a colour vision deficiency sees them; and "purple mediates
+ * where warm meets cool", which needs a designer's eye; and, as the page
+ * scrolls, changes a script makes through the CSSOM (insertRule, adopted
+ * style sheets) or to properties that aren't attributes (a checkbox's
+ * checked state, an input's value) rather than to elements' attributes or
+ * content, and anything a script does more than 300 ms after scrolling
+ * stops; and a script that hangs as the slider moves or in one of the
+ * three states, which only CI's 20-minute job limit stops (the
+ * scroll-through has its own limit, and loading the page Playwright's).
+ * Filters are applied to each layer rather than to the group they belong
+ * to, which is the same except where a colour is clipped at 0 or 1.
+ *
+ * Written by Claude (AI), technical lead, 2026-12-24; changed after its
+ * independent reviews on 2026-12-24 and 2026-12-25.
+ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+
+const PROBE = fs.readFileSync(path.join(__dirname, "colour_probe.js"), "utf8");
+const VIEWS = [];
+for (const motion of ["no-preference", "reduce"])
+  for (const scheme of ["light", "dark"])
+    for (const viewport of [[1280, 900], [390, 844]])
+      for (const axis of [0, 50, 100]) VIEWS.push({ scheme, viewport, axis, motion });
+const STATES = [
+  { name: "at rest", scope: null, enter: null },
+  { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
+  { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
+];
+const NEAR = 24; // px: "side by side"
+
+function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+function luminance(c) { return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
+function ratio(a, b) {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+function over(t, b) { const a = t[3]; return [0, 1, 2].map((i) => t[i] * a + b[i] * (1 - a)).concat(1); }
+function oklch(c) {
+  const [r, g, b] = c.slice(0, 3).map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), H: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+function hue(c, minChroma) {
+  const { C, H } = oklch(c);
+  if (C < minChroma) return null;
+  if (H >= 345 || H < 40) return "red";
+  if (H >= 220 && H < 280) return "blue";
+  return null;
+}
+const hex = (c) => "#" + c.slice(0, 3).map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+// The distance between two boxes; across a box that stays on screen and
+// one that scrolls, only the horizontal distance, since either can pass the
+// other as the page scrolls.
+function gap(a, b, acrossScroll = false) {
+  const dx = Math.max(0, a.left - b.right, b.left - a.right);
+  const dy = acrossScroll ? 0 : Math.max(0, a.top - b.bottom, b.top - a.bottom);
+  return Math.hypot(dx, dy);
+}
+
+// The rules, applied to one view's measurements.
+function judge(m, label) {
+  const problems = [], notes = [];
+  let left = 0;
+  const reds = [], blues = [];
+  for (const u of m.unread) problems.push({ rule: "unread", where: u.where, label, detail: u.why + (u.text ? ` ("${u.text}")` : "") });
+  for (const t of m.texts) {
+    const exempt = t.logotype;
+    if (exempt) left++;
+    const large = t.size >= 24 || (t.size >= 18.66 && t.weight >= 700);
+    const need = large ? 3 : 4.5;
+    let worst = Infinity, pair = null;
+    for (const [px, bg] of t.pairs) { const r = ratio(px, bg); if (r < worst) { worst = r; pair = [px, bg]; } }
+    if (!exempt && worst < need)
+      problems.push({ rule: "contrast", where: t.where, label, value: worst,
+        detail: `${worst.toFixed(2)}:1, needs ${need}:1 (${hex(pair[0])} on ${hex(pair[1])}, ${+t.size.toFixed(2)}px on screen): "${t.text}"` });
+    const ink = oklch(t.fg);
+    if (!exempt && !t.code && ink.C >= 0.03)
+      problems.push({ rule: "ink", where: t.where, label, detail: `prose in a colour (${hex(t.fg)}, chroma ${ink.C.toFixed(3)}): "${t.text}"` });
+    const k = hue(t.fg, 0.04);
+    if (k === "red") reds.push(t); if (k === "blue") blues.push(t);
+  }
+  if (reds.length && blues.length)
+    problems.push({ rule: "red and blue text", where: `${reds[0].where} and ${blues[0].where}`, label,
+      detail: `red text ("${reds[0].text}", ${hex(reds[0].fg)}) and blue text ("${blues[0].text}", ${hex(blues[0].fg)})` });
+  const R = [], B = [];
+  for (const p of m.paints) {
+    if (p.c[3] < 0.5) continue;
+    const k = hue(p.c, 0.08);
+    if (k === "red") R.push(p); else if (k === "blue") B.push(p);
+  }
+  let near = null;
+  for (const r of R) { for (const b of B) if (gap(r.box, b.box, r.stuck !== b.stuck) <= NEAR) { near = [r, b]; break; } if (near) break; }
+  if (near)
+    problems.push({ rule: "red, white and blue", where: `${near[0].where} and ${near[1].where}`, label,
+      detail: `red ${near[0].role} ${hex(near[0].c)} within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)}` });
+  else if (R.length && B.length)
+    notes.push(`${label}: red (${R[0].where}, ${hex(R[0].c)}) and blue (${B[0].where}, ${hex(B[0].c)}) both appear, never side by side`);
+  return { problems, notes, left, texts: m.texts.length };
+}
+
+// Finish every running animation and transition, so the colours read are
+// the ones the state settles at. An endless one can't be settled, whether it
+// is running or paused (a script may pause it off screen and play it again
+// on screen). A paused one that ends is read where it stands, then again
+// finished (finishPaused), since a script may play it later.
+async function settle(page) {
+  return page.evaluate(() => {
+    const endless = [], paused = [];
+    for (const a of document.getAnimations()) {
+      const what = a.animationName || a.transitionProperty || "an animation";
+      const t = a.effect && a.effect.getComputedTiming();
+      if (!t || t.endTime === Infinity) { endless.push(what); continue; }
+      if (a.playState === "paused") { paused.push(what); continue; }
+      try { a.finish(); } catch (_e) { endless.push(what); }
+    }
+    return { endless: [...new Set(endless)], paused: [...new Set(paused)] };
+  });
+}
+// Scroll through the view a window at a time, letting the page draw two
+// frames at each step, as a visitor scrolls, and resting REST ms at the
+// last step and again back at the top, so a handler that waits for
+// scrolling to stop acts too. The probe's own scrolls draw no frames, so a
+// script that reacts to scrolling (an IntersectionObserver, a scroll
+// listener) acts only here. What it changes isn't read: every endless
+// animation seen; every animation or transition that starts, or that a
+// script plays, reverses or speeds up, during it (one already running when
+// it begins, such as a fade on load, isn't counted); and every element of
+// the document, <html> included, whose attributes or content a script
+// changes, is reported as unread. So are the scroll positions where frames
+// stopped for more than STALL ms (the step goes on after STALL ms, so a
+// stall can't hang the check), and a page that keeps growing as it scrolls
+// (it is followed for 100 steps past its first height, then left). With
+// COLOUR_PROGRESS set, each step is printed as it is taken.
+const REST = 300;
+const STALL = 1000;
+async function visit(page, diag = false) {
+  return page.evaluate(async ({ REST, STALL, diag }) => {
+    // Two frames after each scroll, or STALL ms if frames stop coming: the
+    // scroll positions where that happened are reported, since what scripts
+    // do as a frame is drawn wasn't seen there.
+    const stalls = [];
+    const frame = () => new Promise((res) => {
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; stalls.push(Math.round(scrollY)); res(); } }, STALL);
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (!done) { done = true; clearTimeout(t); res(); } }));
+    });
+    const say = diag ? (m) => console.debug("[scroll-through] " + m) : () => {};
+    const one = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id
+      : typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/)[0] : "");
+    const label = (e) => (e.parentElement ? one(e.parentElement) + " > " : "") + one(e);
+    const rest = (ms) => new Promise((res) => setTimeout(res, ms));
+    const changed = new Map();
+    const note = (ms) => { for (const m of ms) {
+      const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (t && !changed.has(t)) changed.set(t, m.type === "attributes" ? "its " + m.attributeName : "its content");
+    } };
+    const mo = new MutationObserver(note);
+    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    const endless = new Set(), played = new Set();
+    // Each animation's state as the scroll-through begins. One that was
+    // running then (a fade on load) isn't counted; one that is new, or that
+    // starts running or changes rate or direction, is.
+    const state = (a) => a.playState + "|" + a.playbackRate;
+    const before = new Map(document.getAnimations().map((a) => [a, state(a)]));
+    const moved = (a) => !before.has(a) || (before.get(a) !== state(a) && a.playState === "running");
+    const key = (el, name) => (el && el.nodeType === 1 ? label(el) : "the page") + "\u0000" + (name || "an animation");
+    const what = (a) => key(a.effect && a.effect.target, a.animationName || a.transitionProperty);
+    // CSS animations and transitions that start and end between two looks;
+    // an event from one that already existed (a delayed fade on load
+    // reaching its start) isn't counted unless the animation moved.
+    const started = (ev) => {
+      const name = ev.animationName || ev.propertyName;
+      const own = ev.target && ev.target.getAnimations ? ev.target.getAnimations().filter((a) =>
+        (a.animationName || a.transitionProperty) === name && ((a.effect && a.effect.pseudoElement) || "") === (ev.pseudoElement || "")) : [];
+      if (own.length && own.every((a) => !moved(a))) return;
+      played.add(key(ev.target, name));
+    };
+    document.addEventListener("animationstart", started, true);
+    document.addEventListener("transitionrun", started, true);
+    const look = () => { for (const a of document.getAnimations()) {
+      const t = a.effect && a.effect.getComputedTiming();
+      if (!t || t.endTime === Infinity) endless.add(a.animationName || a.transitionProperty || "an animation");
+      else if (moved(a)) played.add(what(a));
+    } };
+    await frame();
+    const step = Math.max(1, Math.floor(innerHeight * 0.8));
+    // The page's height is read again at each step, in case it grows as it
+    // scrolls; a page that keeps growing is reported rather than followed.
+    const first = document.documentElement.scrollHeight, most = Math.ceil(first / step) + 100;
+    let steps = 0, grew = 0;
+    for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+      if (++steps > most) { grew = document.documentElement.scrollHeight; break; }
+      scrollTo({ left: 0, top: y, behavior: "instant" });
+      await frame(); look();
+      say(`step ${steps} at ${Math.round(scrollY)} of ${document.documentElement.scrollHeight} px, ${Math.round(performance.now())} ms`);
+    }
+    await rest(REST); await frame(); look();
+    scrollTo({ left: 0, top: 0, behavior: "instant" });
+    await frame(); await rest(REST); await frame(); look();
+    note(mo.takeRecords()); mo.disconnect();
+    document.removeEventListener("animationstart", started, true);
+    document.removeEventListener("transitionrun", started, true);
+    say(`done: ${steps} steps, ${stalls.length} without frames`);
+    return { endless: [...endless], played: [...played].map((k) => k.split("\u0000")), changed: [...changed].map(([e, how]) => [label(e), how]),
+      stalls, grew: grew ? [first, grew] : null };
+  }, { REST, STALL, diag });
+}
+async function finishPaused(page) {
+  return page.evaluate(() => {
+    for (const a of document.getAnimations()) if (a.playState === "paused") { try { a.finish(); } catch (_e) { /* settle() reported it */ } }
+  });
+}
+async function enter(page, state) {
+  if (state.enter === "card") {
+    const opened = await page.evaluate(() => {
+      const seg = document.querySelector("#tlBar .seg.now") || document.querySelector("#tlBar .seg");
+      if (!seg) return false;
+      seg.focus();
+      const pop = document.getElementById("tlPop");
+      return !!pop && !pop.hidden;
+    });
+    if (!opened) return "the timeline's card didn't open";
+  } else if (state.enter === "voices") {
+    // As the page's soundVoice() shows one voice, for all nine at once: its
+    // row marked sounding and its entry in the diagram at full strength.
+    const n = await page.evaluate(() => {
+      const v = document.querySelectorAll("button.voice");
+      v.forEach((b) => b.classList.add("sounding"));
+      document.querySelectorAll("#staff > g[opacity]").forEach((g) => { g.dataset.wasOpacity = g.getAttribute("opacity"); g.setAttribute("opacity", "1"); });
+      return v.length;
+    });
+    if (!n) return "the page has no voices";
+  }
+  return null;
+}
+async function leave(page) {
+  await page.evaluate(() => {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    document.querySelectorAll("button.voice.sounding").forEach((b) => b.classList.remove("sounding"));
+    document.querySelectorAll("#staff > g[data-was-opacity]").forEach((g) => { g.setAttribute("opacity", g.dataset.wasOpacity); delete g.dataset.wasOpacity; });
+  });
+}
+
+// A scroll-through that doesn't finish in time is a problem, not a hang.
+// The scroll-through has this limit and loading the page has Playwright's
+// 30 s; moving the slider, entering a state, settling and the probe have
+// none, and CI's 20-minute job limit stops them.
+// COLOUR_PROGRESS prints each view and state as it starts, and each step of
+// a scroll-through (CI sets it), so a slow one can be found.
+const STEP_MS = 120000;
+function within(promise, what) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} didn't finish in ${STEP_MS / 1000} s`)), STEP_MS); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+const progress = (msg) => { if (process.env.COLOUR_PROGRESS) console.error(`[${new Date().toISOString()}] ${msg}`); };
+async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep = false } = {}) {
+  chromium = chromium || require("playwright").chromium;
+  const browser = await chromium.launch();
+  const out = { problems: [], notes: [], left: 0, texts: 0, views: 0, measured: [] };
+  try {
+    for (const v of views) {
+      const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
+        viewport: { width: v.viewport[0], height: v.viewport[1] } });
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      if (process.env.COLOUR_PROGRESS) page.on("console", (m) => { if (m.text().startsWith("[scroll-through]")) progress("  " + m.text()); });
+      await page.goto("file://" + path.resolve(file));
+      await page.evaluate(() => document.fonts && document.fonts.ready);
+      for (const e of errors) out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail: "a script error: " + e });
+      if (v.axis !== null && v.axis !== undefined) {
+        const moved = await page.evaluate((a) => {
+          const s = document.getElementById("axisSlider");
+          if (!s) return false;
+          s.value = String(a);
+          s.dispatchEvent(new Event("input", { bubbles: true }));
+          return getComputedStyle(document.documentElement).getPropertyValue("--t").trim() === (a / 100).toFixed(3);
+        }, v.axis);
+        if (!moved) { out.problems.push({ rule: "unread", where: "#axisSlider", label: v.scheme, detail: "the axis slider is missing or didn't move" }); await ctx.close(); continue; }
+      }
+      {
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
+        progress(label);
+        let seen;
+        try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through"); }
+        catch (e) {
+          // Whether the page still answers says whether its main thread was
+          // busy. Stopped frames alone reach the limit only on a very long
+          // page (about 100 steps or more), and then the places aren't named.
+          let wait;
+          const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => { wait = setTimeout(() => r(false), 5000); })]);
+          clearTimeout(wait);
+          out.problems.push({ rule: "unread", where: "the page", label, detail: `${e.message} (the page ${answer ? "still answered" : "didn't answer within 5 s"})` });
+          await ctx.close(); continue;
+        }
+        if (seen.stalls.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
+          detail: `frames stopped for more than ${STALL / 1000} s at scroll position(s) ${[...new Set(seen.stalls)].join(", ")} px, so what scripts do there wasn't seen` });
+        if (seen.grew) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
+          detail: `the page kept growing as it scrolled (from ${seen.grew[0]} to ${seen.grew[1]} px), so it wasn't scrolled to the end` });
+        if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });
+        for (const [where, name] of seen.played)
+          out.problems.push({ rule: "unread", where, label, detail: "a script plays an animation or transition as the page scrolls: " + name });
+        for (const [where, what] of seen.changed)
+          out.problems.push({ rule: "unread", where, label, detail: `a script changes ${what} as the page scrolls` });
+      }
+      for (const s of states) {
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
+        progress(label);
+        const why = await enter(page, s);
+        if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
+        const { endless, paused } = await settle(page);
+        if (v.axis !== null && v.axis !== undefined) {
+          const still = await page.evaluate((a) => getComputedStyle(document.documentElement).getPropertyValue("--t").trim() === (a / 100).toFixed(3), v.axis);
+          if (!still) out.problems.push({ rule: "unread", where: "#axisSlider", label, detail: "the axis moved away from its position before this reading" });
+        }
+        if (endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation: " + endless.join(", ") });
+        const m = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
+        if (keep) out.measured.push({ label, ...m });
+        const j = judge(m, label);
+        out.problems.push(...j.problems); out.notes.push(...j.notes);
+        out.left += j.left; out.texts += j.texts; out.views++;
+        if (paused.length) {
+          // Read again with the paused animations finished: how they end.
+          await finishPaused(page);
+          const done = `${label}, with paused animations finished (${paused.join(", ")})`;
+          const m2 = await page.evaluate(`(${PROBE})(${JSON.stringify(s.scope)})`);
+          if (keep) out.measured.push({ label: done, ...m2 });
+          const j2 = judge(m2, done);
+          out.problems.push(...j2.problems); out.notes.push(...j2.notes);
+        }
+        await leave(page);
+      }
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  return out;
+}
+
+function report(out) {
+  // One line per rule and element (and, for unread, per kind), with how
+  // many readings (a state, a view's scroll-through, or a reading with
+  // paused animations finished) and the worst one.
+  const groups = new Map();
+  for (const p of out.problems) {
+    const k = p.rule + "\u0000" + p.where + (p.rule === "unread" ? "\u0000" + p.detail.split(":")[0] : "");
+    const g = groups.get(k) || { rule: p.rule, where: p.where, n: 0, worst: p };
+    g.n++;
+    if (p.value !== undefined && (g.worst.value === undefined || p.value < g.worst.value)) g.worst = p;
+    groups.set(k, g);
+  }
+  for (const g of groups.values())
+    console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} time${g.n === 1 ? "" : "s"}]`);
+  const notes = [...new Set(out.notes)];
+  for (const n of notes.slice(0, 6)) console.log("note: " + n);
+  if (notes.length > 6) console.log(`note: and ${notes.length - 6} more like it`);
+  console.log(`checked ${out.texts} pieces of text in ${out.views} views and states ` +
+    `(${out.left} left out as the logotype), ${groups.size} problem${groups.size === 1 ? "" : "s"}`);
+  return groups.size;
+}
+
+module.exports = { checkPage, judge, report, ratio, oklch, hue, VIEWS, STATES };
+
+if (require.main === module) {
+  const file = process.argv[2] || path.join(__dirname, "..", "index.html");
+  checkPage(file).then((out) => process.exit(report(out) ? 1 : 0), (e) => { console.error(e); process.exit(2); });
+}

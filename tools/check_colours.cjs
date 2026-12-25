@@ -82,7 +82,11 @@
  *   a script changes as the page scrolls or within 300 ms of its stopping;
  *   frames that stop for more than a second during the scroll-through, or a
  *   page that keeps growing as it scrolls; a scroll-through that doesn't
- *   finish in two minutes; the axis moving from its position before a
+ *   finish in two minutes (when the page has stopped answering, after one
+ *   more try in a fresh browser; a hang that passes on that try is printed
+ *   as "retried", and in CI as a warning, and isn't a problem; at each hang
+ *   the busiest of this check's Chromium threads go to stderr);
+ *   the axis moving from its position before a
  *   reading; an SVG animation element, or SVG drawn through use or marker;
  *   a pseudo-element at the text with a margin or a transform; a script
  *   error; a slider that doesn't move.
@@ -346,59 +350,137 @@ async function leave(page) {
   });
 }
 
-// A scroll-through that doesn't finish in time is a problem, not a hang.
+// A scroll-through that doesn't finish in time is a problem, not a hang,
+// unless the page had stopped answering and a fresh browser's second try
+// finishes (then it is printed as retried).
 // The scroll-through has this limit and loading the page has Playwright's
 // 30 s; moving the slider, entering a state, settling and the probe have
 // none, and CI's 20-minute job limit stops them.
 // COLOUR_PROGRESS prints each view and state as it starts, and each step of
 // a scroll-through (CI sets it), so a slow one can be found.
 const STEP_MS = 120000;
-function within(promise, what) {
+function within(promise, what, ms = STEP_MS) {
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} didn't finish in ${STEP_MS / 1000} s`)), STEP_MS); });
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} didn't finish in ${ms / 1000} s`)), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 const progress = (msg) => { if (process.env.COLOUR_PROGRESS) console.error(`[${new Date().toISOString()}] ${msg}`); };
-async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep = false } = {}) {
+// Opens one view: a context with its colour scheme, motion setting and
+// viewport, the page loaded, and the axis moved. Returns the context and
+// page, or null when the axis slider is missing (the problem is recorded).
+async function openView(browser, v, file, out, since = null) {
+  const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
+    viewport: { width: v.viewport[0], height: v.viewport[1] } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  if (process.env.COLOUR_PROGRESS) page.on("console", (m) => { if (m.text().startsWith("[scroll-through]")) progress("  " + m.text()); });
+  await page.goto("file://" + path.resolve(file));
+  await page.evaluate(() => document.fonts && document.fonts.ready);
+  for (const e of errors) {
+    const detail = "a script error: " + e;
+    // On a second try, an error this view's first try already recorded isn't recorded again.
+    if (since !== null && out.problems.slice(since).some((p) => p.label === v.scheme && p.detail === detail)) continue;
+    out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail });
+  }
+  if (v.axis !== null && v.axis !== undefined) {
+    const moved = await page.evaluate((a) => {
+      const s = document.getElementById("axisSlider");
+      if (!s) return false;
+      s.value = String(a);
+      s.dispatchEvent(new Event("input", { bubbles: true }));
+      return getComputedStyle(document.documentElement).getPropertyValue("--t").trim() === (a / 100).toFixed(3);
+    }, v.axis);
+    if (!moved) { out.problems.push({ rule: "unread", where: "#axisSlider", label: v.scheme, detail: "the axis slider is missing or didn't move" }); await ctx.close(); return null; }
+  }
+  return { ctx, page };
+}
+
+// Which Chromium threads use the CPU, over two seconds (Linux only; empty
+// elsewhere). Printed when a page stops answering, so the cause of a hang
+// can be found: a busy renderer main thread is a page or layout problem,
+// an idle one is waiting on something else.
+async function busyThreads() {
+  const read = () => {
+    const out = {};
+    let pids = [];
+    try { pids = fs.readdirSync("/proc").filter((d) => /^\d+$/.test(d)); } catch (_e) { return out; }
+    // Only this process's descendants: other Chromium on the machine isn't ours.
+    const parent = {};
+    for (const d of pids) {
+      try { const st = fs.readFileSync(`/proc/${d}/stat`, "utf8"); parent[d] = st.slice(st.lastIndexOf(")") + 2).split(" ")[1]; } catch (_e) { /* gone */ }
+    }
+    const ours = (d) => { for (let i = 0; d && i < 64; i++, d = parent[d]) if (d === String(process.pid)) return true; return false; };
+    for (const d of pids) {
+      if (!ours(parent[d])) continue;
+      let cmd = "";
+      try { cmd = fs.readFileSync(`/proc/${d}/cmdline`, "utf8"); } catch (_e) { continue; }
+      if (!/chrom|headless_shell/.test(cmd)) continue;
+      const type = (cmd.match(/--type=([a-z-]+)/) || [null, "browser"])[1];
+      let tasks = [];
+      try { tasks = fs.readdirSync(`/proc/${d}/task`); } catch (_e) { continue; }
+      for (const t of tasks) {
+        try {
+          const st = fs.readFileSync(`/proc/${d}/task/${t}/stat`, "utf8");
+          const f = st.slice(st.lastIndexOf(")") + 2).split(" ");
+          out[`${d}/${t}`] = { type, name: st.slice(st.indexOf("(") + 1, st.lastIndexOf(")")), t: +f[11] + +f[12] };
+        } catch (_e) { /* gone */ }
+      }
+    }
+    return out;
+  };
+  const a = read();
+  await new Promise((r) => setTimeout(r, 2000));
+  const b = read();
+  return Object.entries(b).map(([k, x]) => ({ ...x, pct: Math.round((x.t - ((a[k] && a[k].t) || 0)) / 2) }))
+    .filter((x) => x.pct > 0).sort((x, y) => y.pct - x.pct).slice(0, 5)
+    .map((x) => `${x.type} "${x.name}" ${x.pct}%`).join(", ");
+}
+
+async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep = false, stepMs = STEP_MS } = {}) {
   chromium = chromium || require("playwright").chromium;
-  const browser = await chromium.launch();
-  const out = { problems: [], notes: [], left: 0, texts: 0, views: 0, measured: [] };
+  let browser = await chromium.launch();
+  const out = { problems: [], notes: [], retried: [], left: 0, texts: 0, views: 0, measured: [] };
   try {
     for (const v of views) {
-      const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
-        viewport: { width: v.viewport[0], height: v.viewport[1] } });
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      if (process.env.COLOUR_PROGRESS) page.on("console", (m) => { if (m.text().startsWith("[scroll-through]")) progress("  " + m.text()); });
-      await page.goto("file://" + path.resolve(file));
-      await page.evaluate(() => document.fonts && document.fonts.ready);
-      for (const e of errors) out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail: "a script error: " + e });
-      if (v.axis !== null && v.axis !== undefined) {
-        const moved = await page.evaluate((a) => {
-          const s = document.getElementById("axisSlider");
-          if (!s) return false;
-          s.value = String(a);
-          s.dispatchEvent(new Event("input", { bubbles: true }));
-          return getComputedStyle(document.documentElement).getPropertyValue("--t").trim() === (a / 100).toFixed(3);
-        }, v.axis);
-        if (!moved) { out.problems.push({ rule: "unread", where: "#axisSlider", label: v.scheme, detail: "the axis slider is missing or didn't move" }); await ctx.close(); continue; }
-      }
+      const first = out.problems.length;
+      let opened = await openView(browser, v, file, out);
+      if (!opened) continue;
+      let { ctx, page } = opened;
       {
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
         progress(label);
-        let seen;
-        try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through"); }
-        catch (e) {
-          // Whether the page still answers says whether its main thread was
-          // busy. Stopped frames alone reach the limit only on a very long
-          // page (about 100 steps or more), and then the places aren't named.
-          let wait;
-          const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => { wait = setTimeout(() => r(false), 5000); })]);
-          clearTimeout(wait);
-          out.problems.push({ rule: "unread", where: "the page", label, detail: `${e.message} (the page ${answer ? "still answered" : "didn't answer within 5 s"})` });
-          await ctx.close(); continue;
+        let seen = null;
+        for (let attempt = 1; ; attempt++) {
+          try { seen = await within(visit(page, !!process.env.COLOUR_PROGRESS), "the scroll-through", stepMs); break; }
+          catch (e) {
+            // Whether the page still answers says whether its main thread was
+            // busy. Stopped frames alone reach the limit only on a very long
+            // page (about 100 steps or more), and then the places aren't named.
+            let wait;
+            const answer = await Promise.race([page.evaluate(() => true).catch(() => false), new Promise((r) => { wait = setTimeout(() => r(false), 5000); })]);
+            clearTimeout(wait);
+            if (!answer) console.error(`[${label}] the page stopped answering; busiest Chromium threads: ${(await busyThreads()) || "none found"}`);
+            await ctx.close().catch(() => {});
+            if (!answer && attempt === 1) {
+              // In CI the page has stopped answering here at random, in a
+              // view that passes on every other run of the same code. One
+              // more try, in a fresh browser; the first hang is reported
+              // whatever happens.
+              out.retried.push(`${label}: ${e.message}, and the page didn't answer within 5 s; it was tried again in a fresh browser`);
+              await browser.close().catch(() => {});
+              browser = await chromium.launch();
+              opened = await openView(browser, v, file, out, first);
+              if (!opened) break;
+              ({ ctx, page } = opened);
+              continue;
+            }
+            out.problems.push({ rule: "unread", where: "the page", label,
+              detail: `${e.message} (the page ${answer ? "still answered" : "didn't answer within 5 s"}${attempt > 1 ? ", on its second try in a fresh browser" : ""})` });
+            break;
+          }
         }
+        if (!seen) { if (opened) await ctx.close().catch(() => {}); continue; }
         if (seen.stalls.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
           detail: `frames stopped for more than ${STALL / 1000} s at scroll position(s) ${[...new Set(seen.stalls)].join(", ")} px, so what scripts do there wasn't seen` });
         if (seen.grew) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label,
@@ -458,6 +540,10 @@ function report(out) {
   }
   for (const g of groups.values())
     console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} time${g.n === 1 ? "" : "s"}]`);
+  for (const r of out.retried || []) {
+    console.log("retried: " + r);
+    if (process.env.GITHUB_ACTIONS) console.log("::warning title=Colour check retried a view::" + r.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A"));
+  }
   const notes = [...new Set(out.notes)];
   for (const n of notes.slice(0, 6)) console.log("note: " + n);
   if (notes.length > 6) console.log(`note: and ${notes.length - 6} more like it`);

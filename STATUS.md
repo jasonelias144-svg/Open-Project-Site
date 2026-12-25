@@ -122,15 +122,31 @@ words:
 
 ## Noticed
 
-- The colour check stalled in CI twice and never here. At `c029450` the
-  whole step hung for about 20 minutes, with no progress lines to say
-  where. At `cdb04c2` one view (light mode, reduced motion, 390×844, axis
-  at ∞) didn't finish in 120 s, while the other 23 took about 1.5 s each.
-  Its cause isn't known. Since `4e17520` a step goes on after 1 s without
-  frames, and since `1e6b3b4` the report names where; on a timeout it says
-  whether the page still answered, so the next one will say more. The page
-  also lays out 2 to 3% taller in CI than here, so a view can take one more
-  step there.
+- The colour check reads script errors only right after the page loads, so
+  one thrown later, by a scroll handler, a timer or a state, passes
+  unreported, though its header counts "a script error" as a problem. Found
+  by #11's second review; it was already so on main. For a follow-up.
+- The colour check has hung in CI three times, in the nine real runs from
+  `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
+  `c029450` nothing shows where. There the whole step hung for about 20
+  minutes, with no progress lines and no time limit. At `cdb04c2` one view (light mode, reduced
+  motion, 390×844, axis at ∞) didn't finish in 120 s, while the other 23
+  took about 1.5 s each. In #9's first run, both reduced-motion phone views
+  at ∞ (light and dark) stopped at the same step, about 10,125 px down, and
+  the page didn't answer; #9's re-run passed. An experiment (#10, closed)
+  then ran in CI 23 times without a hang: 8 runs of those two views alone,
+  10 of the whole check, and 5 of the whole check after the tests, as in
+  the real job. No script in the page reacts to scrolling, loops or loads
+  anything from the network (the timeline is sticky and the grain overlay
+  fixed, which is only CSS). Its cause isn't known. So when a scroll-through
+  fails (a time-out, or anything else) and the page has stopped answering,
+  the view is tried once more
+  in a fresh browser: a hang that passes then is printed as "retried" (in
+  CI also as a warning), and a second hang is a problem. At each hang the
+  busiest of the check's own Chromium threads go to stderr, to help find
+  the cause. Since `4e17520` a step also goes on after 1 s without frames,
+  and since `1e6b3b4` the report names where. The page lays out 2 to 3%
+  taller in CI than here, so a view can take one more step there.
 
 - Before the page goes live: its colophon names fonts it doesn't load
   (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
@@ -142,6 +158,10 @@ words:
 
 ## Log
 
+- 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
+  fails and the page has stopped answering, the view is tried once more in
+  a fresh browser (#11); a pass then is printed as "retried" and, in CI, as
+  a warning.
 - 2026-12-25 UTC · Claude (AI): the colour check merged (#8, `8a07624`);
   STATUS took the eleventh review's notes.
 - 2026-12-24 UTC · Claude (AI): the colour check joined CI

@@ -350,7 +350,9 @@ async function leave(page) {
   });
 }
 
-// A scroll-through that doesn't finish in time is a problem, not a hang.
+// A scroll-through that doesn't finish in time is a problem, not a hang,
+// unless the page had stopped answering and a fresh browser's second try
+// finishes (then it is printed as retried).
 // The scroll-through has this limit and loading the page has Playwright's
 // 30 s; moving the slider, entering a state, settling and the probe have
 // none, and CI's 20-minute job limit stops them.
@@ -366,7 +368,7 @@ const progress = (msg) => { if (process.env.COLOUR_PROGRESS) console.error(`[${n
 // Opens one view: a context with its colour scheme, motion setting and
 // viewport, the page loaded, and the axis moved. Returns the context and
 // page, or null when the axis slider is missing (the problem is recorded).
-async function openView(browser, v, file, out, again = false) {
+async function openView(browser, v, file, out, since = null) {
   const ctx = await browser.newContext({ colorScheme: v.scheme, reducedMotion: v.motion || "no-preference",
     viewport: { width: v.viewport[0], height: v.viewport[1] } });
   const page = await ctx.newPage();
@@ -377,8 +379,8 @@ async function openView(browser, v, file, out, again = false) {
   await page.evaluate(() => document.fonts && document.fonts.ready);
   for (const e of errors) {
     const detail = "a script error: " + e;
-    // On a second try, an error already recorded for this view isn't recorded again.
-    if (again && out.problems.some((p) => p.label === v.scheme && p.detail === detail)) continue;
+    // On a second try, an error this view's first try already recorded isn't recorded again.
+    if (since !== null && out.problems.slice(since).some((p) => p.label === v.scheme && p.detail === detail)) continue;
     out.problems.push({ rule: "unread", where: "the page", label: v.scheme, detail });
   }
   if (v.axis !== null && v.axis !== undefined) {
@@ -441,6 +443,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
   const out = { problems: [], notes: [], retried: [], left: 0, texts: 0, views: 0, measured: [] };
   try {
     for (const v of views) {
+      const first = out.problems.length;
       let opened = await openView(browser, v, file, out);
       if (!opened) continue;
       let { ctx, page } = opened;
@@ -467,7 +470,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
               out.retried.push(`${label}: ${e.message}, and the page didn't answer within 5 s; it was tried again in a fresh browser`);
               await browser.close().catch(() => {});
               browser = await chromium.launch();
-              opened = await openView(browser, v, file, out, true);
+              opened = await openView(browser, v, file, out, first);
               if (!opened) break;
               ({ ctx, page } = opened);
               continue;
@@ -539,7 +542,7 @@ function report(out) {
     console.log(`${g.rule}: ${g.where}: ${g.worst.detail} [${g.worst.label}; ${g.n} time${g.n === 1 ? "" : "s"}]`);
   for (const r of out.retried || []) {
     console.log("retried: " + r);
-    if (process.env.GITHUB_ACTIONS) console.log("::warning title=Colour check retried a view::" + r);
+    if (process.env.GITHUB_ACTIONS) console.log("::warning title=Colour check retried a view::" + r.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A"));
   }
   const notes = [...new Set(out.notes)];
   for (const n of notes.slice(0, 6)) console.log("note: " + n);

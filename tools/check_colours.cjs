@@ -90,14 +90,14 @@
  *   a script changes as the page scrolls or within 300 ms of its stopping;
  *   frames that stop for more than a second during the scroll-through, or a
  *   page that keeps growing as it scrolls; a scroll-through that doesn't
- *   finish in two minutes (when the page has stopped answering, after one
- *   more try in a fresh browser; a hang that passes on that try is printed
- *   as "retried", and in CI as a warning, and isn't a problem; at each hang
- *   the busiest of this check's Chromium threads go to stderr);
- *   the axis moving from its position before a
+ *   finish in two minutes, or that fails any other way (when the page has
+ *   stopped answering, after one more try in a fresh browser; a hang that
+ *   passes on that try is printed as "retried", and in CI as a warning, and
+ *   isn't a problem; at each hang the busiest of this check's Chromium
+ *   threads go to stderr); the axis moving from its position before a
  *   reading; an SVG animation element, or SVG drawn through use or marker;
  *   a pseudo-element at the text with a margin or a transform; a script
- *   error; a slider that doesn't move.
+ *   error as the page loads; a slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); colours partway
@@ -114,9 +114,11 @@
  * style sheets) or to properties that aren't attributes (a checkbox's
  * checked state, an input's value) rather than to elements' attributes or
  * content, and anything a script does more than 300 ms after scrolling
- * stops; and a script that hangs as the slider moves or in one of the
- * three states, which only CI's 20-minute job limit stops (the
- * scroll-through has its own limit, and loading the page Playwright's).
+ * stops; a script error thrown after the page has loaded (by a scroll
+ * handler, a timer or a state); and a script that hangs as the slider
+ * moves or in one of the three states, which only CI's 20-minute job limit
+ * stops (the scroll-through has its own limit, and loading the page
+ * Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
  *

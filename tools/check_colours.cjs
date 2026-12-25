@@ -318,6 +318,15 @@ async function leave(page) {
   });
 }
 
+// A step that doesn't finish in time is a problem, not a hang. COLOUR_PROGRESS
+// prints each step as it starts (CI sets it), so a slow one can be found.
+const STEP_MS = 120000;
+function within(promise, what) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} didn't finish in ${STEP_MS / 1000} s`)), STEP_MS); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+const progress = (msg) => { if (process.env.COLOUR_PROGRESS) console.error(`[${new Date().toISOString()}] ${msg}`); };
 async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep = false } = {}) {
   chromium = chromium || require("playwright").chromium;
   const browser = await chromium.launch();
@@ -344,7 +353,10 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
       }
       {
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
-        const seen = await visit(page);
+        progress(label);
+        let seen;
+        try { seen = await within(visit(page), "the scroll-through"); }
+        catch (e) { out.problems.push({ rule: "unread", where: "the page", label, detail: e.message }); await ctx.close(); continue; }
         if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page, as it scrolls", label, detail: "an endless animation: " + seen.endless.join(", ") });
         for (const [where, name] of seen.played)
           out.problems.push({ rule: "unread", where, label, detail: "a script plays an animation or transition as the page scrolls: " + name });
@@ -353,6 +365,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
       }
       for (const s of states) {
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
+        progress(label);
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }
         const { endless, paused } = await settle(page);

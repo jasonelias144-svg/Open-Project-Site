@@ -518,6 +518,15 @@
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
   const blocks = new Map();
+  const MATHML = "http://www.w3.org/1998/Math/MathML";
+  function partOfLine(e) {
+    if (/^(inline|contents)/.test(getComputedStyle(e).display)) return true;
+    if (e.namespaceURI === MATHML) return true;
+    if (e instanceof SVGElement && !(e instanceof SVGSVGElement)) return true;
+    const pd = getComputedStyle(e.parentElement);
+    if (/^inline-(flex|grid)$/.test(pd.display)) return true;
+    return /^(flex|inline-flex)$/.test(pd.display) && /^row/.test(pd.flexDirection);
+  }
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
   for (const el of elements) {
@@ -562,8 +571,12 @@
     // Its first line in page coordinates and the block it sits in, so two
     // pieces of text can be told to share a line (a red symbol and a blue
     // one in one formula).
+    // The line context is the nearest ancestor that isn't part of a line:
+    // inline elements are, and so are the parts of a MathML formula, the
+    // pieces of one SVG drawing, the items of an inline flex or grid, and
+    // the items of a flex row (all of which the browser treats as blocks).
     let blk = el;
-    while (blk.parentElement && /^(inline|contents)/.test(getComputedStyle(blk).display)) blk = blk.parentElement;
+    while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
     if (!blocks.has(blk)) blocks.set(blk, blocks.size + 1);
     out.texts.push({
       where, text: own.slice(0, 60), fg, pairs,

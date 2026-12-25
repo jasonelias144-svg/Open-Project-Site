@@ -111,8 +111,8 @@ words:
 
 - The colour check reads script errors only right after the page loads, so
   one thrown later, by a scroll handler, a timer or a state, passes
-  unreported, though its header counts "a script error" as a problem. Found
-  by #11's second review; it was already so on main. For a follow-up.
+  unreported; its header lists that among what it can't see. Found by #11's
+  second review; it was already so on main. For a follow-up.
 - The colour check has hung in CI three times, in the nine real runs from
   `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
   `c029450` nothing shows where. There the whole step hung for about 20

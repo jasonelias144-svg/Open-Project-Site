@@ -102,7 +102,37 @@ test("red and blue text in one line on a light ground is a problem, even in code
   assert.ok(line.problems[0].detail.endsWith("in one line on a light ground"), line.problems[0].detail);
   const dark = await checkPage(page(`<div style="background:#16181d;color:#e6e6e6;padding:8px">${formula.replace(/#a3201a/, "#ff6b6b").replace(/#1d3fa6/, "#7aa2ff")}</div>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(dark), []);
-  assert.ok(dark.notes.some((n) => n.includes("in one line on a dark ground")), JSON.stringify(dark.notes));
+  assert.ok(dark.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(dark.notes));
+});
+test("one line is a line as the page draws it: an inline flex, MathML, one SVG drawing, a flex row", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const cases = {
+    "an inline flex in code": `<p><code style="display:inline-flex;gap:.25em"><span style="color:${R}">0</span><span>·</span><span style="color:${B}">∞</span></code></p>`,
+    "MathML": `<p><math><mi style="color:${R}">x</mi><mo>+</mo><mi style="color:${B}">y</mi></math></p>`,
+    "one SVG drawing": `<svg width="200" height="40"><text x="10" y="25" fill="${R}">0</text><text x="40" y="25" fill="${B}">∞</text></svg>`,
+    "a flex row of code": `<div style="display:flex;gap:8px"><code style="color:${R}">0</code><code style="color:${B}">∞</code></div>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
+  }
+});
+test("not one line: the same block on two lines, or two blocks side by side at one height", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const wrapped = await checkPage(page(`<p style="width:4em"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(wrapped), []);
+  assert.ok(wrapped.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(wrapped.notes));
+  const columns = await checkPage(page(`<div style="display:grid;grid-template-columns:1fr 1fr"><p><code style="color:${R}">a</code></p><p><code style="color:${B}">b</code></p></div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(columns), []);
+  assert.ok(columns.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(columns.notes));
+});
+test("a light ground starts at OKLCH lightness 0.85: stone-300 is light, silver isn't", async () => {
+  const on = (bg) => page(`<p style="background:${bg};padding:6px"><code><span style="color:#8f1c17">0</span> · <span style="color:#1a3796">∞</span></code></p>`);
+  const stone = await checkPage(on("#d6d3d1"), { views: VIEWS, states: STATES });
+  assert.ok(rules(stone).includes("red and blue text"), JSON.stringify(stone.problems));
+  const silver = await checkPage(on("#c0c0c0"), { views: VIEWS, states: STATES });
+  assert.ok(!rules(silver).includes("red and blue text"), JSON.stringify(silver.problems));
+  assert.ok(silver.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(silver.notes));
 });
 test("red painted beside blue is a note for the eye, not a problem; far apart, a note too", async () => {
   const pair = (gapPx) => `<div style="display:flex;gap:${gapPx}px"><div style="width:60px;height:40px;background:#b3261e"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`;

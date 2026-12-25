@@ -53,16 +53,22 @@
  *   had a red symbol and a blue symbol on a white background. That was all.
  *   Also, not set in stone, just a general idea. Red, white, and blue should
  *   be able to co-exist on the same page without drawing attention to that
- *   particular combination." So:
+ *   particular combination." He agreed to Muse's suggestion: keep that
+ *   case, and note the rest for the eye. So:
  *   - red text (OKLCH hue from 345° through 40°) and blue text (hue 220° to
  *     280°), counting text with chroma of at least 0.04, in one line on a
  *     light ground (OKLCH lightness at least 0.85 behind either) is a
- *     problem, in code too. "One line" is the same block, with their first
- *     lines overlapping by at least half the shorter one's height;
- *   - in one line on a dark ground, or both in a view but never in one line,
- *     they are a note;
+ *     problem, in code too. "One line" means the same line context, with
+ *     their first lines overlapping by at least half the shorter one's
+ *     height. The line context is the nearest ancestor that isn't part of a
+ *     line; inline elements are part of one, and so are the parts of a
+ *     MathML formula, the pieces of one SVG drawing, the items of an inline
+ *     flex or grid, and the items of a flex row;
+ *   - in one line on a ground that isn't light, or both in a view but never
+ *     in one line, they are a note. Text in separate blocks side by side
+ *     (grid cells, columns) at the same height counts as apart;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
- *     clearly blue one is a note "for the eye", not a problem: he asked that
+ *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
  *     and changed if anything jumps out. Paints shown at less than half
  *     opacity aren't counted, and a box that stays on screen as the page
@@ -115,7 +121,10 @@
  * checked state, an input's value) rather than to elements' attributes or
  * content, and anything a script does more than 300 ms after scrolling
  * stops; a script error thrown after the page has loaded (by a scroll
- * handler, a timer or a state); and a script that hangs as the slider
+ * handler, a timer or a state); where text inside an inner scroller sits
+ * on the page (each piece is placed as it was scrolled into view, so two
+ * lines far apart in one scroller can seem to share a line: a false
+ * problem, never a silent pass); and a script that hangs as the slider
  * moves or in one of the three states, which only CI's 20-minute job limit
  * stops (the scroll-through has its own limit, and loading the page
  * Playwright's).
@@ -212,7 +221,7 @@ function judge(m, label) {
     problems.push({ rule: "red and blue text", where: `${line[0].where} and ${line[1].where}`, label,
       detail: `${both(line[0], line[1])} in one line on a light ground` });
   else if (dark)
-    notes.push(`${label}: ${both(dark[0], dark[1])} in one line on a dark ground; for the eye`);
+    notes.push(`${label}: ${both(dark[0], dark[1])} in one line on a ground that isn't light; for the eye`);
   else if (reds.length && blues.length)
     notes.push(`${label}: ${both(reds[0], blues[0])} both appear, never in one line`);
   const R = [], B = [];

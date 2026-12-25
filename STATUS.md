@@ -148,7 +148,11 @@ words:
 - 2026-12-25 UTC · Claude (AI): the colour check follows the founder's
   confirmed words on red and blue (see "Settled"): red and blue text in one
   line on a light ground fails; red beside blue, and red and blue text apart,
-  are notes for the eye. `AGENTS.md` takes his words.
+  are notes for the eye. "One line" follows the line as the page draws it,
+  through inline flex and grid formulas, MathML, SVG and display: contents
+  wrappers; short labels side by side in a flex row or grid count as one
+  line, and columns or cards of more than one line count as apart (the
+  check's header lists the cases). `AGENTS.md` takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
   fails and the page has stopped answering, the view is tried once more in
   a fresh browser (#11); a pass then is printed as "retried" and, in CI, as

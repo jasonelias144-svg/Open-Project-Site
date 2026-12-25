@@ -117,22 +117,48 @@ test("one line is a line as the page draws it: an inline flex, MathML, one SVG d
     assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
   }
 });
-test("not one line: the same block on two lines, or two blocks side by side at one height", async () => {
+test("one line through wrappers and boxes: display: contents, tiles in an inline flex, a block in an inline-block, an inline grid, a grid row of labels, a raised exponent", async () => {
   const R = "#a3201a", B = "#1d3fa6";
-  const wrapped = await checkPage(page(`<p style="width:4em"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(wrapped), []);
-  assert.ok(wrapped.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(wrapped.notes));
-  const columns = await checkPage(page(`<div style="display:grid;grid-template-columns:1fr 1fr"><p><code style="color:${R}">a</code></p><p><code style="color:${B}">b</code></p></div>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(columns), []);
-  assert.ok(columns.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(columns.notes));
+  const cases = {
+    "contents wrappers in an inline flex": `<p><code style="display:inline-flex;gap:.25em"><span style="display:contents"><span style="color:${R}">0</span></span><span>·</span><span style="display:contents"><span style="color:${B}">∞</span></span></code></p>`,
+    "a contents wrapper around a flex row's items": `<div style="display:flex;gap:8px"><span style="display:contents"><code style="color:${R}">0</code><code style="color:${B}">∞</code></span></div>`,
+    "grid tiles in an inline flex": `<p><code style="display:inline-flex;gap:4px"><span style="display:grid;place-items:center;color:${R}">0</span><span style="display:grid;place-items:center;color:${B}">∞</span></code></p>`,
+    "a block inside an inline-block": `<p><code><span style="display:inline-block"><span style="display:block;color:${R}">0</span></span> · <span style="color:${B}">∞</span></code></p>`,
+    "an inline grid": `<p><code style="display:inline-grid;grid-auto-flow:column;gap:4px"><span style="color:${R}">0</span><span style="color:${B}">∞</span></code></p>`,
+    "a grid row of short labels": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px"><code style="color:${R}">0</code><code style="color:${B}">∞</code></div>`,
+    "a raised exponent": `<p><code><span style="color:${R}">x</span><span style="color:${B};vertical-align:.3em">2</span></code></p>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
+  }
 });
-test("a light ground starts at OKLCH lightness 0.85: stone-300 is light, silver isn't", async () => {
+test("not one line: one block on two lines (also set tight), columns or cards of more than one line, or floats side by side", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const apart = (out) => rules(out).length === 0 && out.notes.some((n) => n.endsWith("both appear, never in one line"));
+  const cases = {
+    "one block on two lines": `<p style="width:4em"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
+    "two lines set tight": `<p style="width:4em;line-height:.8"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
+    "grid columns of more than one line": `<div style="display:grid;grid-template-columns:8em 8em;gap:16px"><p><code style="color:${R}">red</code> and more words that run on to a second line</p><p><code style="color:${B}">blue</code> and more words that run on to a second line</p></div>`,
+    "a flex row of cards": `<div style="display:flex;gap:16px"><div style="width:8em"><code style="color:${R}">red</code> and more words that run on to a second line</div><div style="width:8em"><code style="color:${B}">blue</code> and more words that run on to a second line</div></div>`,
+    "floats side by side": `<div><p style="float:left;margin:0 16px 0 0"><code style="color:${R}">a</code></p><p style="float:left;margin:0"><code style="color:${B}">b</code></p></div>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(apart(out), name + ": " + JSON.stringify([out.problems, out.notes]));
+  }
+});
+test("light behind either text is enough: red on white beside blue on a dark chip, in one line, is a problem", async () => {
+  const out = await checkPage(page(`<p><code><span style="color:#a3201a">0</span> · <span style="color:#7aa2ff;background:#16181d;padding:0 2px">∞</span></code></p>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(out).includes("red and blue text"), JSON.stringify(out.problems));
+});
+test("a light ground starts at OKLCH lightness 0.85: #cecece (0.851) is light, #cdcdcd (0.848) isn't", async () => {
   const on = (bg) => page(`<p style="background:${bg};padding:6px"><code><span style="color:#8f1c17">0</span> · <span style="color:#1a3796">∞</span></code></p>`);
-  const stone = await checkPage(on("#d6d3d1"), { views: VIEWS, states: STATES });
-  assert.ok(rules(stone).includes("red and blue text"), JSON.stringify(stone.problems));
-  const silver = await checkPage(on("#c0c0c0"), { views: VIEWS, states: STATES });
-  assert.ok(!rules(silver).includes("red and blue text"), JSON.stringify(silver.problems));
-  assert.ok(silver.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(silver.notes));
+  const light = await checkPage(on("#cecece"), { views: VIEWS, states: STATES });
+  assert.ok(rules(light).includes("red and blue text"), JSON.stringify(light.problems));
+  const notLight = await checkPage(on("#cdcdcd"), { views: VIEWS, states: STATES });
+  assert.ok(!rules(notLight).includes("red and blue text"), JSON.stringify(notLight.problems));
+  assert.ok(notLight.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(notLight.notes));
 });
 test("red painted beside blue is a note for the eye, not a problem; far apart, a note too", async () => {
   const pair = (gapPx) => `<div style="display:flex;gap:${gapPx}px"><div style="width:60px;height:40px;background:#b3261e"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`;

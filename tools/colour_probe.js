@@ -519,13 +519,44 @@
   //    window.
   const blocks = new Map();
   const MATHML = "http://www.w3.org/1998/Math/MathML";
+  // The box an element is laid out in: its parent, or past display: contents.
+  function layoutParent(e) {
+    let p = e.parentElement;
+    while (p && p.parentElement && getComputedStyle(p).display === "contents") p = p.parentElement;
+    return p;
+  }
+  // Whether a box draws one line: every line fragment of its text overlaps
+  // the first by at least half the shorter one's height.
+  function drawsOneLine(e) {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let first = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        if (!first) { first = r; continue; }
+        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
+        if (overlap < 0.5 * Math.min(first.height, r.height)) return false;
+      }
+    }
+    return true;
+  }
   function partOfLine(e) {
     if (/^(inline|contents)/.test(getComputedStyle(e).display)) return true;
     if (e.namespaceURI === MATHML) return true;
     if (e instanceof SVGElement && !(e instanceof SVGSVGElement)) return true;
-    const pd = getComputedStyle(e.parentElement);
-    if (/^inline-(flex|grid)$/.test(pd.display)) return true;
-    return /^(flex|inline-flex)$/.test(pd.display) && /^row/.test(pd.flexDirection);
+    const p = layoutParent(e);
+    if (!p) return false;
+    const pd = getComputedStyle(p);
+    // (The items of an inline flex or grid need no clause here: the walk
+    // below goes on from any inline-level box a block sits in.)
+    // The items of a flex row or of a grid are part of the line they sit in
+    // when each draws one line itself (a formula of tiles, a row of labels),
+    // but not when they hold more (page columns, cards).
+    if ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") return drawsOneLine(e);
+    return false;
   }
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
@@ -574,9 +605,19 @@
     // The line context is the nearest ancestor that isn't part of a line:
     // inline elements are, and so are the parts of a MathML formula, the
     // pieces of one SVG drawing, the items of an inline flex or grid, and
-    // the items of a flex row (all of which the browser treats as blocks).
+    // the items of a flex row or a grid that each draw one line (all of
+    // which the browser treats as blocks). A block inside an inline-level
+    // box (an inline-block, an inline flex or grid) is still on the line
+    // that box sits in, so the walk goes on from that box.
     let blk = el;
-    while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
+    for (;;) {
+      while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
+      let up = null;
+      for (let a = blk.parentElement; a && a !== document.body; a = a.parentElement)
+        if (/^inline/.test(getComputedStyle(a).display)) { up = a; break; }
+      if (!up) break;
+      blk = up;
+    }
     if (!blocks.has(blk)) blocks.set(blk, blocks.size + 1);
     out.texts.push({
       where, text: own.slice(0, 60), fg, pairs,

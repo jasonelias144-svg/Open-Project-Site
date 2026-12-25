@@ -63,10 +63,16 @@
  *     height. The line context is the nearest ancestor that isn't part of a
  *     line; inline elements are part of one, and so are the parts of a
  *     MathML formula, the pieces of one SVG drawing, the items of an inline
- *     flex or grid, and the items of a flex row;
+ *     flex or grid, and the items of a flex row or a grid that each draw one
+ *     line (a formula of tiles, a row of labels). Display: contents wrappers
+ *     are looked through, and a block inside an inline-level box (an
+ *     inline-block, an inline flex or grid) is on the line that box sits in;
  *   - in one line on a ground that isn't light, or both in a view but never
- *     in one line, they are a note. Text in separate blocks side by side
- *     (grid cells, columns) at the same height counts as apart;
+ *     in one line, they are a note. Flex and grid items that hold more than
+ *     one line (page columns, cards), floats, table cells, and stacked parts
+ *     such as a fraction's numerator and denominator count as apart. Short
+ *     labels set side by side in a flex row or grid count as one line, so
+ *     red and blue ones there are a problem;
  *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
  *     clearly blue one is a note for the eye, not a problem: he asked that
  *     proximity not be quantified, and that the built page be judged by eye
@@ -124,10 +130,11 @@
  * handler, a timer or a state); where text inside an inner scroller sits
  * on the page (each piece is placed as it was scrolled into view, so two
  * lines far apart in one scroller can seem to share a line: a false
- * problem, never a silent pass); and a script that hangs as the slider
- * moves or in one of the three states, which only CI's 20-minute job limit
- * stops (the scroll-through has its own limit, and loading the page
- * Playwright's).
+ * problem, never a silent pass); text inside a shadow root, which is
+ * neither read for contrast nor for red and blue; and a script that hangs
+ * as the slider moves or in one of the three states, which only CI's
+ * 20-minute job limit stops (the scroll-through has its own limit, and
+ * loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
  *

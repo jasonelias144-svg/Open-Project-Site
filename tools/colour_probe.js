@@ -15,9 +15,12 @@
   const hit = document.createElement("style");
   // elementsFromPoint skips elements a click passes through; while measuring,
   // every element takes clicks, so every painted layer is found.
-  hit.textContent = "*{pointer-events:auto !important}";
+  hit.textContent = "*,::before,::after{pointer-events:auto !important}";
   document.head.appendChild(hit);
   const MEDIA = new Set(["CANVAS", "IMG", "VIDEO", "IFRAME", "OBJECT", "EMBED", "PICTURE"]);
+  // An HTML media element, or an SVG image (whose tag name is "image").
+  const isMedia = (e) => MEDIA.has(e.tagName) || e instanceof SVGImageElement;
+  const masked = (cs) => [cs.maskImage, cs.webkitMaskImage].some((v) => v && v !== "none");
   const OTHER_FUNCTIONS = /\b(?:oklch|oklab|lab|lch|hsla?|hwb|color-mix|light-dark|device-cmyk)\(|\bcolor\((?!srgb\s)/;
 
   function parse(c) {
@@ -195,7 +198,7 @@
     const bc = parse(cs.backgroundColor);
     if (bc && (bc.unparsed || bc[3] > 0)) return true;
     if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
-    if (MEDIA.has(e.tagName)) return true;
+    if (isMedia(e)) return true;
     if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
       return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
     const ring = borderWidths(cs);
@@ -208,7 +211,7 @@
     const bc = parse(cs.backgroundColor);
     if (bc && (bc.unparsed || bc[3] > 0)) return true;
     if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
-    if (MEDIA.has(e.tagName)) return true;
+    if (isMedia(e)) return true;
     if (e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement))
       return (cs.fill && cs.fill !== "none") || (cs.stroke && cs.stroke !== "none");
     return false;
@@ -258,7 +261,8 @@
       const cs = getComputedStyle(e);
       if (cs.mixBlendMode && cs.mixBlendMode !== "normal") return { unknown: "a blend mode on " + name(e) };
       if (cs.backdropFilter && cs.backdropFilter !== "none") return { unknown: "a backdrop filter on " + name(e) };
-      if (e !== el && MEDIA.has(e.tagName)) return { unknown: "the text is over a " + e.tagName.toLowerCase() };
+      if (e !== el && isMedia(e)) return { unknown: "the text is over a " + e.tagName.toLowerCase() };
+      if (masked(cs)) return { unknown: "a mask on " + name(e) };
       if (e !== el && e instanceof SVGGraphicsElement && !(e instanceof SVGSVGElement) && !(e instanceof SVGGElement) && paintsAnything(e))
         return { unknown: "the text is over an SVG shape (" + name(e) + ")" };
       const p = pseudoAt(e, x, y);
@@ -271,6 +275,7 @@
     for (const e of chain(el)) {
       const cs = getComputedStyle(e);
       if (cs.mixBlendMode && cs.mixBlendMode !== "normal") return { unknown: "a blend mode on " + name(e) };
+      if (masked(cs)) return { unknown: "a mask on " + name(e) };
     }
     let combos = [[]];
     for (const s of slots) {
@@ -430,7 +435,7 @@
         else for (const s of stops) { const r = shown(el, [s[0], s[1], s[2], s[3] * num(ps.opacity)]); if (r && s[3] > 0) add("background", r); }
       }
     }
-    if (MEDIA.has(el.tagName) && el.tagName !== "CANVAS")
+    if (isMedia(el) && el.tagName !== "CANVAS")
       out.unread.push({ where: name(el), why: "pixels of an " + el.tagName.toLowerCase() });
     if (el.tagName === "CANVAS") {
       try {

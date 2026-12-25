@@ -11,16 +11,19 @@
  * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
  * in three states: at rest, with the timeline's card open (a stage
  * focused), and with every voice sounding (every voice's row and its entry
- * in the diagram at full strength at once). Before each reading, every
- * running animation and transition is finished, so the colours are the ones
- * the state settles at; a paused one is read where it stands and again
- * finished, since a script may play it later. tools/colour_probe.js, run in
- * the page, reads what the browser renders. Each piece of text: the colour
- * of its letters and, at three points across its first line, everything
- * painted under it there (from elementsFromPoint), composited bottom up
- * over white, with opacity applied by groups as browsers apply it, the
- * saturate filters of each element's ancestors applied, and every stop of a
- * gradient tried.
+ * in the diagram at full strength at once). First, each view is scrolled
+ * through a window at a time, letting the page draw frames as a visitor
+ * scrolls, so scripts that react to scrolling act; what they change is
+ * reported (below). Before each reading, every running animation and
+ * transition is finished, so the colours are the ones the state settles at;
+ * a paused one is read where it stands and again finished, since a script
+ * may play it later (later states see it finished). tools/colour_probe.js,
+ * run in the page, reads what the browser renders. Each piece of text: the
+ * colour of its letters and, at three points across its first line,
+ * everything painted under it there (from elementsFromPoint), composited
+ * bottom up over white, with opacity applied by groups as browsers apply
+ * it, the saturate filters of each element's ancestors applied, and every
+ * stop of a gradient tried.
  * Every colour the page paints: text, backgrounds and gradient stops,
  * borders (of elements and of ::before and ::after), SVG fills and strokes
  * (a stroke's box widened by half its width, so a straight line counts),
@@ -57,23 +60,26 @@
  *   blue far apart in one view are reported as a note, not a problem. The
  *   reading, and the hue and chroma bounds, are this check's, not the
  *   founder's words: STATUS.md asks him which he means.
- * - **Nothing unread.** What the probe can't read is a problem, never a
- *   pass: something painted over the text (a background, a gradient, a
- *   border, a shape or an image); text over an SVG shape, a
- *   canvas, an image or a video; a pseudo-element painting at the text, or
- *   one whose box can't be read; a filter other than saturate; a blend
- *   mode or a backdrop filter; a gradient with a colour other than rgb()
- *   or color(srgb); an image's pixels; text in a pseudo-element, or styled
- *   through ::first-line, ::first-letter, ::marker or ::placeholder; text
- *   in a form control (its value or a button's label) or in a display:
- *   contents element; text that isn't drawn when it is read (at opacity
- *   0 or hidden), which a script may show later; a colour with a
- *   component it can't read; a background colour a style rule names that
- *   it can't resolve (a text or border colour it can't resolve falls back
- *   to the current colour, as the browser paints it); a background image;
- *   an endless animation, running or paused; an SVG animation element, or
- *   SVG drawn through use or marker; a pseudo-element with a margin or a
- *   transform; a script error; a slider that doesn't move.
+ * - **Nothing unread.** Each of these is a problem, never a pass:
+ *   something painted over the text (a background, a gradient, a border, a
+ *   shape or an image); text over an SVG shape, a canvas, an image or a
+ *   video; a pseudo-element painting at the text, or one whose box can't be
+ *   read; a filter other than saturate; a blend mode or a backdrop filter;
+ *   a gradient with a colour other than rgb() or color(srgb); an image's
+ *   pixels (an SVG image's too); a mask on the text or under it; text in a
+ *   pseudo-element, or styled through ::first-line, ::first-letter,
+ *   ::marker or ::placeholder; text in a form control (its value or a
+ *   button's label) or in a display: contents element; text that isn't
+ *   drawn when it is read (at opacity 0 or hidden), which a script may show
+ *   later; a colour with a component it can't read; a background colour a
+ *   style rule names that it can't resolve (a text or border colour it
+ *   can't resolve falls back to the current colour, as the browser paints
+ *   it); a background image; an endless animation, running, paused, or seen
+ *   as the page scrolls; an element whose class, style, hidden or open
+ *   attribute or content a script changes as the page scrolls; an SVG
+ *   animation element, or SVG drawn through use or marker; a pseudo-element
+ *   at the text with a margin or a transform; a script error; a slider that
+ *   doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); colours partway
@@ -202,6 +208,42 @@ async function settle(page) {
     return { endless: [...new Set(endless)], paused: [...new Set(paused)] };
   });
 }
+// Scroll through the view a window at a time, letting the page draw two
+// frames at each step, as a visitor scrolls. The probe's own scrolls draw no
+// frames, so a script that reacts to scrolling (an IntersectionObserver, a
+// scroll listener) acts only here. What it changes isn't read: every endless
+// animation seen, and every element whose class, style, hidden or open
+// attribute or content a script changes, is reported as unread.
+async function visit(page) {
+  return page.evaluate(async () => {
+    const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const label = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id
+      : typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/)[0] : "");
+    const changed = new Map();
+    const note = (ms) => { for (const m of ms) {
+      const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (t && !changed.has(t)) changed.set(t, m.type === "attributes" ? "its " + m.attributeName : "its content");
+    } };
+    const mo = new MutationObserver(note);
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ["class", "style", "hidden", "open"] });
+    const endless = new Set();
+    const look = () => { for (const a of document.getAnimations()) {
+      const t = a.effect && a.effect.getComputedTiming();
+      if (!t || t.endTime === Infinity) endless.add(a.animationName || a.transitionProperty || "an animation");
+    } };
+    await frame();
+    const step = Math.max(1, Math.floor(innerHeight * 0.8));
+    for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+      scrollTo({ left: 0, top: y, behavior: "instant" });
+      await frame(); look();
+    }
+    scrollTo({ left: 0, top: 0, behavior: "instant" });
+    await frame(); look();
+    note(mo.takeRecords()); mo.disconnect();
+    return { endless: [...endless], changed: [...changed].map(([e, what]) => [label(e), what]) };
+  });
+}
 async function finishPaused(page) {
   return page.evaluate(() => {
     for (const a of document.getAnimations()) if (a.playState === "paused") { try { a.finish(); } catch (_e) { /* settle() reported it */ } }
@@ -262,6 +304,13 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
         }, v.axis);
         if (!moved) { out.problems.push({ rule: "unread", where: "#axisSlider", label: v.scheme, detail: "the axis slider is missing or didn't move" }); await ctx.close(); continue; }
       }
+      {
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
+        const seen = await visit(page);
+        if (seen.endless.length) out.problems.push({ rule: "unread", where: "the page", label, detail: "an endless animation as the page scrolls: " + seen.endless.join(", ") });
+        for (const [where, what] of seen.changed)
+          out.problems.push({ rule: "unread", where, label, detail: `a script changes ${what} as the page scrolls` });
+      }
       for (const s of states) {
         const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
         const why = await enter(page, s);
@@ -293,7 +342,9 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
 }
 
 function report(out) {
-  // One line per rule and element, with how many views and the worst one.
+  // One line per rule and element, with how many readings (a state, a
+  // view's scroll-through, or a reading with paused animations finished)
+  // and the worst one.
   const groups = new Map();
   for (const p of out.problems) {
     const k = p.rule + "\u0000" + p.where;

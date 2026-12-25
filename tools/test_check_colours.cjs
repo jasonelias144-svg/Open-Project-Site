@@ -265,8 +265,9 @@ test("a page without the axis slider can't be checked at an axis position", asyn
 test("an endless animation is a problem even while it is paused", async () => {
   const f = page(`<p class="e">Breathing.</p>`, `@keyframes b{50%{opacity:.35}} .e{animation:b 2s infinite paused}`);
   const out = await checkPage(f, { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["unread"]);
-  assert.ok(out.problems[0].detail.startsWith("an endless animation"), out.problems[0].detail);
+  assert.deepEqual([...new Set(rules(out))], ["unread"]);
+  assert.ok(out.problems.some((p) => p.detail.startsWith("an endless animation:")), "in the state's reading");
+  assert.ok(out.problems.some((p) => p.detail.startsWith("an endless animation as the page scrolls")), "and in the scroll-through");
 });
 test("a paused animation that ends is read where it stands and where it ends", async () => {
   const ends = await checkPage(page(`<p class="f">Fades later.</p>`, `@keyframes f{to{color:#c4c4c4}} .f{animation:f 1s forwards paused}`), { views: VIEWS, states: STATES });
@@ -299,6 +300,34 @@ test("a pseudo-element moved by a margin or a transform has a box it can't read"
   assert.deepEqual(rules(moved), ["unread"]);
   const frame = await checkPage(page(`<p class="x">Text.</p>`, st("")), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(frame), [], "the same frame where it stands is fine");
+});
+
+test("motion a script adds as an element comes on screen is a problem, not silence", async () => {
+  const io = `<script>const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("on", e.isIntersecting)));
+    document.querySelectorAll(".n").forEach((el) => io.observe(el));</script>`;
+  const body = `<div style="height:1400px"></div><p class="n">Numbered.</p><div style="height:400px"></div>${io}`;
+  const pulse = await checkPage(page(body, `@keyframes b{50%{opacity:.35}} .n.on{animation:b 2s infinite}`), { views: VIEWS, states: STATES });
+  assert.ok(pulse.problems.some((p) => p.detail.startsWith("an endless animation as the page scrolls")), JSON.stringify(pulse.problems));
+  const fade = await checkPage(page(body, `@keyframes f{to{color:#c4c4c4}} .n.on{animation:f .5s both}`), { views: VIEWS, states: STATES });
+  assert.ok(fade.problems.some((p) => p.detail === "a script changes its class as the page scrolls"), JSON.stringify(fade.problems));
+  const still = await checkPage(page(`<div style="height:1400px"></div><p class="n">Numbered.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(still), [], "a page whose scripts don't react to scrolling passes");
+});
+test("a mask on text, or under it, is a problem it can't read", async () => {
+  const on = await checkPage(page(`<p style="mask-image:linear-gradient(90deg,#000 50%,transparent)">Fading out.</p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(on), ["unread"]);
+  const under = await checkPage(page(`<div style="background:#000;mask-image:linear-gradient(#000,transparent)"><p style="color:#fff">On a masked ground.</p></div>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(under).includes("unread"), JSON.stringify(under.problems));
+});
+test("an SVG image's pixels are a problem it can't read, as an img's are", async () => {
+  const px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+  const out = await checkPage(page(`<svg width="40" height="40"><image href="${px}" width="40" height="40"/></svg>`), { views: VIEWS, states: STATES });
+  assert.ok(out.problems.some((p) => p.detail.includes("pixels of an image")), JSON.stringify(out.problems));
+});
+test("a pseudo-element that clicks pass through, outside its host, is still found over text", async () => {
+  const st = `.bar{position:relative;height:20px;background:#fff}.bar::after{content:"";position:absolute;left:0;right:0;top:100%;height:60px;background:linear-gradient(#fff,transparent);pointer-events:none}`;
+  const out = await checkPage(page(`<div class="bar"></div><p style="margin:10px 0">Under the fade.</p>`, st), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(out), ["unread"]);
 });
 
 (async () => {

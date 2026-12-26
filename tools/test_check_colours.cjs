@@ -212,6 +212,11 @@ test("not one line: one block on two lines (also set tight), columns or cards of
   const cases = {
     "one block on two lines": `<p style="width:4em"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
     "two lines set tight": `<p style="width:4em;line-height:.8"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
+    // The eleventh review's cases: a heading set tight, a red chip with a
+    // block or inline flex inside ending its first line, a blue word
+    // starting its second (the chip is its own block, but its line wraps).
+    "a heading set tight, a chip with an inline flex inside, then the next line": `<h2 style="width:9em;font-size:28px;line-height:.8;margin:0">The garden <span style="display:inline-flex;align-items:center;font-size:.6em;border:1px solid ${R};border-radius:4px;padding:0 .3em"><code style="color:${R}">new</code></span> <code style="color:${B}">stones</code> and more of them</h2>`,
+    "a heading set tight, a chip with a block inside, then the next line": `<h2 style="width:9em;font-size:28px;line-height:.8;margin:0">The garden <span style="display:inline-block;font-size:.6em"><code style="display:block;color:${R}">new</code></span> <code style="color:${B}">stones</code> and more of them</h2>`,
     // A chain doesn't make a staircase one line: each step is at one height
     // with the next, but the red and blue ends don't overlap at all.
     "a staircase of short labels, each a little lower than the last": `<code style="display:flex;gap:.6em;align-items:flex-start">${["a", "b", "c", "d", "e"].map((t, k) => `<span style="padding-top:calc(${k} * 8px)${k === 0 ? `;color:${R}` : k === 4 ? `;color:${B}` : ""}">${t}</span>`).join("")}</code>`,

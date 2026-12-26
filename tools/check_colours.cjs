@@ -71,8 +71,9 @@
  *     or joined by a chain of lines, each at one height with the next and side
  *     by side with it (the glyphs of a formula wider than 10 ems); or when
  *     they share a line context and are level, or at one height with their
- *     texts in different blocks within it (the glyphs of captioned tiles,
- *     each tile its own block). The 10 ems are this check's
+ *     texts in different blocks within it and both lines holding together
+ *     (the glyphs of captioned tiles, each tile its own block). The 10 ems
+ *     are this check's
  *     bound, not his words. The line context decides for lines that aren't
  *     chained. It is the nearest ancestor that isn't part of a line; inline
  *     elements are part of one, and so are the parts of a MathML formula, the
@@ -199,7 +200,7 @@
  * to, which is the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
- * independent reviews on 2026-12-24 and 2026-12-25.
+ * independent reviews on 2026-12-24, 2026-12-25 and 2026-12-26.
  */
 "use strict";
 const fs = require("fs");
@@ -287,9 +288,11 @@ function judge(m, label) {
   // so neither is a word in a paragraph) and the gap between them is at
   // most NEAR_EMS times the larger text's size. Red and blue are in one
   // line when they share a line context (the same block) and are level, or
-  // at one height with their texts in different blocks within it (each
-  // text's own block: captioned tiles; two lines of one paragraph set
-  // tight share a block and stay apart); or are at one height and either
+  // at one height with their texts in different blocks within it and both
+  // lines holding together (each text's own block: captioned tiles; two
+  // lines of one paragraph set tight share a block and stay apart, and so
+  // does a chip with a block inside, in a heading set tight, from the next
+  // line's words); or are at one height and either
   // side by side or joined by a chain of
   // lines, each at one height with the next and side by side with it (the
   // glyphs of one formula, however wide).
@@ -312,7 +315,7 @@ function judge(m, label) {
       if (sideBySide(held[i], held[j]) && atOneHeight(held[i], held[j])) up.set(find(held[i]), find(held[j]));
   const chained = (a, b) => up.has(a) && up.has(b) && find(a) === find(b);
   const oneLine = (a, b) => a.line && b.line &&
-    ((a.line.block === b.line.block && (level(a, b) || (a.line.own !== b.line.own && atOneHeight(a, b)))) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
+    ((a.line.block === b.line.block && (level(a, b) || (a.line.own !== b.line.own && a.line.holds && b.line.holds && atOneHeight(a, b)))) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
   const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
   let line = null, dark = null;
   for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }

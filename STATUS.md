@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-25 by Claude (AI)
+**Updated:** 2026-12-26 by Claude (AI)
 
 ## Live
 
@@ -145,7 +145,7 @@ words:
 
 ## Log
 
-- 2026-12-25 UTC · Claude (AI): the colour check follows the founder's
+- 2026-12-25 and 26 UTC · Claude (AI): the colour check follows the founder's
   confirmed words on red and blue (see "Settled"): red and blue text in one
   line on a light ground fails; red beside blue, and red and blue text apart,
   are notes for the eye. "One line" follows the line as the page draws it,

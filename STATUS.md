@@ -156,9 +156,12 @@ words:
   paragraph that wraps, and so do lines chained through such lines (the
   glyphs of a wider formula); lines side by side and apart along the row
   count as at one height when they overlap by a quarter of a line (centred
-  tiles whose captions differ by a line). Otherwise the line context decides:
-  short labels across a flex row or grid count as one line, and columns or
-  cards holding wrapping paragraphs count as apart. The check's header
+  tiles whose captions differ by a line; a subscript then a superscript).
+  Otherwise the line context decides: lines in one context count as one line
+  when level, or at one height in different blocks within it (captioned
+  tiles of a formula wider than 10 ems); short labels across a flex row or
+  grid count as one line, and columns or cards holding wrapping paragraphs
+  count as apart. The check's header
   lists the cases, the false problems it accepts, and the cases it leaves
   as notes. `AGENTS.md` takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through

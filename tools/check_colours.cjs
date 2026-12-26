@@ -60,8 +60,9 @@
  *     light ground (OKLCH lightness at least 0.85 behind either) is a problem,
  *     in code too. Two lines are level when their first lines overlap by at
  *     least half the shorter one's height, and at one height when they are
- *     level, or apart along the row and overlapping by a quarter (centred
- *     tiles whose captions differ by a line). They are side by side when both
+ *     level, or apart along the row (touching counts) and overlapping by a
+ *     quarter (centred tiles whose captions differ by a line; a subscript
+ *     then a superscript). They are side by side when both
  *     hold together (no text on them wraps onto another line, so neither is a
  *     word in a paragraph) and the gap between them is at most 10 ems of the
  *     larger text, however the page is built around them (tiles, captions
@@ -69,7 +70,9 @@
  *     blue are in one line when they are at one height and either side by side
  *     or joined by a chain of lines, each at one height with the next and side
  *     by side with it (the glyphs of a formula wider than 10 ems); or when
- *     they are level and in one line context. The 10 ems are this check's
+ *     they share a line context and are level, or at one height with their
+ *     texts in different blocks within it (the glyphs of captioned tiles,
+ *     each tile its own block). The 10 ems are this check's
  *     bound, not his words. The line context decides for lines that aren't
  *     chained. It is the nearest ancestor that isn't part of a line; inline
  *     elements are part of one, and so are the parts of a MathML formula, the
@@ -176,8 +179,13 @@
  * lines overlap by less than a quarter of the shorter one's height, as in
  * tiles aligned at their tops, bottoms or captions' baselines whose captions
  * above or below differ by a line, or centred tiles whose captions differ by
- * two lines or more (as on a phone, where captions wrap further) (a note,
- * unless the line context joins them); two glyphs of one formula more than 10
+ * two lines or more (as on a phone, where captions wrap further) (a note);
+ * a formula inline in a paragraph that wraps, whose red and blue parts
+ * overlap by less than half a line, such as a subscript and then a
+ * superscript (a note: in one block, only level lines are joined, so that
+ * two lines set tight stay apart); a formula set across table cells, its
+ * glyphs more than 10 ems apart with no chain (a note: each cell is its own
+ * line context); two glyphs of one formula more than 10
  * ems apart with no chain between them, that is, no lines that hold, each at
  * one height with the next and within 10 ems of it, such as a raised "·" in
  * wide tiles or glyphs spread far apart (a note, unless the line context joins
@@ -278,8 +286,11 @@ function judge(m, label) {
   // side when both hold together (no text on them wraps onto another line,
   // so neither is a word in a paragraph) and the gap between them is at
   // most NEAR_EMS times the larger text's size. Red and blue are in one
-  // line when they are level and share a line context (the same block);
-  // or are at one height and either side by side or joined by a chain of
+  // line when they share a line context (the same block) and are level, or
+  // at one height with their texts in different blocks within it (each
+  // text's own block: captioned tiles; two lines of one paragraph set
+  // tight share a block and stay apart); or are at one height and either
+  // side by side or joined by a chain of
   // lines, each at one height with the next and side by side with it (the
   // glyphs of one formula, however wide).
   const overlap = (a, b, f) => Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
@@ -288,7 +299,7 @@ function judge(m, label) {
   const sideBySide = (a, b) => a.line.holds && b.line.holds && a.line.left !== undefined &&
     Math.max(0, Math.max(a.line.left, b.line.left) - Math.min(a.line.right, b.line.right)) <=
       NEAR_EMS * Math.max(a.size, b.size);
-  const apartAlong = (a, b) => Math.max(a.line.left, b.line.left) > Math.min(a.line.right, b.line.right);
+  const apartAlong = (a, b) => Math.max(a.line.left, b.line.left) >= Math.min(a.line.right, b.line.right);
   const atOneHeight = (a, b) => level(a, b) || (overlap(a, b, 0.25) && apartAlong(a, b));
   // The chains: lines that hold, joined when at one height and side by
   // side. Sorted by top, so only lines that can overlap are compared.
@@ -301,7 +312,7 @@ function judge(m, label) {
       if (sideBySide(held[i], held[j]) && atOneHeight(held[i], held[j])) up.set(find(held[i]), find(held[j]));
   const chained = (a, b) => up.has(a) && up.has(b) && find(a) === find(b);
   const oneLine = (a, b) => a.line && b.line &&
-    ((level(a, b) && a.line.block === b.line.block) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
+    ((a.line.block === b.line.block && (level(a, b) || (a.line.own !== b.line.own && atOneHeight(a, b)))) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
   const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
   let line = null, dark = null;
   for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }

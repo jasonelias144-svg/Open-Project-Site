@@ -517,7 +517,7 @@
   // 2. Every piece of text, with what is behind it at three points across
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
-  const blocks = new Map();
+  const blocks = new Map(), owns = new Map();
   const MATHML = "http://www.w3.org/1998/Math/MathML";
   // The box an element is laid out in: its parent, or past display: contents.
   function layoutParent(e) {
@@ -763,7 +763,8 @@
       // Its first line's sides too, and whether that line holds together
       // (no text on it wraps onto another), for the side-by-side test.
       line: { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left + scrollX,
-        right: box.right + scrollX, holds: lineHolds(ownBlk, box), block: blocks.get(blk) },
+        right: box.right + scrollX, holds: lineHolds(ownBlk, box), block: blocks.get(blk),
+        own: owns.get(ownBlk) || (owns.set(ownBlk, owns.size + 1), owns.size) },
       size: num(cs.fontSize) * scale, weight: num(cs.fontWeight) || 400,
       code: !!el.closest("code, pre, kbd, samp"),
       logotype: !!el.closest("[data-logotype]"),

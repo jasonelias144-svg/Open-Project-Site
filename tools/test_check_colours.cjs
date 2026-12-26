@@ -184,6 +184,20 @@ test("one line through wrappers and boxes: display: contents, tiles in an inline
     // The quarter, from below: centred tiles whose captions have a tall line
     // (line-height 2) overlap by about 0.3 of a line; 0.4 would miss them.
     "centred tiles whose glyphs overlap by about a third of a line": `<code style="display:flex;gap:.6em;align-items:center"><span style="${COL};width:6em;text-align:center"><span style="color:${R}">0</span><small style="line-height:2">the number of stones</small></span><span>·</span><span style="${COL};width:6em;text-align:center"><span style="color:${B}">∞</span><small style="line-height:2">all</small></span></code>`,
+    // The tenth review's cases. Centred captioned tiles in a formula wider
+    // than 10 ems, with wider tiles, or sized by captions that wrap: the
+    // glyphs are a quarter of a line apart in height and out of each
+    // other's reach, so only the line context joins them.
+    "a formula wider than 10 ems: centred 10em tiles whose captions differ by a line": `<code style="display:flex;gap:.6em;align-items:center">${[[R, "0", "the number of stones"], [null, "·"], [null, "∞", "all"], [null, "="], [B, "1", "this"]].map(([c, t, cap]) => cap ? `<span style="${COL};width:10em;text-align:center"><span${c ? ` style="color:${c}"` : ""}>${t}</span><small>${cap}</small></span>` : `<span>${t}</span>`).join("")}</code>`,
+    "a formula wider than 10 ems: centred tiles sized by captions that wrap": `<code style="display:flex;gap:.6em;align-items:center">${[[R, "0", "the number of stones in the garden"], [null, "·"], [null, "∞", "the size of the garden, without end"], [null, "="], [B, "1", "this"]].map(([c, t, cap]) => cap ? `<span style="${COL};max-width:12em;text-align:center"><span${c ? ` style="color:${c}"` : ""}>${t}</span><small>${cap}</small></span>` : `<span>${t}</span>`).join("")}</code>`,
+    // A red subscript then a blue superscript: the two boxes touch, so they
+    // are apart along the row, and overlap by about 0.3 of a line.
+    "a red subscript then a blue superscript, in a short paragraph": `<p>Then <code>x<sub style="color:${R}">i</sub><sup style="color:${B}">2</sup></code>.</p>`,
+    // The cache: the probe scrolls each text to the window's centre, so on a
+    // tall page the page scrolls between two texts of one box. Measured in
+    // window coordinates, the caption's fragments would be stale for the
+    // glyph's line (the tenth review's T3).
+    "a caption, a line break, then the glyph, low on a tall page": `<div style="height:1500px"></div><code style="display:flex;gap:.6em;align-items:flex-end">${[[R, "0"], [B, "∞"]].map(([c, t], k) => `${k ? "<span>·</span>" : ""}<span style="max-width:6em"><small>the stones in the garden</small><br><span style="color:${c}">${t}</span></span>`).join("")}</code><div style="height:1500px"></div>`,
     "a large glyph and a small one, within 10 of the large one's ems": `<code style="display:flex;gap:8em;align-items:flex-start">${[R, B].map((c, k) => `<span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${c}${k ? "" : ";font-size:2em"}">${k ? "1" : "0"}</span><small>${L2}</small></span>`).join("")}</code>`,
     "floats side by side above a card's wrapping paragraph": `<div style="display:flex;gap:16px"><div style="width:14em"><p style="float:left;margin:0 1em 0 0"><code style="color:${R}">red</code></p><p style="float:left;margin:0"><code style="color:${B}">blue</code></p><p style="clear:both">and more words that run on to a second line here</p></div><div>other</div></div>`,
   };

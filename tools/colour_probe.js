@@ -517,6 +517,172 @@
   // 2. Every piece of text, with what is behind it at three points across
   //    its first line, measured with the text scrolled to the middle of the
   //    window.
+  const blocks = new Map(), owns = new Map();
+  const MATHML = "http://www.w3.org/1998/Math/MathML";
+  // The box an element is laid out in: its parent, or past display: contents.
+  function layoutParent(e) {
+    let p = e.parentElement;
+    while (p && p.parentElement && getComputedStyle(p).display === "contents") p = p.parentElement;
+    return p;
+  }
+  // Whether a box draws one line: every line fragment of its text overlaps
+  // the first by at least half the shorter one's height. Text clipped away
+  // for screen readers is left out, as it is everywhere else here.
+  function drawsOneLine(e) {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let first = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || clipped(n.parentElement)) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        if (!first) { first = r; continue; }
+        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
+        if (overlap < 0.5 * Math.min(first.height, r.height)) return false;
+      }
+    }
+    return true;
+  }
+  // Whether no piece of text in a box wraps onto a second line: each text's
+  // own line fragments overlap its first by at least half the shorter one's
+  // height. A tile with a caption, an annotation or limits stacked over or
+  // under its glyph passes; a card with a paragraph that wraps doesn't.
+  function noTextWraps(e) {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || clipped(n.parentElement)) continue;
+      range.selectNodeContents(n);
+      let first = null;
+      for (const r of range.getClientRects()) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        if (!first) { first = r; continue; }
+        const overlap = Math.min(first.bottom, r.bottom) - Math.max(first.top, r.top);
+        if (overlap < 0.5 * Math.min(first.height, r.height)) return false;
+      }
+    }
+    return true;
+  }
+  // A flex-row or grid item is on the line its row draws when it draws one
+  // line itself or its texts don't wrap (stacked short parts). Remembered
+  // for the rest of this reading, which is one layout.
+  const onRowCache = new Map();
+  function onRowLine(e) {
+    if (!onRowCache.has(e)) onRowCache.set(e, drawsOneLine(e) || noTextWraps(e));
+    return onRowCache.get(e);
+  }
+  function isRowItem(e) {
+    if (getComputedStyle(e).display === "contents") return false;
+    const p = layoutParent(e);
+    if (!p) return false;
+    const pd = getComputedStyle(p);
+    return (pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid";
+  }
+  // Whether text sits in a box nested inside b: a block, an inline-block
+  // (or inline flex, grid or table), a ruby annotation, or a box taken out
+  // of the flow (absolutely placed or fixed).
+  function nestedIn(n, b) {
+    for (let e = n.parentElement; e && e !== b; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (!/^(inline$|contents|ruby$|ruby-base)/.test(cs.display) || /^(absolute|fixed)$/.test(cs.position)) return true;
+    }
+    return false;
+  }
+  // Whether a text's line holds together: every piece of text that a box
+  // lays out itself (its own inline content, nested boxes left out) and
+  // that has a fragment on that line keeps all its fragments on it. A glyph
+  // alone on its line before a <br> holds; a word in a paragraph that wraps
+  // doesn't. The fragments of each box's own text are measured once per
+  // box, relative to the top of its content (so neither a scroll of the
+  // page nor one of the box itself moves them; only heights are compared,
+  // so a sideways scroll doesn't matter), since this is asked about every
+  // text in a box: measured each time, the cost would grow with the square
+  // of the texts in it.
+  const holdsCache = new Map();
+  function ownFragments(b) {
+    const o = b.getBoundingClientRect();
+    const key = `${o.width},${o.height}`;
+    const c = holdsCache.get(b);
+    if (c && c.key === key) return { o, frags: c.frags };
+    const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const frags = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || clipped(n.parentElement) || nestedIn(n, b)) continue;
+      range.selectNodeContents(n);
+      const rs = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1)
+        .map((r) => ({ top: r.top - o.top + b.scrollTop, bottom: r.bottom - o.top + b.scrollTop, height: r.height }));
+      if (rs.length) frags.push(rs);
+    }
+    holdsCache.set(b, { key, frags });
+    return { o, frags };
+  }
+  function lineHolds(b, line) {
+    const { o, frags } = ownFragments(b);
+    const top = line.top - o.top + b.scrollTop, bottom = line.bottom - o.top + b.scrollTop;
+    const on = (r) => Math.min(bottom, r.bottom) - Math.max(top, r.top) >= 0.5 * Math.min(line.height, r.height);
+    for (const rs of frags) if (rs.some(on) && !rs.every(on)) return false;
+    return true;
+  }
+  // Where, in page coordinates, the text in an item that wraps onto a
+  // second line begins and ends: the top of the highest such text and the
+  // bottom of the lowest (Infinity and -Infinity if none). Text taken out
+  // of the flow inside the item is left out.
+  const wrapCache = new Map();
+  function wrapSpan(item) {
+    if (wrapCache.has(item)) return wrapCache.get(item);
+    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let top = Infinity, bottom = -Infinity;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || clipped(n.parentElement)) continue;
+      let out = false;
+      for (let e = n.parentElement; e && e !== item; e = e.parentElement)
+        if (/^(absolute|fixed)$/.test(getComputedStyle(e).position)) { out = true; break; }
+      if (out) continue;
+      range.selectNodeContents(n);
+      const rs = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+      const f = rs[0];
+      if (rs.some((r) => Math.min(f.bottom, r.bottom) - Math.max(f.top, r.top) < 0.5 * Math.min(f.height, r.height))) {
+        top = Math.min(top, Math.min(...rs.map((r) => r.top)) + scrollY);
+        bottom = Math.max(bottom, Math.max(...rs.map((r) => r.bottom)) + scrollY);
+      }
+    }
+    const span = { top, bottom };
+    wrapCache.set(item, span);
+    return span;
+  }
+  // A text leads a flex-row or grid item that holds text that wraps (a glyph
+  // over or under a long caption, a card's heading over its paragraph) when
+  // its line holds together and lies above all the text there that wraps,
+  // or below it (no more than half a line into it). Such a text is on the
+  // row's line.
+  function leadsItem(item, b, box) {
+    if (!lineHolds(b, box)) return false;
+    const t = box.top + scrollY, w = wrapSpan(item);
+    return t < w.top + 0.5 * box.height || t > w.bottom - 0.5 * box.height;
+  }
+  function partOfLine(e) {
+    if (/^(inline|contents)/.test(getComputedStyle(e).display)) return true;
+    if (e.namespaceURI === MATHML) return true;
+    if (e instanceof SVGElement && !(e instanceof SVGSVGElement)) return true;
+    const p = layoutParent(e);
+    if (!p) return false;
+    const pd = getComputedStyle(p);
+    // (The items of an inline flex or grid need no clause here: the walk
+    // below goes on from any inline-level box a block sits in.)
+    // The items of a flex row or of a grid are part of the line they sit in
+    // when each draws one line itself (a formula of tiles, a row of labels)
+    // or its texts don't wrap (a tile with a caption or limits), but not
+    // when they hold text that wraps (page columns, cards with a paragraph).
+    if ((pd.display === "flex" && /^row/.test(pd.flexDirection)) || pd.display === "grid") return onRowLine(e);
+    return false;
+  }
+  // A flex-row or grid item on its row's line, such as a tile of a formula:
+  // the blocks inside it (a glyph set as a block, a column of a tile, a
+  // caption) are on that line too.
+  function oneLineItem(a) { return isRowItem(a) && onRowLine(a); }
   const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "number", "password", "date", "time", "datetime-local", "month", "week"]);
   const BUTTON_INPUTS = new Set(["submit", "button", "reset", "file", "color"]);
   for (const el of elements) {
@@ -558,8 +724,47 @@
     }
     if (why) { out.unread.push({ where, text: own.slice(0, 60), why }); continue; }
     const scale = scaleOf(el);
+    // Its first line in page coordinates and the block it sits in, so two
+    // pieces of text can be told to share a line (a red symbol and a blue
+    // one in one formula).
+    // The line context is the nearest ancestor that isn't part of a line:
+    // inline elements are, and so are the parts of a MathML formula, the
+    // pieces of one SVG drawing, the items of an inline flex or grid, and
+    // the items of a flex row or a grid that each draw one line or whose
+    // texts don't wrap (all of which the browser treats as blocks). A block
+    // inside an inline-level box (an inline-block, an inline flex or grid),
+    // or inside a flex-row or grid item on its row's line, is still on the
+    // line that box sits in, so the walk goes on from that box.
+    // And a text that leads the nearest flex-row or grid item holding text
+    // that wraps (above) is on that item's row line: the walk goes on from
+    // the row. Only the nearest such item is tried, and then the row it
+    // leads into if that is an item too, so a short line deep in a page
+    // column doesn't join the whole page.
+    let blk = el, ownBlk = null, tried = false;
+    for (;;) {
+      while (blk.parentElement && partOfLine(blk)) blk = blk.parentElement;
+      if (!ownBlk) ownBlk = blk;
+      let up = null;
+      for (let a = blk; a && a !== document.body; a = a.parentElement) {
+        if (a !== blk && (/^inline/.test(getComputedStyle(a).display) || oneLineItem(a))) { up = a; break; }
+        if (!tried && isRowItem(a) && !onRowLine(a)) {
+          tried = true;
+          // After a lead, the row may itself be an item of a larger row (a
+          // group of tiles in a formula), which is tried in its turn.
+          if (leadsItem(a, ownBlk, box)) { up = layoutParent(a); if (up && isRowItem(up)) tried = false; break; }
+        }
+      }
+      if (!up || up === document.body) break;
+      blk = up;
+    }
+    if (!blocks.has(blk)) blocks.set(blk, blocks.size + 1);
     out.texts.push({
       where, text: own.slice(0, 60), fg, pairs,
+      // Its first line's sides too, and whether that line holds together
+      // (no text on it wraps onto another), for the side-by-side test.
+      line: { top: box.top + scrollY, bottom: box.bottom + scrollY, left: box.left + scrollX,
+        right: box.right + scrollX, holds: lineHolds(ownBlk, box), block: blocks.get(blk),
+        own: owns.get(ownBlk) || (owns.set(ownBlk, owns.size + 1), owns.size) },
       size: num(cs.fontSize) * scale, weight: num(cs.fontWeight) || 400,
       code: !!el.closest("code, pre, kbd, samp"),
       logotype: !!el.closest("[data-logotype]"),

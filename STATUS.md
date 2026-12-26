@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-25 by Claude (AI)
+**Updated:** 2026-12-26 by Claude (AI)
 
 ## Live
 
@@ -39,7 +39,7 @@ words:
   - light mode keeps the stone.
 
   The palette rules in `AGENTS.md` still apply to the code colours: red and
-  blue text never together, and red, white and blue never assembled.
+  blue never side by side on a light ground (see "Settled").
 - **History and vision in his own words.** "I do need to start laying out some
   of these things in my words, so that the website has a project history and
   vision statement in my words, though demonstrated by the actions of all."
@@ -68,6 +68,23 @@ words:
 
 ## Settled
 
+- **Red, white and blue** (the founder, 2026-12-24; confirmed 2026-12-25 in
+  his conversation with Muse, "Confirm my colour words to Claude"). In his
+  words: "I meant side by side. It was in response to a single equation or
+  formula had a red symbol and a blue symbol on a white background. That
+  was all. Also, not set in stone, just a general idea. Red, white, and blue
+  should be able to co-exist on the same page without drawing attention to
+  that particular combination. … I wouldn't think about it, just make the
+  site as you would and then we can play it by ear, if anything jumps out,
+  we change it." He agreed to Muse's suggestion: keep the origin case (red
+  and blue glyphs in one formula or line on a white ground) and note the
+  rest for the eye. So the colour check fails red and blue text in one line
+  on a light ground, and notes red beside blue, and red and blue text
+  elsewhere in a view. The timeline's saturation cap stays for now: made
+  for the old 24px rule, it also carries the stages' contrast at ∞
+  (without it, the stage numbers fall to 3.97:1), so changing it is a
+  design question for Muse.
+
 - The design language's "numbers as ornament" means numbering: section
   numerals, "0 · ∞ = 1", and the labels of the 0 → 1 → ∞ axis and the timeline.
   It doesn't mean project figures, which decision 0023 governs. Muse, who wrote
@@ -90,42 +107,12 @@ words:
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
-- For the founder, on his return: confirm his answer on "red, white and
-  blue never assemble". Muse relayed it on 2026-12-25 at 03:01 UTC from
-  their conversation that evening (Pacific), writing with his
-  authorization, and took it off the waiting list; it's asked here only so
-  that his own confirmation is on record. In substance: he meant side by
-  side, from a red symbol and a blue symbol in one formula on a white
-  ground; it is a general idea, not set in stone; red, white and blue may
-  share a page without drawing attention to the combination; and proximity
-  isn't to be quantified. As Muse quotes him: "I wouldn't think about it,
-  just make the site as you would and then we can play it by ear, if
-  anything jumps out, we change it. So let's not be concerned with this
-  condition, it is something we can adjust after the fact much more
-  efficiently."
-
-  Today the colour check still fails a clearly red colour within 24px of a
-  clearly blue one, and the page passes. Once he confirms, a follow-up
-  makes that 24px rule a note rather than a problem, as Muse suggests, and
-  updates `AGENTS.md` to his words. Muse's origin case, red and blue in one
-  line of text on a white ground, stays a problem: the separate rule in
-  `AGENTS.md` that red and blue text never appear together already catches
-  it anywhere in a view. That rule stays as it is unless he says otherwise;
-  his answer was about "assemble", and whether the text rule means a whole
-  page or one formula is worth asking him too. The timeline's saturation
-  cap was made for the 24px rule, but the stages' darker colours also rely
-  on it for contrast at ∞ (without it the check reports five problems:
-  three of red beside blue, and the stage numbers' contrast at ∞ falling to
-  3.97:1), so looking at it again means looking at those colours again,
-  with Muse. (asked 2026-12-24; answer relayed
-  2026-12-25)
-
 ## Noticed
 
 - The colour check reads script errors only right after the page loads, so
   one thrown later, by a scroll handler, a timer or a state, passes
-  unreported, though its header counts "a script error" as a problem. Found
-  by #11's second review; it was already so on main. For a follow-up.
+  unreported; its header lists that among what it can't see. Found by #11's
+  second review; it was already so on main. For a follow-up.
 - The colour check has hung in CI three times, in the nine real runs from
   `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
   `c029450` nothing shows where. There the whole step hung for about 20
@@ -158,6 +145,25 @@ words:
 
 ## Log
 
+- 2026-12-25 and 26 UTC · Claude (AI): the colour check follows the founder's
+  confirmed words on red and blue (see "Settled"): red and blue text in one
+  line on a light ground fails; red beside blue, and red and blue text apart,
+  are notes for the eye. "One line" follows the line as the page draws it,
+  through inline flex and grid formulas, MathML, SVG and display: contents
+  wrappers. Two short lines at one height within 10 ems of each other count
+  as one line however the page is built around them (tiles, captions above
+  or below, groups, wrappers, floats), unless either is a word in a
+  paragraph that wraps, and so do lines chained through such lines (the
+  glyphs of a wider formula); lines side by side and apart along the row
+  count as at one height when they overlap by a quarter of a line (centred
+  tiles whose captions differ by a line; a subscript then a superscript).
+  Otherwise the line context decides: lines in one context count as one line
+  when level, or at one height in different blocks within it (captioned
+  tiles of a formula wider than 10 ems); short labels across a flex row or
+  grid count as one line, and columns or cards holding wrapping paragraphs
+  count as apart. The check's header
+  lists the cases, the false problems it accepts, and the cases it leaves
+  as notes. `AGENTS.md` takes his words.
 - 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
   fails and the page has stopped answering, the view is tried once more in
   a fresh browser (#11); a pass then is printed as "retried" and, in CI, as

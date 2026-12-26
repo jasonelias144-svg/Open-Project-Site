@@ -24,6 +24,8 @@ function page(body, style = "") {
   return f;
 }
 const rules = (out) => out.problems.map((p) => p.rule);
+// Red painted within 24px of blue: a note for the eye, not a problem.
+const isNear = (out) => out.notes.some((n) => / within 24px of blue .*; for the eye$/.test(n));
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
@@ -90,14 +92,161 @@ test("coloured prose breaks 'words stay ink'; in code it doesn't", async () => {
   const code = await checkPage(page(`<p><code style="color:#9c2a1f">red()</code></p>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(code), []);
 });
-test("red text and blue text on one page is a problem, even in code", async () => {
-  const out = await checkPage(page(`<p><code style="color:#a3201a">red</code></p><p style="margin-top:400px"><code style="color:#1d3fa6">blue</code></p>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red and blue text"]);
+test("red and blue text in one line on a light ground is a problem, even in code; apart, or on a dark ground, a note", async () => {
+  const apart = await checkPage(page(`<p><code style="color:#a3201a">red</code></p><p style="margin-top:400px"><code style="color:#1d3fa6">blue</code></p>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(apart), []);
+  assert.ok(apart.notes.some((n) => n.endsWith("both appear, never in one line")), JSON.stringify(apart.notes));
+  const formula = `<p><code><span style="color:#a3201a">0</span> · <span style="color:#1d3fa6">∞</span> = 1</code></p>`;
+  const line = await checkPage(page(formula), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(line), ["red and blue text"]);
+  assert.ok(line.problems[0].detail.endsWith("in one line on a light ground"), line.problems[0].detail);
+  const dark = await checkPage(page(`<div style="background:#16181d;color:#e6e6e6;padding:8px">${formula.replace(/#a3201a/, "#ff6b6b").replace(/#1d3fa6/, "#7aa2ff")}</div>`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(dark), []);
+  assert.ok(dark.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(dark.notes));
 });
-test("red painted beside blue is a problem; far apart, a note", async () => {
+test("one line is a line as the page draws it: an inline flex, MathML, one SVG drawing, a flex row", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const cases = {
+    "an inline flex in code": `<p><code style="display:inline-flex;gap:.25em"><span style="color:${R}">0</span><span>·</span><span style="color:${B}">∞</span></code></p>`,
+    "MathML": `<p><math><mi style="color:${R}">x</mi><mo>+</mo><mi style="color:${B}">y</mi></math></p>`,
+    "one SVG drawing": `<svg width="200" height="40"><text x="10" y="25" fill="${R}">0</text><text x="40" y="25" fill="${B}">∞</text></svg>`,
+    "a flex row of code": `<div style="display:flex;gap:8px"><code style="color:${R}">0</code><code style="color:${B}">∞</code></div>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
+  }
+});
+test("one line through wrappers and boxes: display: contents, tiles in an inline flex, a block in an inline-block, an inline grid, a grid row of labels, a raised exponent, tiles with screen-reader labels or stacked captions", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const SR = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)";
+  const COL = "display:flex;flex-direction:column;align-items:center";
+  const L1 = "the number of stones in the garden", L2 = "the size of the garden, without end";
+  const cases = {
+    "contents wrappers in an inline flex": `<p><code style="display:inline-flex;gap:.25em"><span style="display:contents"><span style="color:${R}">0</span></span><span>·</span><span style="display:contents"><span style="color:${B}">∞</span></span></code></p>`,
+    "a contents wrapper around a flex row's items": `<div style="display:flex;gap:8px"><span style="display:contents"><code style="color:${R}">0</code><code style="color:${B}">∞</code></span></div>`,
+    "grid tiles in an inline flex": `<p><code style="display:inline-flex;gap:4px"><span style="display:grid;place-items:center;color:${R}">0</span><span style="display:grid;place-items:center;color:${B}">∞</span></code></p>`,
+    "a block inside an inline-block": `<p><code><span style="display:inline-block"><span style="display:block;color:${R}">0</span></span> · <span style="color:${B}">∞</span></code></p>`,
+    "an inline grid": `<p><code style="display:inline-grid;grid-auto-flow:column;gap:4px"><span style="color:${R}">0</span><span style="color:${B}">∞</span></code></p>`,
+    "a grid row of short labels": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px"><code style="color:${R}">0</code><code style="color:${B}">∞</code></div>`,
+    "a raised exponent": `<p><code><span style="color:${R}">x</span><span style="color:${B};vertical-align:.3em">2</span></code></p>`,
+    "a flex row of column tiles": `<code style="display:flex;gap:6px"><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${R}">0</span></span><span style="display:flex;flex-direction:column;align-items:center"><span style="color:${B}">∞</span></span></code>`,
+    "grid cells holding a block glyph": `<code style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px"><span><span style="display:block;color:${R}">0</span></span><span><span style="display:block;color:${B}">∞</span></span></code>`,
+    "short labels in a grid, each in a paragraph": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:12px"><div><p style="margin:0"><code style="color:${R}">0</code></p></div><div><p style="margin:0"><code style="color:${B}">∞</code></p></div></div>`,
+    "contents wrappers around tiles holding a block glyph": `<code style="display:flex;gap:.3em"><span style="display:contents"><span><span style="display:block;color:${R}">0</span></span></span><span>·</span><span style="display:contents"><span><span style="display:block;color:${B}">∞</span></span></span></code>`,
+    "tiles each with a label for screen readers": `<code style="display:flex;gap:.3em"><span><span aria-hidden="true" style="color:${R}">0</span><span style="${SR}">red zero</span></span><span>·</span><span><span aria-hidden="true" style="color:${B}">∞</span><span style="${SR}">blue infinity</span></span></code>`,
+    "tiles with a caption under each glyph": `<code style="display:flex;gap:.6em;align-items:flex-start"><span><span style="color:${R}">0</span><small style="display:block">stone</small></span><span>·</span><span><span style="color:${B}">∞</span><small style="display:block">garden</small></span></code>`,
+    "column tiles with a caption": `<code style="display:flex;gap:.6em"><span style="${COL}"><span style="color:${R}">0</span><small>none</small></span><span style="${COL}"><span>·</span></span><span style="${COL}"><span style="color:${B}">∞</span><small>all</small></span></code>`,
+    "tiles with a ruby annotation": `<code style="display:flex;gap:.5em;padding-top:1em"><span><ruby><span style="color:${R}">0</span><rt>stone</rt></ruby></span><span>·</span><span><ruby><span style="color:${B}">∞</span><rt>garden</rt></ruby></span></code>`,
+    "a sum with limits in a tile": `<code style="display:flex;align-items:center;gap:.2em"><span style="${COL}"><small>n</small><span style="color:${R};font-size:1.6em">∑</span><small>i=1</small></span><span style="color:${B}">x</span></code>`,
+    "a table row in a one-line flex item": `<div style="display:flex;gap:1em"><div><table style="border-collapse:collapse"><tr><td><code style="color:${R}">0</code></td><td><code>·</code></td><td><code style="color:${B}">∞</code></td></tr></table></div><div><code>= 1</code></div></div>`,
+    "floats in a one-line grid item": `<div style="display:grid;grid-template-columns:auto auto;justify-content:start;gap:1em"><div><p style="float:left;margin:0 .5em 0 0"><code style="color:${R}">0</code></p><p style="float:left;margin:0"><code style="color:${B}">∞</code></p></div><div><code>= 1</code></div></div>`,
+    "tiles whose caption wraps": `<code style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">the number of stones in the garden</small></span><span>·</span><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">the size of the garden, without end</small></span></code>`,
+    "column tiles whose caption wraps": `<code style="display:flex;gap:.6em"><span style="${COL};width:6em;text-align:center"><span style="color:${R}">0</span><small>the number of stones in the garden</small></span><span style="${COL}"><span>·</span></span><span style="${COL};width:6em;text-align:center"><span style="color:${B}">∞</span><small>the size of the garden, without end</small></span></code>`,
+    "tiles with a wrapping annotation placed under the glyph": `<div style="padding-bottom:4em"><code style="display:flex;gap:.3em"><span style="position:relative"><span style="color:${R}">0</span><small style="position:absolute;left:0;top:100%;width:9em">zero, the number of stones</small></span><span>·</span><span style="position:relative"><span style="color:${B}">∞</span><small style="position:absolute;left:4em;top:100%;width:9em">infinity, the size of it</small></span></code></div>`,
+    "tiles with a caption and a label for screen readers": `<code style="display:flex;gap:.6em;align-items:flex-start"><span><span style="color:${R}">0</span><small style="display:block">stone</small><span style="${SR}">zero, stone</span></span><span>·</span><span><span style="color:${B}">∞</span><small style="display:block">garden</small><span style="${SR}">infinity, garden</span></span></code>`,
+    "column tiles with a wrapping caption above the glyph": `<code style="display:flex;gap:.6em;align-items:flex-end"><span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${R}">0</span></span><span>·</span><span style="${COL};width:6em;text-align:center"><small>${L2}</small><span style="color:${B}">∞</span></span></code>`,
+    "tiles with a wrapping caption set first as a block": `<code style="display:flex;gap:.6em;align-items:flex-end"><span style="max-width:5em"><small style="display:block">${L1}</small><span style="color:${R}">0</span></span><span>·</span><span style="max-width:5em"><small style="display:block">${L2}</small><span style="color:${B}">∞</span></span></code>`,
+    "a sum whose upper limit wraps": `<code style="display:flex;gap:.3em;align-items:flex-end"><span style="${COL};width:5em;text-align:center"><small>every stone in the garden</small><span style="color:${R};font-size:1.6em">∑</span></span><span style="color:${B};font-size:1.6em">x</span></code>`,
+    "a glyph, a line break, then a caption that wraps": `<code style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:6em"><span style="color:${R}">0</span><br><small>${L1}</small></span><span>·</span><span style="max-width:6em"><span style="color:${B}">∞</span><br><small>${L2}</small></span></code>`,
+    "a glyph beside a caption that wraps, in a flex tile": `<code style="display:flex;gap:.6em;align-items:flex-start"><span style="display:flex;gap:.3em"><span style="color:${R}">0</span><small style="max-width:6em">${L1}</small></span><span>·</span><span style="display:flex;gap:.3em"><span style="color:${B}">∞</span><small style="max-width:6em">${L2}</small></span></code>`,
+    "captioned tiles low on a tall page": `<div style="height:1500px"></div><code style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code><div style="height:1500px"></div>`,
+    "a group of captioned tiles inside a formula": `<code style="display:flex;gap:.6em;align-items:flex-start"><span style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span></span><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code>`,
+    "a wrapping caption placed absolutely above the glyph": `<div style="padding-top:5em"><code style="display:flex;gap:.3em"><span style="position:relative"><span style="color:${R}">0</span><small style="position:absolute;left:0;bottom:100%;width:9em">zero, the number of stones</small></span><span style="width:8em">·</span><span style="position:relative"><span style="color:${B}">∞</span><small style="position:absolute;left:0;bottom:100%;width:9em">infinity, the size of it</small></span></code></div>`,
+    "a glyph with wrapping captions above and below": `<code style="display:flex;gap:.6em;align-items:flex-start"><span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${R}">0</span><small>${L2}</small></span><span>·</span><span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${B}">∞</span><small>${L2}</small></span></code>`,
+    "a group of captioned tiles in a plain box": `<code style="display:flex;gap:.6em;align-items:flex-start"><div><span style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span></span></div><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code>`,
+    "a group of captioned tiles in a link": `<code style="display:flex;gap:.6em;align-items:flex-start"><a href="#x" style="color:inherit"><span style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span></span></a><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code>`,
+    "floats side by side": `<div><p style="float:left;margin:0 16px 0 0"><code style="color:${R}">a</code></p><p style="float:left;margin:0"><code style="color:${B}">b</code></p></div>`,
+    "far apart: column tiles with a wrapping caption above the glyph": `<code style="display:flex;gap:9em;align-items:flex-end"><span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${R}">0</span></span><span>·</span><span style="${COL};width:6em;text-align:center"><small>${L2}</small><span style="color:${B}">∞</span></span></code>`,
+    "far apart: a group of captioned tiles inside a formula": `<code style="display:flex;gap:9em;align-items:flex-start"><span style="display:flex;gap:9em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span></span><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code>`,
+    "far apart: a glyph beside a caption that wraps, in a flex tile": `<code style="display:flex;gap:9em;align-items:flex-start"><span style="display:flex;gap:.3em"><span style="color:${R}">0</span><small style="max-width:6em">${L1}</small></span><span>·</span><span style="display:flex;gap:.3em"><span style="color:${B}">∞</span><small style="max-width:6em">${L2}</small></span></code>`,
+    "far apart: captioned tiles partway down the window": `<div style="height:360px"></div><code style="display:flex;gap:9em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span><span style="max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small></span></code><div style="height:600px"></div>`,
+    "far apart: a caption under the glyph and a note placed above it, both wrapping": `<div style="padding-top:5em"><code style="display:flex;gap:9em;align-items:flex-start"><span style="position:relative;max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small><small style="position:absolute;left:0;bottom:100%;width:9em">zero, the number of stones</small></span><span>·</span><span style="position:relative;max-width:5em"><span style="color:${B}">∞</span><small style="display:block">${L2}</small><small style="position:absolute;left:0;bottom:100%;width:9em">infinity, the size of it</small></span></code></div>`,
+    // The seventh review's escapes in a formula wider than 10 ems (the
+    // heading's "0 · ∞ = 1" with 0 red and 1 blue): one line because each
+    // glyph is side by side with the next (the eighth review's cases).
+    "a formula wider than 10 ems: column tiles with wrapping captions above and below": `<code style="display:flex;gap:.6em;align-items:flex-start">${["0", "·", "∞", "=", "1"].map((t, k) => k % 2 ? `<span>${t}</span>` : `<span style="${COL};width:6em;text-align:center"><small>${L1}</small><span${k === 0 ? ` style="color:${R}"` : k === 4 ? ` style="color:${B}"` : ""}>${t}</span><small>${L2}</small></span>`).join("")}</code>`,
+    "a formula wider than 10 ems: a group of captioned tiles in a plain box": `<code style="display:flex;gap:.6em;align-items:flex-start"><div><span style="display:flex;gap:.6em;align-items:flex-start"><span style="max-width:5em"><span style="color:${R}">0</span><small style="display:block">${L1}</small></span><span>·</span></span></div><span style="max-width:5em"><span>∞</span><small style="display:block">${L2}</small></span><span>=</span><span style="max-width:5em"><span style="color:${B}">1</span><small style="display:block">${L2}</small></span></code>`,
+    // Centred tiles whose captions differ by a line: the glyphs overlap by
+    // less than half a line, side by side (the eighth review's C1).
+    "centred tiles whose captions below differ by a line": `<code style="display:flex;gap:.6em;align-items:center"><span style="${COL};width:6em;text-align:center"><span style="color:${R}">0</span><small>the number of stones</small></span><span>·</span><span style="${COL};width:6em;text-align:center"><span style="color:${B}">∞</span><small>all</small></span></code>`,
+    // The bound, from below: two glyphs about 9 ems apart, each with
+    // wrapping captions above and below, so only the side-by-side test
+    // joins them (8 ems would miss it); and a glyph twice the size, about 9
+    // of its own ems from a small one (the larger text's size counts).
+    "two glyphs about 9 ems apart, captions above and below": `<code style="display:flex;gap:3.5em;align-items:flex-start">${[R, B].map((c, k) => `<span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${c}">${k ? "1" : "0"}</span><small>${L2}</small></span>`).join("")}</code>`,
+    // The ninth review's cases: tiles centred, so captions that differ by a
+    // line set the glyphs half a line apart, in a formula wider than 10 ems:
+    // one line through a chain of lines each at one height with the next.
+    "a formula wider than 10 ems: centred tiles whose captions below differ by a line": `<code style="display:flex;gap:.6em;align-items:center">${[[R, "0", "the number of stones"], [null, "·"], [null, "∞", "all"], [null, "="], [B, "1", "this"]].map(([c, t, cap]) => cap ? `<span style="${COL};width:6em;text-align:center"><span${c ? ` style="color:${c}"` : ""}>${t}</span><small>${cap}</small></span>` : `<span>${t}</span>`).join("")}</code>`,
+    "a formula wider than 10 ems: centred tiles, the first two in a link": `<code style="display:flex;gap:.6em;align-items:center"><a href="#x" style="color:inherit"><span style="display:flex;gap:.6em;align-items:center"><span style="${COL};width:6em;text-align:center"><span style="color:${R}">0</span><small>the number of stones</small></span><span>·</span></span></a><span style="${COL};width:6em;text-align:center"><span>∞</span><small>all</small></span><span>=</span><span style="${COL};width:6em;text-align:center"><span style="color:${B}">1</span><small>this</small></span></code>`,
+    "a formula wider than 10 ems: a table, glyphs over captions of different lengths": `<table><tr>${[[R, "0", "the number of stones"], [null, "·", ""], [null, "∞", "all"], [null, "=", ""], [B, "1", "this"]].map(([c, t, cap]) => `<td style="${cap ? "width:6em;" : ""}text-align:center"><code><span${c ? ` style="color:${c}"` : ""}>${t}</span>${cap ? `<small style="display:block">${cap}</small>` : ""}</code></td>`).join("")}</tr></table>`,
+    // The quarter, from below: centred tiles whose captions have a tall line
+    // (line-height 2) overlap by about 0.3 of a line; 0.4 would miss them.
+    "centred tiles whose glyphs overlap by about a third of a line": `<code style="display:flex;gap:.6em;align-items:center"><span style="${COL};width:6em;text-align:center"><span style="color:${R}">0</span><small style="line-height:2">the number of stones</small></span><span>·</span><span style="${COL};width:6em;text-align:center"><span style="color:${B}">∞</span><small style="line-height:2">all</small></span></code>`,
+    // The tenth review's cases. Centred captioned tiles in a formula wider
+    // than 10 ems, with wider tiles, or sized by captions that wrap: the
+    // glyphs are a quarter of a line apart in height and out of each
+    // other's reach, so only the line context joins them.
+    "a formula wider than 10 ems: centred 10em tiles whose captions differ by a line": `<code style="display:flex;gap:.6em;align-items:center">${[[R, "0", "the number of stones"], [null, "·"], [null, "∞", "all"], [null, "="], [B, "1", "this"]].map(([c, t, cap]) => cap ? `<span style="${COL};width:10em;text-align:center"><span${c ? ` style="color:${c}"` : ""}>${t}</span><small>${cap}</small></span>` : `<span>${t}</span>`).join("")}</code>`,
+    "a formula wider than 10 ems: centred tiles sized by captions that wrap": `<code style="display:flex;gap:.6em;align-items:center">${[[R, "0", "the number of stones in the garden"], [null, "·"], [null, "∞", "the size of the garden, without end"], [null, "="], [B, "1", "this"]].map(([c, t, cap]) => cap ? `<span style="${COL};max-width:12em;text-align:center"><span${c ? ` style="color:${c}"` : ""}>${t}</span><small>${cap}</small></span>` : `<span>${t}</span>`).join("")}</code>`,
+    // A red subscript then a blue superscript: the two boxes touch, so they
+    // are apart along the row, and overlap by about 0.3 of a line.
+    "a red subscript then a blue superscript, in a short paragraph": `<p>Then <code>x<sub style="color:${R}">i</sub><sup style="color:${B}">2</sup></code>.</p>`,
+    // The cache: the probe scrolls each text to the window's centre, so on a
+    // tall page the page scrolls between two texts of one box. Measured in
+    // window coordinates, the caption's fragments would be stale for the
+    // glyph's line (the tenth review's T3).
+    "a caption, a line break, then the glyph, low on a tall page": `<div style="height:1500px"></div><code style="display:flex;gap:.6em;align-items:flex-end">${[[R, "0"], [B, "∞"]].map(([c, t], k) => `${k ? "<span>·</span>" : ""}<span style="max-width:6em"><small>the stones in the garden</small><br><span style="color:${c}">${t}</span></span>`).join("")}</code><div style="height:1500px"></div>`,
+    "a large glyph and a small one, within 10 of the large one's ems": `<code style="display:flex;gap:8em;align-items:flex-start">${[R, B].map((c, k) => `<span style="${COL};width:6em;text-align:center"><small>${L1}</small><span style="color:${c}${k ? "" : ";font-size:2em"}">${k ? "1" : "0"}</span><small>${L2}</small></span>`).join("")}</code>`,
+    "floats side by side above a card's wrapping paragraph": `<div style="display:flex;gap:16px"><div style="width:14em"><p style="float:left;margin:0 1em 0 0"><code style="color:${R}">red</code></p><p style="float:left;margin:0"><code style="color:${B}">blue</code></p><p style="clear:both">and more words that run on to a second line here</p></div><div>other</div></div>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(rules(out).includes("red and blue text"), name + ": " + JSON.stringify(out.problems));
+  }
+});
+test("not one line: one block on two lines (also set tight), columns or cards of more than one line, and page columns with wrapping text or more than 10 ems apart", async () => {
+  const R = "#a3201a", B = "#1d3fa6";
+  const apart = (out) => rules(out).length === 0 && out.notes.some((n) => n.endsWith("both appear, never in one line"));
+  const cases = {
+    "one block on two lines": `<p style="width:4em"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
+    "two lines set tight": `<p style="width:4em;line-height:.8"><code style="color:${R}">aaaa</code> <code style="color:${B}">bbbb</code></p>`,
+    // The eleventh review's cases: a heading set tight, a red chip with a
+    // block or inline flex inside ending its first line, a blue word
+    // starting its second (the chip is its own block, but its line wraps).
+    "a heading set tight, a chip with an inline flex inside, then the next line": `<h2 style="width:9em;font-size:28px;line-height:.8;margin:0">The garden <span style="display:inline-flex;align-items:center;font-size:.6em;border:1px solid ${R};border-radius:4px;padding:0 .3em"><code style="color:${R}">new</code></span> <code style="color:${B}">stones</code> and more of them</h2>`,
+    "a heading set tight, a chip with a block inside, then the next line": `<h2 style="width:9em;font-size:28px;line-height:.8;margin:0">The garden <span style="display:inline-block;font-size:.6em"><code style="display:block;color:${R}">new</code></span> <code style="color:${B}">stones</code> and more of them</h2>`,
+    // A chain doesn't make a staircase one line: each step is at one height
+    // with the next, but the red and blue ends don't overlap at all.
+    "a staircase of short labels, each a little lower than the last": `<code style="display:flex;gap:.6em;align-items:flex-start">${["a", "b", "c", "d", "e"].map((t, k) => `<span style="padding-top:calc(${k} * 8px)${k === 0 ? `;color:${R}` : k === 4 ? `;color:${B}` : ""}">${t}</span>`).join("")}</code>`,
+    "grid columns of more than one line": `<div style="display:grid;grid-template-columns:8em 8em;gap:16px"><p><code style="color:${R}">red</code> and more words that run on to a second line</p><p><code style="color:${B}">blue</code> and more words that run on to a second line</p></div>`,
+    "a flex row of cards": `<div style="display:flex;gap:16px"><div style="width:8em"><code style="color:${R}">red</code> and more words that run on to a second line</div><div style="width:8em"><code style="color:${B}">blue</code> and more words that run on to a second line</div></div>`,
+    "a sidebar link beside a page column's wrapping paragraph": `<div style="display:flex;gap:2em"><nav style="display:flex;flex-direction:column;width:8em"><a href="#a"><code style="color:${R}">Home</code></a><a href="#b" style="color:#000">About</a></nav><main style="flex:1"><p style="margin:0">Some words <a href="#c"><code style="color:${B}">blue link</code></a> and more words that run on and on to a second and third line in the main column of the page, well past the edge.</p></main></div>`,
+    "a header bar above a grid's wrapping body": `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em"><header style="grid-column:1/3"><code style="color:${R}">Site</code></header><div><p style="margin:0"><code style="color:${B}">blue</code> and more words that run on to a second line here and on.</p></div><div>Short.</div></div>`,
+    "a card's heading in a page column, more than 10 ems from a sidebar link": `<div style="display:flex;gap:2em"><nav style="display:flex;flex-direction:column;width:14em"><a href="#a"><code style="color:${R}">Home</code></a><a href="#b" style="color:#000">About</a></nav><main style="flex:1"><div style="display:grid;grid-template-columns:1fr 1fr;gap:1em"><div><h3 style="margin:0"><code style="color:${B}">Blue</code></h3><p style="margin:0">and more words that run on to a second line here and on and on</p></div><div><p style="margin:0">and more words that run on to a second line here and on and on</p></div></div><p>and more words that run on to a second line here and on and on and on and on, past the edge of the column</p></main></div>`,
+  };
+  for (const [name, body] of Object.entries(cases)) {
+    const out = await checkPage(page(body), { views: VIEWS, states: STATES });
+    assert.ok(apart(out), name + ": " + JSON.stringify([out.problems, out.notes]));
+  }
+});
+test("light behind either text is enough: red on white beside blue on a dark chip, in one line, is a problem", async () => {
+  const out = await checkPage(page(`<p><code><span style="color:#a3201a">0</span> · <span style="color:#7aa2ff;background:#16181d;padding:0 2px">∞</span></code></p>`), { views: VIEWS, states: STATES });
+  assert.ok(rules(out).includes("red and blue text"), JSON.stringify(out.problems));
+});
+test("a light ground starts at OKLCH lightness 0.85: #cecece (0.851) is light, #cdcdcd (0.848) isn't", async () => {
+  const on = (bg) => page(`<p style="background:${bg};padding:6px"><code><span style="color:#8f1c17">0</span> · <span style="color:#1a3796">∞</span></code></p>`);
+  const light = await checkPage(on("#cecece"), { views: VIEWS, states: STATES });
+  assert.ok(rules(light).includes("red and blue text"), JSON.stringify(light.problems));
+  const notLight = await checkPage(on("#cdcdcd"), { views: VIEWS, states: STATES });
+  assert.ok(!rules(notLight).includes("red and blue text"), JSON.stringify(notLight.problems));
+  assert.ok(notLight.notes.some((n) => n.includes("in one line on a ground that isn't light")), JSON.stringify(notLight.notes));
+});
+test("red painted beside blue is a note for the eye, not a problem; far apart, a note too", async () => {
   const pair = (gapPx) => `<div style="display:flex;gap:${gapPx}px"><div style="width:60px;height:40px;background:#b3261e"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`;
   const near = await checkPage(page(pair(10)), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(near), ["red, white and blue"]);
+  assert.deepEqual([rules(near), isNear(near)], [[], true]);
   const far = await checkPage(page(pair(300)), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(far), []);
   assert.equal(far.notes.length, 1);
@@ -168,9 +317,9 @@ test("size is the size on screen: an SVG's viewBox and CSS transforms count", as
 });
 test("a pseudo-element's gradient and a range input's track are read for red and blue", async () => {
   const strip = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:linear-gradient(90deg,#b3261e,#1f3fae)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(strip), ["red, white and blue"]);
+  assert.deepEqual([rules(strip), isNear(strip)], [[], true]);
   const track = await checkPage(page(`<input type="range" aria-label="x">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#1f3fae,#b3261e)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(track), ["red, white and blue"]);
+  assert.deepEqual([rules(track), isNear(track)], [[], true]);
 });
 test("text styled through ::first-line is a problem it can't read", async () => {
   const out = await checkPage(page(`<p class="f">First line.</p>`, `.f::first-line{color:#bbb}`), { views: VIEWS, states: STATES });
@@ -178,14 +327,14 @@ test("text styled through ::first-line is a problem it can't read", async () => 
 });
 test("thin paints count: a straight SVG line's stroke and a 1px hairline", async () => {
   const line = await checkPage(page(`<svg width="200" height="60"><line x1="0" y1="30" x2="200" y2="30" stroke="#1f3fae" stroke-width="2"/><circle cx="100" cy="30" r="6" fill="#b3261e"/></svg>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(line), ["red, white and blue"], "a blue line under a red note");
+  assert.deepEqual([rules(line), isNear(line)], [[], true], "a blue line under a red note");
   const hair = await checkPage(page(`<div style="height:1px;width:200px;background:#1f3fae"></div><div style="margin-top:6px;width:40px;height:20px;background:#b3261e"></div>`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(hair), ["red, white and blue"]);
+  assert.deepEqual([rules(hair), isNear(hair)], [[], true]);
 });
 test("animations are finished before colours are read", async () => {
   const out = await checkPage(page(`<div style="display:flex;gap:4px"><div class="r" style="width:60px;height:40px"></div><div style="width:60px;height:40px;background:#1f3fae"></div></div>`,
     `@keyframes k{from{background:#fff}to{background:#b3261e}}.r{animation:k 60s forwards}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"], "read at its end, red, not at its start, white");
+  assert.deepEqual([rules(out), isNear(out)], [[], true], "read at its end, red, not at its start, white");
   const endless = await checkPage(page(`<p class="e">Pulsing.</p>`, `@keyframes p{to{opacity:.2}}.e{animation:p 1s infinite}`), { views: VIEWS, states: STATES });
   assert.ok(rules(endless).includes("unread"), "an endless one can't be settled: " + rules(endless));
 });
@@ -223,7 +372,7 @@ test("a pseudo-element's border over text is a cover; a frame around text is not
 });
 test("a range track coloured through a custom property on the input is read", async () => {
   const out = await checkPage(page(`<input type="range" aria-label="x" style="--track:linear-gradient(90deg,#1f3fae,#b3261e)">`, `input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--track)}`), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"]);
+  assert.deepEqual([rules(out), isNear(out)], [[], true]);
 });
 test("a button input's label and an SVG animation element are problems it can't read", async () => {
   assert.deepEqual(rules(await checkPage(page(`<input type="submit" value="Send">`), { views: VIEWS, states: STATES })), ["unread"]);
@@ -240,7 +389,7 @@ test("a bar that stays on screen is beside everything that scrolls under it", as
   const body = (pos) => `<div style="position:${pos};top:0;height:20px;background:#fff"><div style="margin-left:40px;width:60px;height:20px;background:#1f3fae"></div></div>
     <div style="height:800px"></div><div style="margin-left:50px;width:60px;height:20px;background:#b3261e"></div>`;
   const sticky = await checkPage(page(body("sticky")), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(sticky), ["red, white and blue"]);
+  assert.deepEqual([rules(sticky), isNear(sticky)], [[], true]);
   const still = await checkPage(page(body("static")), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(still), []);
   assert.equal(still.notes.length, 1);
@@ -250,7 +399,7 @@ test("a canvas's pixels are read", async () => {
     const x = document.getElementById("c").getContext("2d");
     x.fillStyle = "#b3261e"; x.fillRect(0, 0, 60, 40); x.fillStyle = "#1f3fae"; x.fillRect(70, 0, 60, 40);</script>`;
   const out = await checkPage(page(body), { views: VIEWS, states: STATES });
-  assert.deepEqual(rules(out), ["red, white and blue"]);
+  assert.deepEqual([rules(out), isNear(out)], [[], true]);
 });
 test("in dark mode the page's own colours are read", async () => {
   const f = page(`<p>Words.</p>`, `@media (prefers-color-scheme:dark){body{background:#111;color:#333}}`);

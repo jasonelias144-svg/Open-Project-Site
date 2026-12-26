@@ -48,20 +48,82 @@
  *   grey isn't checked. Code, pre, kbd and samp may take syntax colours.
  *   The logotype is left out here too: its purple dot is a mark, not a
  *   word, as the design has it.
- * - **Red and blue text never appear together.** No view has both red text
- *   (OKLCH hue from 345° through 40°) and blue text (hue 220° to 280°),
- *   counting text with chroma of at least 0.04, wherever it is.
- * - **Red, white and blue never assemble.** No clearly red colour (chroma
- *   at least 0.08) is painted within 24px of a clearly blue one, so the
- *   three can't meet in one place on the page's white or light grounds.
- *   Paints shown at less than half opacity are not counted. A box that
- *   stays on screen as the page scrolls (inside position: sticky or fixed)
- *   is compared by its horizontal distance alone, since anything below it
- *   can scroll under it. This reads "assemble" as side by side; red and
- *   blue far apart in one view are reported as a note, not a problem. The
- *   24px and the hue and chroma bounds are this check's, not the founder's
- *   words. STATUS.md records his answer, relayed by Muse (side by side, a
- *   general idea, not to be quantified), for him to confirm.
+ * - **Red and blue, as the founder put it.** His words, 2026-12-24: "I
+ *   meant side by side. It was in response to a single equation or formula
+ *   had a red symbol and a blue symbol on a white background. That was all.
+ *   Also, not set in stone, just a general idea. Red, white, and blue should
+ *   be able to co-exist on the same page without drawing attention to that
+ *   particular combination." He agreed to Muse's suggestion: keep that
+ *   case, and note the rest for the eye. So:
+ *   - red text (OKLCH hue from 345° through 40°) and blue text (hue 220° to
+ *     280°), counting text with chroma of at least 0.04, in one line on a
+ *     light ground (OKLCH lightness at least 0.85 behind either) is a problem,
+ *     in code too. Two lines are level when their first lines overlap by at
+ *     least half the shorter one's height, and at one height when they are
+ *     level, or apart along the row (touching counts) and overlapping by a
+ *     quarter (centred tiles whose captions differ by a line; a subscript
+ *     then a superscript). They are side by side when both
+ *     hold together (no text on them wraps onto another line, so neither is a
+ *     word in a paragraph) and the gap between them is at most 10 ems of the
+ *     larger text, however the page is built around them (tiles, captions
+ *     above or below, groups, wrappers, links, floats, table cells). Red and
+ *     blue are in one line when they are at one height and either side by side
+ *     or joined by a chain of lines, each at one height with the next and side
+ *     by side with it (the glyphs of a formula wider than 10 ems); or when
+ *     they share a line context and are level, or at one height with their
+ *     texts in different blocks within it and both lines holding together
+ *     (the glyphs of captioned tiles, each tile its own block). The 10 ems
+ *     are this check's
+ *     bound, not his words. The line context decides for lines that aren't
+ *     chained. It is the nearest ancestor that isn't part of a line; inline
+ *     elements are part of one, and so are the parts of a MathML formula, the
+ *     pieces of one SVG drawing, the items of an inline flex or grid, and the
+ *     items of a flex row or a grid that each draw one line or whose texts
+ *     don't wrap (a formula of tiles, with or without a caption, an annotation
+ *     or limits stacked in a tile; a row of labels).
+ *     Text clipped away for screen readers doesn't count in that test.
+ *     Display: contents wrappers are looked through, and a block inside an
+ *     inline-level box (an inline-block, an inline flex or grid) or inside a
+ *     flex-row or grid item on its row's line (a glyph set as a block in a
+ *     tile, a caption under it) is on the line that box sits in. In a
+ *     flex-row or grid item that holds text that wraps, a text still leads
+ *     the item, and is on the row's line, when its line holds together
+ *     (every piece of text its box lays out on that line keeps all its
+ *     fragments there; nested boxes, inline-blocks included, left out) and
+ *     lies above or below all the text in the item that wraps (a glyph over
+ *     or under a long caption, before a line break, a card's heading over
+ *     its paragraph); text placed absolutely in the item is left out of that
+ *     test. Only the nearest such item is tried, and then the row it leads
+ *     into if that is an item too (a group of tiles in a formula), so a
+ *     short line deep in a page column doesn't join the whole page;
+ *   - in one line on a ground that isn't light, or both in a view but never
+ *     in one line, they are a note. Words in paragraphs that wrap, in separate
+ *     page columns or cards, count as apart. So do texts more than 10 ems
+ *     apart, and not chained, in flex and grid items holding text that wraps,
+ *     floats, table cells, and stacked parts such as a fraction's numerator
+ *     and denominator, except inside an inline-level box (a link or
+ *     inline-block around a card or a whole layout) or inside a flex-row or
+ *     grid item on its row's line, where they count as on that line. Short
+ *     labels set side by side in a flex row or grid count as one line, however
+ *     far apart along it, and so do short cards and page columns whose texts
+ *     don't wrap, and the leading lines of cards and page columns, at the
+ *     heights where their lines meet. And any two short lines at one height
+ *     (their heights differing by up to three quarters of a line, when apart
+ *     along the row) within 10 ems, or chained through such lines, count as
+ *     one line, such as a red button beside a blue one, a sidebar's link
+ *     beside a column's heading, the ends of a row of short labels, or the
+ *     first and last cells of a table row of short cells. Red and blue ones
+ *     there are a problem: a false problem, never a silent pass. So are red
+ *     and blue at one height in a paragraph that flows across CSS columns;
+ *   - a clearly red colour (chroma at least 0.08) painted within 24px of a
+ *     clearly blue one is a note for the eye, not a problem: he asked that
+ *     proximity not be quantified, and that the built page be judged by eye
+ *     and changed if anything jumps out. Paints shown at less than half
+ *     opacity aren't counted, and a box that stays on screen as the page
+ *     scrolls (inside position: sticky or fixed) is compared by its
+ *     horizontal distance alone, since anything below it can scroll under
+ *     it. Red and blue farther apart in one view are a note too.
+ *   The bounds and the 24px are this check's, not his words.
  * - **Nothing unread.** Each of these is a problem, never a pass:
  *   something painted over the text (a background, a gradient, a border, a
  *   shape or an image); text over an SVG shape, a canvas, an image or a
@@ -82,14 +144,14 @@
  *   a script changes as the page scrolls or within 300 ms of its stopping;
  *   frames that stop for more than a second during the scroll-through, or a
  *   page that keeps growing as it scrolls; a scroll-through that doesn't
- *   finish in two minutes (when the page has stopped answering, after one
- *   more try in a fresh browser; a hang that passes on that try is printed
- *   as "retried", and in CI as a warning, and isn't a problem; at each hang
- *   the busiest of this check's Chromium threads go to stderr);
- *   the axis moving from its position before a
+ *   finish in two minutes, or that fails any other way (when the page has
+ *   stopped answering, after one more try in a fresh browser; a hang that
+ *   passes on that try is printed as "retried", and in CI as a warning, and
+ *   isn't a problem; at each hang the busiest of this check's Chromium
+ *   threads go to stderr); the axis moving from its position before a
  *   reading; an SVG animation element, or SVG drawn through use or marker;
  *   a pseudo-element at the text with a margin or a transform; a script
- *   error; a slider that doesn't move.
+ *   error as the page loads; a slider that doesn't move.
  *
  * What it can't see: states other than those three (hover outlines,
  * selected text, the axis between its three positions); colours partway
@@ -106,14 +168,39 @@
  * style sheets) or to properties that aren't attributes (a checkbox's
  * checked state, an input's value) rather than to elements' attributes or
  * content, and anything a script does more than 300 ms after scrolling
- * stops; and a script that hangs as the slider moves or in one of the
- * three states, which only CI's 20-minute job limit stops (the
+ * stops; a script error thrown after the page has loaded (by a scroll
+ * handler, a timer or a state); where text inside an inner scroller sits
+ * on the page (each piece is placed as it was scrolled into view, so two
+ * lines far apart in one scroller can seem to share a line: a false
+ * problem, never a silent pass); text inside a shadow root, which is
+ * neither read for contrast nor for red and blue; red and blue in one line
+ * set in a vertical writing mode or rotated, or as glyphs placed absolutely
+ * in a positioned block, since lines are compared by their height on the
+ * page alone; glyphs of one formula set at different heights, so that their
+ * lines overlap by less than a quarter of the shorter one's height, as in
+ * tiles aligned at their tops, bottoms or captions' baselines whose captions
+ * above or below differ by a line, or centred tiles whose captions differ by
+ * two lines or more (as on a phone, where captions wrap further) (a note);
+ * a formula inline in a paragraph that wraps, whose red and blue parts
+ * overlap by less than half a line, such as a subscript and then a
+ * superscript (a note: in one block, only level lines are joined, so that
+ * two lines set tight stay apart); a formula set across table cells, its
+ * glyphs more than 10 ems apart with no chain (a note: each cell is its own
+ * line context); two glyphs of one formula more than 10
+ * ems apart with no chain between them, that is, no lines that hold, each at
+ * one height with the next and within 10 ems of it, such as a raised "·" in
+ * wide tiles or glyphs spread far apart (a note, unless the line context joins
+ * them); a glyph that shares its line with a gloss that wraps, so its line
+ * doesn't hold (a note, unless the line context joins them); a formula drawn
+ * as SVG shapes or on a canvas rather than as text, which is read only as
+ * paint (a note for the eye); and a script that hangs as the slider moves or
+ * in one of the three states, which only CI's 20-minute job limit stops (the
  * scroll-through has its own limit, and loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
  *
  * Written by Claude (AI), technical lead, 2026-12-24; changed after its
- * independent reviews on 2026-12-24 and 2026-12-25.
+ * independent reviews on 2026-12-24, 2026-12-25 and 2026-12-26.
  */
 "use strict";
 const fs = require("fs");
@@ -130,7 +217,12 @@ const STATES = [
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
   { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
 ];
-const NEAR = 24; // px: "side by side"
+const NEAR = 24; // px: "side by side", reported for the eye, not as a rule
+const LIGHT = 0.85; // OKLCH lightness of a light ground (white, stone, light grey)
+// Two short lines at one height this close (in ems of the larger text) are
+// side by side, however the page is built; a formula's glyphs are joined
+// through the glyphs between them. This check's bound, not his words.
+const NEAR_EMS = 10;
 
 function lin(c) { return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
 function luminance(c) { return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
@@ -188,9 +280,53 @@ function judge(m, label) {
     const k = hue(t.fg, 0.04);
     if (k === "red") reds.push(t); if (k === "blue") blues.push(t);
   }
-  if (reds.length && blues.length)
-    problems.push({ rule: "red and blue text", where: `${reds[0].where} and ${blues[0].where}`, label,
-      detail: `red text ("${reds[0].text}", ${hex(reds[0].fg)}) and blue text ("${blues[0].text}", ${hex(blues[0].fg)})` });
+  // Red and blue text in one line. Two lines are level when their first
+  // lines overlap by at least half the shorter one's height, and at one
+  // height when they are level, or apart along the row and overlapping by
+  // a quarter (tiles whose captions differ by a line). They sit side by
+  // side when both hold together (no text on them wraps onto another line,
+  // so neither is a word in a paragraph) and the gap between them is at
+  // most NEAR_EMS times the larger text's size. Red and blue are in one
+  // line when they share a line context (the same block) and are level, or
+  // at one height with their texts in different blocks within it and both
+  // lines holding together (each text's own block: captioned tiles; two
+  // lines of one paragraph set tight share a block and stay apart, and so
+  // does a chip with a block inside, in a heading set tight, from the next
+  // line's words); or are at one height and either
+  // side by side or joined by a chain of
+  // lines, each at one height with the next and side by side with it (the
+  // glyphs of one formula, however wide).
+  const overlap = (a, b, f) => Math.min(a.line.bottom, b.line.bottom) - Math.max(a.line.top, b.line.top) >=
+    f * Math.min(a.line.bottom - a.line.top, b.line.bottom - b.line.top);
+  const level = (a, b) => overlap(a, b, 0.5);
+  const sideBySide = (a, b) => a.line.holds && b.line.holds && a.line.left !== undefined &&
+    Math.max(0, Math.max(a.line.left, b.line.left) - Math.min(a.line.right, b.line.right)) <=
+      NEAR_EMS * Math.max(a.size, b.size);
+  const apartAlong = (a, b) => Math.max(a.line.left, b.line.left) >= Math.min(a.line.right, b.line.right);
+  const atOneHeight = (a, b) => level(a, b) || (overlap(a, b, 0.25) && apartAlong(a, b));
+  // The chains: lines that hold, joined when at one height and side by
+  // side. Sorted by top, so only lines that can overlap are compared.
+  const held = m.texts.filter((t) => t.line && t.line.holds && t.line.left !== undefined)
+    .sort((x, y) => x.line.top - y.line.top);
+  const up = new Map(held.map((t) => [t, t]));
+  const find = (x) => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
+  for (let i = 0; i < held.length; i++)
+    for (let j = i + 1; j < held.length && held[j].line.top < held[i].line.bottom; j++)
+      if (sideBySide(held[i], held[j]) && atOneHeight(held[i], held[j])) up.set(find(held[i]), find(held[j]));
+  const chained = (a, b) => up.has(a) && up.has(b) && find(a) === find(b);
+  const oneLine = (a, b) => a.line && b.line &&
+    ((a.line.block === b.line.block && (level(a, b) || (a.line.own !== b.line.own && a.line.holds && b.line.holds && atOneHeight(a, b)))) || (atOneHeight(a, b) && (sideBySide(a, b) || chained(a, b))));
+  const onLight = (t) => t.pairs.some(([, bg]) => oklch(bg).L >= LIGHT);
+  let line = null, dark = null;
+  for (const r of reds) for (const b of blues) if (oneLine(r, b)) { if (onLight(r) || onLight(b)) { line = line || [r, b]; } else dark = dark || [r, b]; }
+  const both = (r, b) => `red text ("${r.text}", ${hex(r.fg)}) and blue text ("${b.text}", ${hex(b.fg)})`;
+  if (line)
+    problems.push({ rule: "red and blue text", where: `${line[0].where} and ${line[1].where}`, label,
+      detail: `${both(line[0], line[1])} in one line on a light ground` });
+  else if (dark)
+    notes.push(`${label}: ${both(dark[0], dark[1])} in one line on a ground that isn't light; for the eye`);
+  else if (reds.length && blues.length)
+    notes.push(`${label}: ${both(reds[0], blues[0])} both appear, never in one line`);
   const R = [], B = [];
   for (const p of m.paints) {
     if (p.c[3] < 0.5) continue;
@@ -200,8 +336,7 @@ function judge(m, label) {
   let near = null;
   for (const r of R) { for (const b of B) if (gap(r.box, b.box, r.stuck !== b.stuck) <= NEAR) { near = [r, b]; break; } if (near) break; }
   if (near)
-    problems.push({ rule: "red, white and blue", where: `${near[0].where} and ${near[1].where}`, label,
-      detail: `red ${near[0].role} ${hex(near[0].c)} within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)}` });
+    notes.push(`${label}: red ${near[0].role} ${hex(near[0].c)} (${near[0].where}) within ${NEAR}px of blue ${near[1].role} ${hex(near[1].c)} (${near[1].where}); for the eye`);
   else if (R.length && B.length)
     notes.push(`${label}: red (${R[0].where}, ${hex(R[0].c)}) and blue (${B[0].where}, ${hex(B[0].c)}) both appear, never side by side`);
   return { problems, notes, left, texts: m.texts.length };

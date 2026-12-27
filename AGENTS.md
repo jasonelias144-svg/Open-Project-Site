@@ -22,17 +22,24 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 
 - **What it is:** the Open Project's public website: one interface to begin
   exploring the project, its current work and its history.
-- **Run:** no site yet. When there is one, serve the repository root with any
-  static server, for example `python3 -m http.server`.
-- **Test:** `python3 tools/check_links.py` and
-  `python3 -B -m unittest discover -s tools` (must pass before a pull request
-  is marked ready). Page checks join these with the first page. The lab page
-  also has `node lab/living-society/tests/run_gemini_test.mjs` (in CI) and a
-  local browser check, `lab/living-society/tests/browser_check.cjs`, which
-  needs Playwright and a local server (see its header).
+- **Run:** serve the repository root with any static server, for example
+  `python3 -m http.server`, and open `http://localhost:8000/`.
+- **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
+  `python3 -B -m unittest discover -s tools`, and, with Playwright's
+  Chromium, `node tools/test_check_colours.cjs` and
+  `node tools/check_colours.cjs` (all must pass before a pull request is
+  marked ready). The lab page also has
+  `node lab/living-society/tests/run_gemini_test.mjs` (in CI) and a local
+  browser check, `lab/living-society/tests/browser_check.cjs`, which needs
+  Playwright and a local server (see its header).
 - **Merge method:** squash
-- **Release:** GitHub Pages from `main`, once there is a page. The domain, its
-  purchase and its DNS are the founder's.
+- **Release:** GitHub Pages, deployed from `main` at the repository root, once
+  the founder turns Pages on; the domain, its purchase and its DNS are the
+  founder's. A release is a merge to `main`, after the checks above pass.
+  **Check that it worked** (P6): the published address loads over HTTPS; the
+  page it serves is `main`'s `index.html` (compare it with
+  `git show main:index.html`); and the browser console shows no errors.
+  Record the date, the commit and the result under "Live" in `STATUS.md`.
 - **Data:** none collected. The site is static. A page may keep data in the
   visitor's own browser only after the visitor turns it on, and must show what
   it keeps and let them clear it (as `lab/living-society/` does).
@@ -53,9 +60,17 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   the [design language](docs/design-language.md) is an enhancement only:
   nothing depends on seeing it.
 - **The founder's palette rules.** Text is black in light mode and white or
-  light grey in dark mode. Red and blue text never appear together, and red,
-  white and blue never assemble; purple mediates where warm meets cool. A
-  check enforces this once there is a palette.
+  light grey in dark mode. Red and blue are never side by side on a white
+  ground, as a red symbol and a blue symbol would be in one formula; purple
+  mediates where warm meets cool. In his words, 2026-12-24: "not set in
+  stone, just a general idea. Red, white, and blue should be able to
+  co-exist on the same page without drawing attention to that particular
+  combination. … just make the site as you would and then we can play it by
+  ear, if anything jumps out, we change it." `tools/check_colours.cjs`
+  checks contrast and fails red and blue text in one line on a light
+  ground; red and blue near each other otherwise are notes for the eye. Its
+  header says what that reading is. "Purple mediates" needs a designer's
+  eye.
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

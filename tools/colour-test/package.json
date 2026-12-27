@@ -1,0 +1,9 @@
+{
+  "name": "open-project-site-colour-test-tools",
+  "private": true,
+  "description": "Test-only tools for tools/check_colours.cjs. Not part of the site.",
+  "license": "CC0-1.0",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

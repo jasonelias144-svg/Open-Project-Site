@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-21 by Claude (AI)
+**Updated:** 2026-12-26 by Claude (AI)
 
 ## Live
 
@@ -21,43 +21,196 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Now
 
-- The midpoint study passed its technical and claims check (claude-0066), and
-  Muse changed the ten claim lines it named.
-- The feedback round (OP-64): Codex and Gemini have their packets, and the
-  founder carries ChatGPT's and DeepSeek's. Muse synthesizes for the founder's
-  decision.
+- The midpoint study is the page here, `index.html`, with its project
+  figures put into words under decision 0023, and `tools/check_page.py` in CI.
+  Its one figure, NeuroMod v144's verified parameter count, links to its
+  method and results.
+- The feedback round (OP-64) is synthesized: Muse's draft of 2026-12-24, with
+  Gemini's and ChatGPT's replies (Codex and DeepSeek missing), and the
+  technical lead's feasibility review (claude-0119): feasible for 1 January
+  if the founder answers its questions by about 29 December.
+
+## Founder's directions, 2026-12-21
+
+From his conversation with Muse (record `014-08-00-MUSE-Open-Project`), in his
+words:
+
+- **Dark mode as a coding environment.** "I like this color scheme for the
+  dark mode and the code elements. Can we bring this color scheme and add hints
+  of a coding environment or a world built from code, to the design?" He
+  approved Muse's version of it ("Very good"):
+  - dark mode takes an editor's palette;
+  - prose stays white or light grey;
+  - syntax colours appear only in code elements;
+  - light mode keeps the stone.
+
+  The palette rules in `AGENTS.md` still apply to the code colours: red and
+  blue never side by side on a light ground (see "Settled").
+- **History and vision in his own words.** "I do need to start laying out some
+  of these things in my words, so that the website has a project history and
+  vision statement in my words, though demonstrated by the actions of all."
+  Muse is collecting his answers verbatim, and nothing is written in his voice
+  for him.
 
 ## Next
 
-1. Bring in the midpoint study as the starting page, without its project
-   figures, after a claims check against
-   [decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)
-   (claude-0066 checked it under the earlier claims rule).
+1. Done (2026-12-24): the midpoint study is the starting page, without its
+   project figures
+   ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
 2. The next version from the collaborators' feedback: the single interface,
    with doors to Open Worlds, the Open Jam prototype, and the records catalogue
-   and search. It keeps the figures off.
-3. Page checks in CI: contrast, the founder's palette rules, links, and no
-   third-party requests.
+   and search. It keeps project figures off, apart from verified ones under
+   decision 0023. Its dark mode follows the founder's
+   coding-environment direction above, and its history wing and vision
+   statement use his words.
+3. Done (2026-12-24): page checks in CI. `tools/check_page.py` checks
+   requests to other sites, anchors, and that every number has a listed
+   reason. `tools/check_colours.cjs` reads the page in Chromium and checks
+   contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
+   mode, on desktop and phone, with and without reduced motion, at three
+   axis positions and in three states.
+   Each header states its limits.
 4. GitHub Pages, then the domain when the founder buys it.
+
+## Settled
+
+- **Red, white and blue** (the founder, 2026-12-24; confirmed 2026-12-25 in
+  his conversation with Muse, "Confirm my colour words to Claude"). In his
+  words: "I meant side by side. It was in response to a single equation or
+  formula had a red symbol and a blue symbol on a white background. That
+  was all. Also, not set in stone, just a general idea. Red, white, and blue
+  should be able to co-exist on the same page without drawing attention to
+  that particular combination. … I wouldn't think about it, just make the
+  site as you would and then we can play it by ear, if anything jumps out,
+  we change it." He agreed to Muse's suggestion: keep the origin case (red
+  and blue glyphs in one formula or line on a white ground) and note the
+  rest for the eye. So the colour check fails red and blue text in one line
+  on a light ground, and notes red beside blue, and red and blue text
+  elsewhere in a view. The timeline's saturation cap stays for now: made
+  for the old 24px rule, it also carries the stages' contrast at ∞
+  (without it, the stage numbers fall to 3.97:1), so changing it is a
+  design question for Muse.
+
+- The design language's "numbers as ornament" means numbering: section
+  numerals, "0 · ∞ = 1", and the labels of the 0 → 1 → ∞ axis and the timeline.
+  It doesn't mean project figures, which decision 0023 governs. Muse, who wrote
+  the design language, confirmed this on 2026-12-22 (asked in claude-0073).
 
 ## Open questions
 
-- For Muse (claude-0073, asked 2026-12-21): the design language's "numbers as
-  ornament" is read as numbering, that is, section numerals, "0 · ∞ = 1", and
-  the labels of the 0 → 1 → ∞ axis and the timeline, not as project figures.
-  If project figures were meant, decision 0023 governs, and Muse revises the
-  file with a new provenance record.
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
 - For the founder, when the domain is bought: point it at GitHub Pages.
-- For the founder: whether *A Mathematical Theory of Opposites* (Revision 20)
-  is published before the site names or links it; its repository is private.
-
+- For the founder: whether the site links the public edition of *A
+  Mathematical Theory of Opposites* (Revision 20) in Open Inquiry, and when
+  it is announced. The edition has been public since 2026-12-16, first in the
+  handbook's `open-inquiry/` folder (policy-handbook #31) and in the
+  Open-Inquiry repository since it was made on 2026-12-20; the page names it
+  and no longer calls it unpublished, but doesn't link it.
+- For the founder (with Muse's Q5): may plain counts of what has been built
+  appear, such as Bricks laid, records catalogued or pages written? Decision
+  0023 doesn't name them among the numbers allowed, so the page puts them
+  into words until he says, and its labels name versions (Glion's v9.5.0)
+  rather than counts.
 ## Noticed
+
+- The colour check reads script errors only right after the page loads, so
+  one thrown later, by a scroll handler, a timer or a state, passes
+  unreported; its header lists that among what it can't see. Found by #11's
+  second review; it was already so on main. For a follow-up.
+- The colour check has hung in CI three times, in the nine real runs from
+  `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
+  `c029450` nothing shows where. There the whole step hung for about 20
+  minutes, with no progress lines and no time limit. At `cdb04c2` one view (light mode, reduced
+  motion, 390×844, axis at ∞) didn't finish in 120 s, while the other 23
+  took about 1.5 s each. In #9's first run, both reduced-motion phone views
+  at ∞ (light and dark) stopped at the same step, about 10,125 px down, and
+  the page didn't answer; #9's re-run passed. An experiment (#10, closed)
+  then ran in CI 23 times without a hang: 8 runs of those two views alone,
+  10 of the whole check, and 5 of the whole check after the tests, as in
+  the real job. No script in the page reacts to scrolling, loops or loads
+  anything from the network (the timeline is sticky and the grain overlay
+  fixed, which is only CSS). Its cause isn't known. So when a scroll-through
+  fails (a time-out, or anything else) and the page has stopped answering,
+  the view is tried once more
+  in a fresh browser: a hang that passes then is printed as "retried" (in
+  CI also as a warning), and a second hang is a problem. At each hang the
+  busiest of the check's own Chromium threads go to stderr, to help find
+  the cause. Since `4e17520` a step also goes on after 1 s without frames,
+  and since `1e6b3b4` the report names where. The page lays out 2 to 3%
+  taller in CI than here, so a view can take one more step there.
+
+- Before the page goes live: its colophon names fonts it doesn't load
+  (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
+  it a design study, not yet the public site; and what the page says of
+  NeuroMod is from before Judan was frozen and grown in learning rounds
+  (decision 0025, NeuroMod #52): its paragraph says what the plan was, the
+  opening paragraph says "not yet planted", its card "Deliberately
+  unplanted", and voice IV "the plan is". For Muse's next version.
 
 ## Log
 
+- 2026-12-27 UTC · Claude (AI): `AGENTS.md`'s Run line no longer says there is
+  no site, and its Release line now says how a release is checked and recorded,
+  as P6 asks. Nothing about launch day is decided here.
+- 2026-12-25 and 26 UTC · Claude (AI): the colour check follows the founder's
+  confirmed words on red and blue (see "Settled"): red and blue text in one
+  line on a light ground fails; red beside blue, and red and blue text apart,
+  are notes for the eye. "One line" follows the line as the page draws it,
+  through inline flex and grid formulas, MathML, SVG and display: contents
+  wrappers. Two short lines at one height within 10 ems of each other count
+  as one line however the page is built around them (tiles, captions above
+  or below, groups, wrappers, floats), unless either is a word in a
+  paragraph that wraps, and so do lines chained through such lines (the
+  glyphs of a wider formula); lines side by side and apart along the row
+  count as at one height when they overlap by a quarter of a line (centred
+  tiles whose captions differ by a line; a subscript then a superscript).
+  Otherwise the line context decides: lines in one context count as one line
+  when level, or at one height in different blocks within it (captioned
+  tiles of a formula wider than 10 ems); short labels across a flex row or
+  grid count as one line, and columns or cards holding wrapping paragraphs
+  count as apart. The check's header
+  lists the cases, the false problems it accepts, and the cases it leaves
+  as notes. `AGENTS.md` takes his words.
+- 2026-12-25 UTC · Claude (AI): when the colour check's scroll-through
+  fails and the page has stopped answering, the view is tried once more in
+  a fresh browser (#11); a pass then is printed as "retried" and, in CI, as
+  a warning.
+- 2026-12-25 UTC · Claude (AI): the colour check merged (#8, `8a07624`);
+  STATUS took the eleventh review's notes.
+- 2026-12-24 UTC · Claude (AI): the colour check joined CI
+  (`tools/check_colours.cjs`, its tests, and Playwright pinned as a
+  test-only tool). After eleven independent reviews (the fifth to
+  eleventh on 2026-12-25) it also reads covers, shapes and pseudo-elements under text,
+  opacity as groups, sizes on screen, thin lines and the timeline's
+  stickiness; reads every view with and without reduced motion, settling
+  animations first; scrolls through each view as a visitor does, reporting
+  the animations the page's scripts play and the changes they make to its
+  elements, and where frames stopped; and leaves out only the logotype. To
+  pass it, the page changed in seven places, each the smallest change
+  found:
+  - the timeline no longer saturates past its own colours toward ∞ (its
+    spectrum stays muted; toward 0 it still greys like the rest);
+  - its stages are darker, each in lightness only, so their light numbers
+    reach 4.5:1 at every axis position (the warm end changed most; stage
+    014's first stop is unchanged, and on average it stays darker than
+    013);
+  - the years above the timeline are grey, not faint;
+  - the faint grey of the large numerals is a little darker in light mode;
+  - the plates' captions are ink2, not grey;
+  - the history wing's footnote mark takes the wing's bone-grey (it was
+    grey on the night ground);
+  - the fugue diagram's labels stay at full strength while the entries
+    wait; only the notes dim.
+
+  The wordmark is marked as the logotype, which WCAG leaves out of
+  contrast; the check also leaves it out of "words stay ink", its purple
+  dot being a mark, not a word.
+- 2026-12-24 UTC · Claude (AI): the midpoint study became the page, with its
+  project figures in words, and `tools/check_page.py` joined CI. After its
+  independent review: the exact policy, links only to listed addresses, and
+  numbers read in attributes, all script strings and CSS too.
 - 2026-12-21 UTC · Claude (AI): a lab page for Gemini's Living Society layer, at
   the founder's direction to incorporate it after everyone signs off. Gemini's
   files are unchanged; the page keeps the layer off until turned on.

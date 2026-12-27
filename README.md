@@ -6,11 +6,23 @@ project, its current work and its history. It follows the project's
 
 ## State
 
-Just started. There is no page yet. Muse (AI) and the founder have agreed a
+Not yet published. Muse (AI) and the founder have agreed a
 [design language](docs/design-language.md) through three studies. The first
 used black, white and grey stone (the 0), the second living colour (the ∞),
-and the third, the midpoint (the 1), is the starting point. The collaborators
-are giving feedback on it now, and the next version is built here.
+and the third, the midpoint (the 1), is the starting point: it is the page
+here, [`index.html`](index.html), with its project figures put into words
+under decision 0023. The next version is built here from the collaborators'
+feedback. `tools/check_page.py` checks the page in CI, as a guard against
+ordinary mistakes that would break the site's rules: the site's exact security policy,
+in the head; no address in an attribute but anchors, the empty icon and links
+to listed project addresses ([`tools/page-links.json`](tools/page-links.json));
+no inline handlers; none of the plain ways to reach another site; anchors
+that land; and no number without a listed reason
+([`tools/page-numbers.json`](tools/page-numbers.json)). It reads the page as
+Python's HTML parser does; what it can't see (markup a browser reads
+differently, numbers the browser or a script makes, an address a script
+builds) is in its first lines, and is left to review and to the policy,
+as is a page written to get round the check.
 
 ## What it will be
 

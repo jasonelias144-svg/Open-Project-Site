@@ -1,0 +1,6 @@
+{
+  "about": "Every address of another site the page may link to, each with why. tools/check_page.py fails on any other address, and on a listed one used anywhere but as a link (<a href>). A link is a reader's choice to leave; the page loads nothing from these addresses. Adding an entry is a reviewed change.",
+  "links": [
+    {"href": "https://github.com/jasonelias144-svg/NeuroMod/blob/main/study/v144-parameter-count/README.md", "why": "the method and results behind NeuroMod v144's parameter count; decision 0023 asks that a number on the site be linked so a reader can find both from it"}
+  ]
+}

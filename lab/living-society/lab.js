@@ -232,11 +232,11 @@ $("useCode").addEventListener("click", (ev) => {
   leave("The code is saved. Reloading to use it…", { marker: "code-used" });
 });
 
-// Forgotten in another tab, or storage cleared: stop here too, at once (there
-// is no double tap to wait out). "Forgotten" is said only when this tab's own
-// read finds nothing; if it can't read, it still stops and reloads, without
-// saying so. Only when the data is still there does it stay. A tab that is
-// off shows what is now stored.
+// Forgotten in another tab, or storage cleared: a tab that is on stops here
+// too, at once (there is no double tap to wait out), and reloads from what is
+// stored, even if the data is back by the time it reads. "Forgotten" is said
+// only when this tab's own read finds nothing. A tab that is off shows what is
+// now stored.
 window.addEventListener("storage", (ev) => {
   if (leaving) return;
   if (!society) { render(); return; }

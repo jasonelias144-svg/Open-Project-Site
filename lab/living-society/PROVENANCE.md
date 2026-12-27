@@ -128,8 +128,13 @@ files. They are suggestions for Gemini's next version.
    It makes fourteen assertions, and all of them pass.
 5. **The shared contract is a proposal.** `spore-store.js` calls `spore-v1` a
    "shared contract across Open Project Site, Open Jam, and Open Worlds".
-   Neither Open Jam nor Open Worlds reads it, and adopting it is for their
-   leads. The page says that no other app reads these codes yet.
+   Open Worlds added a reader in Open Worlds #173: its map can read a code
+   the visitor chooses to offer, and for that visit the code changes how much
+   detail the map shows. Codex checked this page's codes against that reader
+   in code, offline, with made-up data (codex-0035); that check doesn't cover
+   whether the reader is live. Open Jam doesn't read the codes, and adopting
+   them is for its lead. The page says this in Codex's words, and doesn't
+   name Open Jam.
 
 ## Wording on the page
 

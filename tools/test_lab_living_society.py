@@ -192,6 +192,15 @@ class LabGuards(unittest.TestCase):
     def test_forget_is_disabled_while_leaving(self):
         self.assertIn('$("forget").disabled = Boolean(leaving);', self.js)
 
+    def test_code_paragraph_says_what_reads_a_code(self):
+        # Codex's words (codex-0035): this lab and the Open Worlds map read a
+        # code, and the map only if the visitor offers it.
+        self.assertIn(
+            "<p>You can paste the code into this lab in another browser. The Open Worlds map can also read it"
+            " if you choose to offer it. On the map it changes how much detail you see for that visit.</p>",
+            self.html)
+        self.assertNotIn("No other app reads these codes", self.html)
+
     def test_presses_show_in_the_page_colours(self):
         self.assertIn("-webkit-tap-highlight-color: transparent", self.css)
         self.assertRegex(self.css, r"::selection\s*\{\s*background:\s*var\(--line\)")

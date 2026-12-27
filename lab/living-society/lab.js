@@ -233,23 +233,34 @@ $("useCode").addEventListener("click", (ev) => {
 });
 
 // Forgotten in another tab, or storage cleared: stop here too, at once (there
-// is no double tap to wait out), once this tab's own read confirms nothing is
-// left. A tab that is off shows what is now stored.
+// is no double tap to wait out). "Forgotten" is said only when this tab's own
+// read finds nothing; if it can't read, it still stops and reloads, without
+// saying so. Only when the data is still there does it stay. A tab that is
+// off shows what is now stored.
 window.addEventListener("storage", (ev) => {
   if (leaving) return;
   if (!society) { render(); return; }
   if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) {
-    if (readBack() === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
+    const found = readBack();
+    if (found === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
+    else if (found === "unknown") leave("Another tab changed the layer's data. Reloading…", { wait: 0 });
     else render();
   }
 });
 
 // A page restored from the browser's back-forward cache missed any storage
-// event while it was away. If the layer is on here but its data is gone, it
-// was forgotten elsewhere: stop the same way.
+// event while it was away. If its data was stored when it was hidden and is
+// gone now, it was forgotten elsewhere: stop the same way. A page whose data
+// was never stored (a browser refusing writes) isn't mistaken for forgotten.
+let keptWhenHidden = false;
+window.addEventListener("pagehide", () => { keptWhenHidden = readBack() === "kept"; });
 window.addEventListener("pageshow", (ev) => {
-  if (!ev.persisted || leaving || !society) return;
-  if (readBack() === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
+  if (!ev.persisted || leaving) return;
+  if (society && keptWhenHidden && readBack() === "gone") {
+    leave("Forgotten in another tab. Reloading…", { wait: 0 });
+    return;
+  }
+  render();
 });
 
 if (wasTurnedOn()) start();

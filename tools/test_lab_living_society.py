@@ -166,6 +166,13 @@ class ForgetIsConfirmed(unittest.TestCase):
         self.assertIn("notConfirmed = true;", unconfirmed)
         self.assertIn("Try again, or clear this site's data in the browser's settings.", unconfirmed)
         self.assertIn('<button type="button" id="retryForget" class="btn" hidden>Try again</button>', self.html)
+        self.assertIn('$("retryForget").hidden = !notConfirmed;', self.js)
+        # "Try again" runs from the guard, after it has stopped the press, so
+        # nothing else answers while the page stays.
+        self.assertRegex(self.js, r'function guard\(ev\) \{\s*if \(leaving\) \{\s*ev\.stopPropagation\(\);'
+                                  r'\s*ev\.preventDefault\(\);\s*if \(notConfirmed && ev\.type === "click" && '
+                                  r'ev\.detail <= 1 && [^\n]*closest\("#retryForget"\)\) \{\s*forgetAndCheck\(\);')
+        self.assertEqual(self.js.count("forgetAndCheck();"), 2)
 
     def test_each_failed_retry_reads_differently(self):
         check = self._function("function forgetAndCheck() {")
@@ -176,20 +183,17 @@ class ForgetIsConfirmed(unittest.TestCase):
     def test_other_tab_forget_is_read_back(self):
         listener = self.js[self.js.index('window.addEventListener("storage"'):]
         listener = listener[: listener.index("\n});\n")]
-        self.assertLess(listener.index('readBack() === "gone"'), listener.index('leave("Forgotten in another tab.'))
+        self.assertLess(listener.index('if (found === "gone") leave("Forgotten in another tab.'),
+                        listener.index('else if (found === "unknown") leave('))
+        self.assertIn("const found = readBack();", listener)
+        self.assertEqual(listener.count('"Forgotten in another tab.'), 1)
 
     def test_restored_page_checks_storage(self):
+        self.assertIn('window.addEventListener("pagehide", () => { keptWhenHidden = readBack() === "kept"; });', self.js)
         listener = self.js[self.js.index('window.addEventListener("pageshow"'):]
         listener = listener[: listener.index("\n});\n")]
-        self.assertIn("if (!ev.persisted || leaving || !society) return;", listener)
-        self.assertLess(listener.index('readBack() === "gone"'), listener.index('leave("Forgotten in another tab.'))
-        self.assertIn('$("retryForget").hidden = !notConfirmed;', self.js)
-        # "Try again" runs from the guard, after it has stopped the press, so
-        # nothing else answers while the page stays.
-        self.assertRegex(self.js, r'function guard\(ev\) \{\s*if \(leaving\) \{\s*ev\.stopPropagation\(\);'
-                                  r'\s*ev\.preventDefault\(\);\s*if \(notConfirmed && ev\.type === "click" && '
-                                  r'ev\.detail <= 1 && [^\n]*closest\("#retryForget"\)\) \{\s*forgetAndCheck\(\);')
-        self.assertEqual(self.js.count("forgetAndCheck();"), 2)
+        self.assertIn("if (!ev.persisted || leaving) return;", listener)
+        self.assertIn('if (society && keptWhenHidden && readBack() === "gone") {', listener)
 
 
 def _rgb(hexcode):

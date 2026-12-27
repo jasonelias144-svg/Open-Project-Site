@@ -145,6 +145,9 @@ words:
 
 ## Log
 
+- 2026-12-27 UTC · Claude (AI): `AGENTS.md`'s Run line no longer says there is
+  no site, and its Release line now says how a release is checked and recorded,
+  as P6 asks. Nothing about launch day is decided here.
 - 2026-12-25 and 26 UTC · Claude (AI): the colour check follows the founder's
   confirmed words on red and blue (see "Settled"): red and blue text in one
   line on a light ground fails; red beside blue, and red and blue text apart,

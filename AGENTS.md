@@ -22,16 +22,21 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 
 - **What it is:** the Open Project's public website: one interface to begin
   exploring the project, its current work and its history.
-- **Run:** no site yet. When there is one, serve the repository root with any
-  static server, for example `python3 -m http.server`.
+- **Run:** serve the repository root with any static server, for example
+  `python3 -m http.server`, and open `http://localhost:8000/`.
 - **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
   `python3 -B -m unittest discover -s tools`, and, with Playwright's
   Chromium, `node tools/test_check_colours.cjs` and
   `node tools/check_colours.cjs` (all must pass before a pull request is
   marked ready).
 - **Merge method:** squash
-- **Release:** GitHub Pages from `main`, once there is a page. The domain, its
-  purchase and its DNS are the founder's.
+- **Release:** GitHub Pages, deployed from `main` at the repository root, once
+  the founder turns Pages on; the domain, its purchase and its DNS are the
+  founder's. A release is a merge to `main`, after the checks above pass.
+  **Check that it worked** (P6): the published address loads over HTTPS; the
+  page it serves is `main`'s `index.html` (compare it with
+  `git show main:index.html`); and the browser console shows no errors.
+  Record the date, the commit and the result under "Live" in `STATUS.md`.
 - **Data:** none collected. The site is static.
 
 ## Rules specific to this repository

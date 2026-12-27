@@ -183,17 +183,20 @@ class ForgetIsConfirmed(unittest.TestCase):
     def test_other_tab_forget_is_read_back(self):
         listener = self.js[self.js.index('window.addEventListener("storage"'):]
         listener = listener[: listener.index("\n});\n")]
-        self.assertLess(listener.index('if (found === "gone") leave("Forgotten in another tab.'),
-                        listener.index('else if (found === "unknown") leave('))
-        self.assertIn("const found = readBack();", listener)
-        self.assertEqual(listener.count('"Forgotten in another tab.'), 1)
+        self.assertIn('leave(readBack() === "gone" ? "Forgotten in another tab. Reloading…"', listener)
+        self.assertNotIn("render()", listener[listener.index("ev.newValue === null"):])
 
     def test_restored_page_checks_storage(self):
-        self.assertIn('window.addEventListener("pagehide", () => { keptWhenHidden = readBack() === "kept"; });', self.js)
+        hide = self.js[self.js.index('window.addEventListener("pagehide"'):]
+        hide = hide[: hide.index("\n});\n")]
+        self.assertIn('keptWhenHidden = readBack() === "kept";', hide)
+        self.assertIn("rawWhenHidden = storedRaw();", hide)
         listener = self.js[self.js.index('window.addEventListener("pageshow"'):]
         listener = listener[: listener.index("\n});\n")]
         self.assertIn("if (!ev.persisted || leaving) return;", listener)
-        self.assertIn('if (society && keptWhenHidden && readBack() === "gone") {', listener)
+        # Replaced while away, not only removed: compare what is stored with what was.
+        self.assertIn("if (society && keptWhenHidden && storedRaw() !== rawWhenHidden) {", listener)
+        self.assertIn('leave(readBack() === "gone" ? "Forgotten in another tab. Reloading…"', listener)
 
 
 def _rgb(hexcode):

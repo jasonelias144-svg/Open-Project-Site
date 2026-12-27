@@ -85,11 +85,13 @@
   browser's blue tap highlight is turned off.
 - **While the page reloads, it says why:** "Forgotten. Nothing is stored.",
   "The code is saved. Reloading to use it…", or "Forgotten in another tab.
-  Reloading…". When another tab forgets, this tab reads storage back and
-  reloads at once if nothing is left (if it can't read, it reloads without
-  saying "Forgotten"), unless its own forget is unconfirmed; a page restored
-  from the back-forward cache whose data was stored when it was hidden
-  checks the same way. Using a
+  Reloading…". When another tab forgets, or storage is cleared, a tab that is
+  on reloads at once from what is stored, unless its own forget is
+  unconfirmed; it says "Forgotten in another tab" only when its read finds
+  nothing, and otherwise "Another tab changed the layer's data". A page that
+  is on and comes back from the back-forward cache does the same if what is
+  stored changed while it was away; a page that is off shows what is stored
+  now. Using a
   code also says so beside the button, where the visitor is, and the reloaded
   page says "The code is in use." there.
 - **Data left from an earlier visit, or from another tab, is shown.** If the

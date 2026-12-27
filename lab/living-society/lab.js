@@ -241,23 +241,31 @@ window.addEventListener("storage", (ev) => {
   if (leaving) return;
   if (!society) { render(); return; }
   if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) {
-    const found = readBack();
-    if (found === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
-    else if (found === "unknown") leave("Another tab changed the layer's data. Reloading…", { wait: 0 });
-    else render();
+    // The layer's state in this tab's memory is now out of date whatever the
+    // read finds, so stop and reload from what is stored; say "Forgotten" only
+    // when the read finds nothing.
+    leave(readBack() === "gone" ? "Forgotten in another tab. Reloading…"
+      : "Another tab changed the layer's data. Reloading…", { wait: 0 });
   }
 });
 
 // A page restored from the browser's back-forward cache missed any storage
-// event while it was away. If its data was stored when it was hidden and is
-// gone now, it was forgotten elsewhere: stop the same way. A page whose data
-// was never stored (a browser refusing writes) isn't mistaken for forgotten.
+// event while it was away. If the layer is on, its data was stored when the
+// page was hidden, and what is stored now differs (forgotten, or forgotten and
+// started again, elsewhere), the state in memory is out of date: stop and
+// reload the same way, so it can't write old data over new. A page whose data
+// was never stored (a browser refusing writes) isn't mistaken for changed.
 let keptWhenHidden = false;
-window.addEventListener("pagehide", () => { keptWhenHidden = readBack() === "kept"; });
+let rawWhenHidden = null;
+window.addEventListener("pagehide", () => {
+  keptWhenHidden = readBack() === "kept";
+  rawWhenHidden = storedRaw();
+});
 window.addEventListener("pageshow", (ev) => {
   if (!ev.persisted || leaving) return;
-  if (society && keptWhenHidden && readBack() === "gone") {
-    leave("Forgotten in another tab. Reloading…", { wait: 0 });
+  if (society && keptWhenHidden && storedRaw() !== rawWhenHidden) {
+    leave(readBack() === "gone" ? "Forgotten in another tab. Reloading…"
+      : "Another tab changed the layer's data. Reloading…", { wait: 0 });
     return;
   }
   render();

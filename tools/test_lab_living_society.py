@@ -11,6 +11,11 @@
   checks in a browser): the layer is started in one place, from "Turn on" or
   a later visit that left it on, and the click guard is a capture-phase
   listener set before anything is reset.
+- Also in the script's text: "Forgotten" is said in one place, only after a
+  read of storage finds nothing, and the read tells a failed read or missing
+  storage from nothing stored. Otherwise the page warns, offers "Try again"
+  (run by the guard, which stops every other press) and doesn't reload.
+  tests/browser_check.cjs checks success, failure and retry in a browser.
 - index.html carries its content security policy, exactly as written here,
   before its first <link>.
 - The page's colours, in lab.css: hex values only in the two :root blocks of
@@ -118,6 +123,56 @@ class LivingSocietyLab(unittest.TestCase):
         self.assertLess(forget.index('leaving = "'), forget.index("RESET_SOCIETY"))
         # Forgotten in another tab: this tab reloads too.
         self.assertIn('window.addEventListener("storage"', js)
+
+
+class ForgetIsConfirmed(unittest.TestCase):
+    """Forgetting is announced only once storage reads back empty (codex-0035)."""
+
+    def setUp(self):
+        self.html = (LAB / "index.html").read_text(encoding="utf-8")
+        self.js = (LAB / "lab.js").read_text(encoding="utf-8")
+
+    def _function(self, start):
+        body = self.js[self.js.index(start):]
+        return body[: body.index("\n}\n") + 2]
+
+    def _forget_handler(self):
+        forget = self.js[self.js.index('$("forget").addEventListener'):]
+        return forget[: forget.index("\n});\n")]
+
+    def test_read_back_tells_unreadable_from_empty(self):
+        read = self._function("function readBack() {")
+        self.assertIn('if (!s) return "unknown";', read)
+        self.assertIn('try { return s.getItem(DEFAULT_STORAGE_KEY) === null ? "gone" : "kept"; }'
+                      ' catch (_e) { return "unknown"; }', read)
+
+    def test_forgotten_is_said_only_after_an_empty_read(self):
+        self.assertEqual(self.js.count('"Forgotten. Nothing is stored."'), 1)
+        check = self._function("function forgetAndCheck() {")
+        gone = check.index('if (found === "gone") {')
+        self.assertLess(check.index("removeItem(DEFAULT_STORAGE_KEY)"), check.index("readBack()"))
+        self.assertLess(check.index("readBack()"), gone)
+        self.assertGreater(check.index('leave("Forgotten. Nothing is stored."'), gone)
+        # The button's handler announces nothing and doesn't reload by itself.
+        forget = self._forget_handler()
+        self.assertNotIn("leave(", forget)
+        self.assertIn("forgetAndCheck();", forget)
+
+    def test_unconfirmed_forget_warns_offers_retry_and_stays(self):
+        check = self._function("function forgetAndCheck() {")
+        unconfirmed = check[check.index("return;\n  }"):]  # the path when the read didn't find nothing
+        self.assertNotIn("leave(", unconfirmed)
+        self.assertNotIn("reload", unconfirmed)
+        self.assertIn("notConfirmed = true;", unconfirmed)
+        self.assertIn("Try again, or clear this site's data in the browser's settings.", unconfirmed)
+        self.assertIn('<button type="button" id="retryForget" class="btn" hidden>Try again</button>', self.html)
+        self.assertIn('$("retryForget").hidden = !notConfirmed;', self.js)
+        # "Try again" runs from the guard, after it has stopped the press, so
+        # nothing else answers while the page stays.
+        self.assertRegex(self.js, r'function guard\(ev\) \{\s*if \(leaving\) \{\s*ev\.stopPropagation\(\);'
+                                  r'\s*ev\.preventDefault\(\);\s*if \(notConfirmed && ev\.type === "click" && '
+                                  r'ev\.detail <= 1 && [^\n]*closest\("#retryForget"\)\) \{\s*forgetAndCheck\(\);')
+        self.assertEqual(self.js.count("forgetAndCheck();"), 2)
 
 
 def _rgb(hexcode):

@@ -8,17 +8,23 @@ const $ = (id) => document.getElementById(id);
 const voiceButtons = Array.from(document.querySelectorAll("#voiceList button.voice"));
 const voiceNames = voiceButtons.map((b) => b.querySelector(".name").textContent);
 let society = null;
-let leaving = ""; // once the page is about to reload: what the status says; nothing more is recorded
+let leaving = ""; // once a forget has begun or the page is about to reload: what the status says; nothing more is recorded
 let usingCode = false; // that reload is to use a pasted code: the boxes stay where they are
 let turnedOnAt = -Infinity; // when "Turn on" was last pressed, on performance.now()'s clock
 let answered = false; // the layer has answered a voice opened in this visit
+let notConfirmed = false; // a forget that reading storage back didn't confirm: no reload, "Try again" offered
 
 // Runs before the layer's own listener on #voiceList (capture phase, on the
-// document). Once the page is leaving, no click or change reaches the layer.
+// document). Once the page is leaving, no click or change reaches the layer,
+// or any other listener. While a forget isn't confirmed, the page stays
+// here, so the guard stays up, and "Try again" is the one press it answers.
 function guard(ev) {
   if (leaving) {
     ev.stopPropagation();
     ev.preventDefault();
+    if (notConfirmed && ev.type === "click" && ev.detail <= 1 && ev.target.closest && ev.target.closest("#retryForget")) {
+      forgetAndCheck();
+    }
     return;
   }
   if (ev.type === "click" && society && ev.target.closest && ev.target.closest("#voiceList button.voice")) {
@@ -37,6 +43,16 @@ function storedRaw() {
   const s = storage();
   if (!s) return null;
   try { return s.getItem(DEFAULT_STORAGE_KEY); } catch (_e) { return null; }
+}
+
+// After a forget: "gone" only when a read succeeds and finds nothing under
+// the layer's key, "kept" when it finds something, and "unknown" when storage
+// can't be reached or read. storedRaw() reads those last as nothing stored,
+// so it can't confirm a forget.
+function readBack() {
+  const s = storage();
+  if (!s) return "unknown";
+  try { return s.getItem(DEFAULT_STORAGE_KEY) === null ? "gone" : "kept"; } catch (_e) { return "unknown"; }
 }
 
 // Turned on in an earlier visit? Only then does the layer start on load.
@@ -92,6 +108,7 @@ function render() {
   $("forget").hidden = !(on || leftOver) || clearing;
   $("forget").disabled = Boolean(leaving);
   $("forget").textContent = on ? "Turn off and forget" : "Forget it";
+  $("retryForget").hidden = !notConfirmed;
   // While off, the stored view still shows anything left from an earlier visit.
   $("responseBox").hidden = !(on || leftOver) || clearing;
   $("carryBox").hidden = !on || clearing;
@@ -142,14 +159,38 @@ $("turnOn").addEventListener("click", (ev) => {
 $("forget").addEventListener("click", (ev) => {
   if (leaving || ev.detail > 1) return;
   if (byPointer(ev) && performance.now() - turnedOnAt < 1000) return;
-  leaving = "Forgotten. Nothing is stored.";
+  // From here the guard above stops every click and change: nothing more is recorded.
+  leaving = "Forgetting…";
   if (society) society.engine.dispatch({ type: "RESET_SOCIETY" });
-  const s = storage();
-  try { if (s) s.removeItem(DEFAULT_STORAGE_KEY); } catch (_e) { /* nothing stored */ }
   society = null;
-  // Reloading drops the layer's listeners; until then the guard above stops clicks.
-  leave("Forgotten. Nothing is stored.", { marker: "forgotten" });
+  forgetAndCheck();
 });
+
+// Remove what is stored, then read it back. Only a read that finds nothing
+// is announced as forgotten; then the page reloads, which drops the layer's
+// listeners. Otherwise it says so, offers "Try again" (the guard runs it) and
+// doesn't reload, since a reload would start the layer from what is still
+// stored; the guard stays up until the visitor reloads.
+function forgetAndCheck() {
+  const s = storage();
+  try { if (s) s.removeItem(DEFAULT_STORAGE_KEY); } catch (_e) { /* the read below decides */ }
+  const found = readBack();
+  if (found === "gone") {
+    notConfirmed = false;
+    leave("Forgotten. Nothing is stored.", { marker: "forgotten" });
+    return;
+  }
+  leaving = (notConfirmed ? "Tried again. " : "")
+    + (found === "kept"
+      ? "Not forgotten: this browser still holds the layer's data."
+      : "Not confirmed: the page couldn't read this browser's storage to check that the layer's data is gone.")
+    + " Reloading this page could turn the layer back on; until then, nothing more is recorded."
+    + " Try again, or clear this site's data in the browser's settings.";
+  notConfirmed = true;
+  render();
+  // "Turn off and forget" is now hidden; keep the keyboard's place.
+  if (document.activeElement !== $("retryForget")) $("status").focus({ preventScroll: true });
+}
 
 $("makeCode").addEventListener("click", () => {
   if (society && !leaving) $("codeOut").value = society.exportSpore();

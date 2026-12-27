@@ -39,11 +39,13 @@
   those tokens everywhere else, with no hex value, colour function or colour
   name; and WCAG AA contrast in both modes. For consent it checks the script's
   text only: that the layer is started in one place, and that the guard is in
-  place and set before anything is reset. CI runs it.
+  place and set before anything is reset; and that "Forgotten" is said in one
+  place, only after a read of storage finds nothing, with "Try again" and no
+  reload otherwise. CI runs it.
 - **The content security policy** in `index.html` stops the page loading
   anything from elsewhere, and the unit test checks it is there. A reviewer
-  confirmed in a browser that it blocks outside loads; CI doesn't run a
-  browser.
+  confirmed in a browser that it blocks outside loads; CI doesn't open this
+  page in a browser.
 - `tests/browser_check.cjs`: the consent behaviour itself, in a real
   browser. It is run locally, because it needs Playwright: nothing stored
   before "Turn on"; nothing stored after a click straight after "Turn off and
@@ -54,8 +56,13 @@
   from an earlier visit shown while off and forgettable with "Forget it"; a
   tab that is off showing what another tab stored; using a code saying so
   beside the button, before and after the reload, and keeping the visitor's
-  place; and storage that won't write reported as "for this visit only". It
-  records outside requests and errors in every browser context it opens.
+  place; storage that won't write reported as "for this visit only"; and
+  forgetting confirmed by reading storage back: "Forgotten" with nothing
+  stored when removing works, and, when removing fails, reading back fails or
+  there is no storage, a warning and "Try again" with no reload, the stored
+  record unchanged by later presses, and "Try again" forgetting once removing
+  works. It records outside requests and errors in every browser context it
+  opens.
 
 ## How the page handles the layer's state
 
@@ -88,6 +95,16 @@
 - **Known limit:** with the layer on in two tabs, each tab keeps its own copy
   in memory, and the tab clicked last decides what is stored. An import in
   one tab can be overwritten by a click in the other.
+- **"Forgotten" is said only once storage reads back empty** (Codex's
+  review, codex-0035). After removing the layer's key, the page reads it back.
+  Only a read that succeeds and finds nothing counts; a read that fails, or a
+  browser whose storage can't be reached, doesn't. When it counts, the page
+  says "Forgotten. Nothing is stored." and reloads as before. Otherwise it says
+  the data is still there, or that it couldn't check, warns that reloading
+  could turn the layer back on, and suggests clearing the site's data in the
+  browser's settings. It offers "Try again" and doesn't reload. Until the
+  visitor reloads, the guard below stays up and "Try again" is the only
+  press it answers, so nothing more is recorded.
 - **Forgetting can't be undone by a click.** Once "Turn off and forget" or
   "Forget it" is pressed, a guard on the document stops every click and change
   before the layer's own listener sees it, until the page reloads. If another

@@ -1,5 +1,5 @@
 // A browser check of the lab page's consent behaviour, run locally (it needs
-// Playwright and Chromium, which CI doesn't install).
+// Playwright, Chromium and a local server; CI doesn't run it).
 // Usage, from the repository root:
 //   python3 -m http.server 8765 --bind 127.0.0.1 &
 //   node lab/living-society/tests/browser_check.cjs
@@ -14,8 +14,12 @@
 // stored; that using a code says so beside the button, before and after the
 // page reloads, keeps the visitor's place, stays quiet for a late second tap
 // and answers a later press; that storage which won't write is reported as
-// "for this visit only"; and that the page requests nothing from elsewhere and
-// logs no errors.
+// "for this visit only"; that "Turn off and forget" says "Forgotten" only once
+// storage reads back empty, and otherwise (removing fails, reading fails, or
+// there is no storage) says so, offers "Try again", doesn't reload, and records
+// nothing more, and that "Try again" says so if it fails again and forgets once
+// removing works; and that the page requests nothing from elsewhere and logs
+// no errors.
 // Reloads are awaited as 'load' events, since the page marks a reload with
 // history.replaceState, which Playwright also counts as a navigation.
 // CC0. Written by Claude (AI), technical lead.
@@ -200,6 +204,94 @@ const { chromium } = require('playwright');
   await f1.click('#useCode');
   r.msgAfterSlowPress = await f1.textContent('#codeMsg');
   r.statusAfterUsingCode = await f1.textContent('#status');
+  // Forgetting is announced only once storage reads back empty. Each press is
+  // read in the same task, before a reload timer could run. Storage failures
+  // are made by replacing Storage's methods in the page, for this test only.
+  const pressForget = (p) => p.evaluate((key) => {
+    document.getElementById('forget').click();
+    const retry = document.getElementById('retryForget');
+    let stored;
+    try { stored = (window.realGet || Storage.prototype.getItem).call(window.localStorage, key); } catch (_e) { stored = 'unreadable'; }
+    return { status: document.getElementById('status').textContent, retryHidden: retry ? retry.hidden : null, stored };
+  }, KEY);
+  // Reads that survive the page reloading under them (as it does without the fix).
+  const safe = (p, fn, arg) => p.evaluate(fn, arg).catch(e => 'error: ' + String(e.message).split('\n')[0]);
+  const realStored = (p) => safe(p, key => (window.realGet || Storage.prototype.getItem).call(window.localStorage, key), KEY);
+  const loaded = (p) => p.waitForEvent('load', { timeout: 5000 }).then(() => true, () => false);
+  const countLoads = (p) => { const n = { loads: 0 }; p.on('load', () => { n.loads += 1; }); return n; };
+  // Success: forgotten at once, nothing stored, no "Try again", then the reload.
+  const ctx9 = await newContext({ viewport: { width: 390, height: 844 } });
+  const s1 = await ctx9.newPage();
+  await s1.goto(base); await s1.click('#turnOn'); await s1.click('#voiceList button.voice >> nth=3');
+  const s1Load = loaded(s1);
+  const s1Now = await pressForget(s1);
+  r.forgetOkStatus = s1Now.status; r.forgetOkStoredAtOnce = s1Now.stored; r.forgetOkRetryHidden = s1Now.retryHidden;
+  r.forgetOkReloaded = await s1Load;
+  r.forgetOkAfterReload = await s1.textContent('#status');
+  r.forgetOkStoredAfter = await realStored(s1);
+  // Failure: removing throws, so the record stays. The page says so, offers
+  // "Try again", doesn't reload, and later presses record nothing.
+  const ctx10 = await newContext({ viewport: { width: 390, height: 844 } });
+  const x = await ctx10.newPage();
+  await x.goto(base); await x.click('#turnOn'); await x.click('#voiceList button.voice >> nth=3');
+  const kept = await x.evaluate(key => localStorage.getItem(key), KEY);
+  const xn = countLoads(x);
+  await x.evaluate(() => { window.realRemove = Storage.prototype.removeItem; Storage.prototype.removeItem = function () { throw new Error('test only'); }; });
+  const xNow = await pressForget(x);
+  r.keptStatus = xNow.status.startsWith("Not forgotten: this browser still holds the layer's data.");
+  r.keptRetryShown = xNow.retryHidden === false;
+  await x.waitForTimeout(1500); // past the 600 ms a confirmed forget waits before reloading
+  r.keptNoReload = xn.loads === 0;
+  r.keptExactly = (await realStored(x)) === kept;
+  r.keptButtonsHidden = await safe(x, () => ['turnOn', 'forget', 'retryForget'].map(id => String(document.getElementById(id) && document.getElementById(id).hidden)).join(' '));
+  r.keptFocus = await safe(x, () => document.activeElement.id);
+  await x.click('#voiceList button.voice >> nth=5', { timeout: 3000 }).catch(() => {});
+  await safe(x, () => { document.getElementById('turnOn').click(); document.getElementById('useCode').click(); });
+  r.keptAfterLaterPresses = (await realStored(x)) === kept;
+  // "Try again" while removing still fails: it says so, and still no reload.
+  await x.click('#retryForget', { timeout: 3000 }).catch(() => {});
+  r.retryAgainStatus = String(await safe(x, () => document.getElementById('status').textContent)).startsWith('Tried again. Not forgotten:');
+  await x.waitForTimeout(800);
+  r.retryAgainNoReload = xn.loads === 0 && (await realStored(x)) === kept;
+  // "Try again" once removing works: forgotten, the reload, and a later click recreates nothing.
+  await safe(x, () => { Storage.prototype.removeItem = window.realRemove; });
+  const xLoad = loaded(x);
+  const xRetry = await safe(x, key => {
+    document.getElementById('retryForget').click();
+    return { status: document.getElementById('status').textContent, stored: localStorage.getItem(key) };
+  }, KEY);
+  r.retryOkStatus = xRetry && xRetry.status; r.retryOkStoredAtOnce = xRetry && xRetry.stored;
+  r.retryOkReloaded = await xLoad;
+  r.retryOkAfterReload = await safe(x, () => document.getElementById('status').textContent);
+  await x.click('#voiceList button.voice >> nth=2', { timeout: 3000 }).catch(() => {});
+  r.retryOkLaterClickStored = await realStored(x);
+  // Failure: removing works but reading back throws, so absence isn't confirmed.
+  // A later click mustn't write the record back.
+  const ctx11 = await newContext({ viewport: { width: 390, height: 844 } });
+  const y = await ctx11.newPage();
+  await y.goto(base); await y.click('#turnOn'); await y.click('#voiceList button.voice >> nth=3');
+  const yn = countLoads(y);
+  await y.evaluate(() => { window.realGet = Storage.prototype.getItem; Storage.prototype.getItem = function () { throw new Error('test only'); }; });
+  const yNow = await pressForget(y);
+  r.unreadStatus = yNow.status.startsWith("Not confirmed: the page couldn't read this browser's storage");
+  r.unreadRetryShown = yNow.retryHidden === false;
+  await y.waitForTimeout(1500);
+  r.unreadNoReload = yn.loads === 0;
+  await y.click('#voiceList button.voice >> nth=6', { timeout: 3000 }).catch(() => {});
+  r.unreadLaterClickStored = await realStored(y);
+  // Failure: no storage at all (reaching it throws). The layer ran for this
+  // visit only, but the page can't confirm that, so it says so.
+  const ctx12 = await newContext({ viewport: { width: 390, height: 844 } });
+  await ctx12.addInitScript(() => { Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('test only'); } }); });
+  const z = await ctx12.newPage();
+  await z.goto(base); await z.click('#turnOn');
+  r.noStoreOnStatus = await z.textContent('#status');
+  const zn = countLoads(z);
+  const zNow = await pressForget(z);
+  r.noStoreStatus = zNow.status.startsWith("Not confirmed: the page couldn't read this browser's storage");
+  r.noStoreRetryShown = zNow.retryHidden === false;
+  await z.waitForTimeout(1500);
+  r.noStoreNoReload = zn.loads === 0;
   r.overflow = await a.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   r.offSite = off; r.errors = errs;
   console.log(JSON.stringify(r, null, 2));
@@ -221,6 +313,16 @@ const { chromium } = require('playwright');
     statusWhileUsingCode: "The code is saved. Reloading to use it…",
     statusAfterUsingCode: "On. What it remembers is kept in this browser only.",
     tabBStatus: "On. What it remembers is kept in this browser only.",
+    forgetOkStatus: "Forgotten. Nothing is stored.", forgetOkStoredAtOnce: null, forgetOkRetryHidden: true,
+    forgetOkReloaded: true, forgetOkAfterReload: "Off. Nothing is stored.", forgetOkStoredAfter: null,
+    keptStatus: true, keptRetryShown: true, keptNoReload: true, keptExactly: true,
+    keptButtonsHidden: "true true false", keptFocus: "status", keptAfterLaterPresses: true,
+    retryAgainStatus: true, retryAgainNoReload: true,
+    retryOkStatus: "Forgotten. Nothing is stored.", retryOkStoredAtOnce: null, retryOkReloaded: true,
+    retryOkAfterReload: "Off. Nothing is stored.", retryOkLaterClickStored: null,
+    unreadStatus: true, unreadRetryShown: true, unreadNoReload: true, unreadLaterClickStored: null,
+    noStoreOnStatus: "On, for this visit only: this browser isn't keeping it.",
+    noStoreStatus: true, noStoreRetryShown: true, noStoreNoReload: true,
   };
   const bad = Object.entries(expect).filter(([k, v]) => r[k] !== v).map(([k]) => k);
   if (r.offSite.length) bad.push("offSite");

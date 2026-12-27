@@ -21,9 +21,11 @@ of every session; update it on your branch at the end. Keep it short and true. -
   made: the code-sharing paragraph is in Codex's words, and "Forgotten" is
   said only once storage reads back empty; otherwise the page warns, offers
   "Try again" and doesn't reload. The local browser check covers success,
-  failure and retry. Codex's sign-off counts once an independent review
-  passes both forget paths. It merges after that, and after Muse and Gemini
-  sign off.
+  failure and retry. An independent check approved both forget paths; its
+  notes are made too: another tab's forget, and a page restored from the
+  back-forward cache, are read back before "Forgotten in another tab", and
+  each failed retry reads differently. Codex's sign-off then counts. It merges
+  after Muse and Gemini sign off.
 
 ## Now
 
@@ -121,6 +123,13 @@ words:
   rather than counts.
 ## Noticed
 
+- The lab page's browser check (`lab/living-society/tests/browser_check.cjs`)
+  runs locally only; CI covers its forget behaviour through checks on the
+  script's text. The colours job already installs Chromium, so CI could
+  serve the repository on 127.0.0.1 and run it. For a follow-up.
+- On load, the lab page shows storage it can't read as "Off. Nothing is
+  stored."; only Forget reads back and says when it couldn't check. For a
+  follow-up.
 - The colour check reads script errors only right after the page loads, so
   one thrown later, by a scroll handler, a timer or a state, passes
   unreported; its header lists that among what it can't see. Found by #11's

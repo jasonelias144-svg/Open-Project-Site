@@ -166,6 +166,23 @@ class ForgetIsConfirmed(unittest.TestCase):
         self.assertIn("notConfirmed = true;", unconfirmed)
         self.assertIn("Try again, or clear this site's data in the browser's settings.", unconfirmed)
         self.assertIn('<button type="button" id="retryForget" class="btn" hidden>Try again</button>', self.html)
+
+    def test_each_failed_retry_reads_differently(self):
+        check = self._function("function forgetAndCheck() {")
+        self.assertIn("forgetTries += 1;", check)
+        self.assertIn('forgetTries === 2 ? "Tried again. "', check)
+        self.assertIn("`Tried again (${forgetTries - 1} times). `", check)
+
+    def test_other_tab_forget_is_read_back(self):
+        listener = self.js[self.js.index('window.addEventListener("storage"'):]
+        listener = listener[: listener.index("\n});\n")]
+        self.assertLess(listener.index('readBack() === "gone"'), listener.index('leave("Forgotten in another tab.'))
+
+    def test_restored_page_checks_storage(self):
+        listener = self.js[self.js.index('window.addEventListener("pageshow"'):]
+        listener = listener[: listener.index("\n});\n")]
+        self.assertIn("if (!ev.persisted || leaving || !society) return;", listener)
+        self.assertLess(listener.index('readBack() === "gone"'), listener.index('leave("Forgotten in another tab.'))
         self.assertIn('$("retryForget").hidden = !notConfirmed;', self.js)
         # "Try again" runs from the guard, after it has stopped the press, so
         # nothing else answers while the page stays.

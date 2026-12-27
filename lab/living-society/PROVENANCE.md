@@ -85,7 +85,9 @@
   browser's blue tap highlight is turned off.
 - **While the page reloads, it says why:** "Forgotten. Nothing is stored.",
   "The code is saved. Reloading to use it…", or "Forgotten in another tab.
-  Reloading…". When another tab forgets, this tab reloads at once. Using a
+  Reloading…". When another tab forgets, this tab reads storage back and
+  reloads at once if nothing is left, unless its own forget is unconfirmed; a
+  page restored from the back-forward cache checks the same way. Using a
   code also says so beside the button, where the visitor is, and the reloaded
   page says "The code is in use." there.
 - **Data left from an earlier visit, or from another tab, is shown.** If the
@@ -108,7 +110,8 @@
 - **Forgetting can't be undone by a click.** Once "Turn off and forget" or
   "Forget it" is pressed, a guard on the document stops every click and change
   before the layer's own listener sees it, until the page reloads. If another
-  tab forgets, or storage is cleared, this tab reloads too. The code boxes have
+  tab forgets, or storage is cleared, this tab reloads too, unless its own
+  forget is unconfirmed; then it stays, with the guard up. The code boxes have
   `autocomplete="off"`, so going back to the page after forgetting doesn't
   refill a code the visitor pasted.
 - **"Suggests" shows only what the layer worked out in this visit.** Until the
@@ -132,8 +135,8 @@ files. They are suggestions for Gemini's next version.
    proposal calls the layer opt-in, but the opt-in drawer it describes is not
    in the code. The page attaches the layer only after the visitor turns it on.
 2. **Reset switches it back on.** `RESET_SOCIETY` restores the baseline,
-   which is on. The page reloads after "Turn off and forget", so the layer's
-   listeners are gone.
+   which is on. The page reloads once "Turn off and forget" is confirmed, so
+   the layer's listeners are gone; until then the guard stops it recording.
 3. **An imported code is lost.** `importSpore()` saves the code to storage,
    but the engine keeps its old state in memory and overwrites the import on
    the next step. The page reloads after an import, so the engine starts

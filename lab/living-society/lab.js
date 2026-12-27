@@ -13,6 +13,7 @@ let usingCode = false; // that reload is to use a pasted code: the boxes stay wh
 let turnedOnAt = -Infinity; // when "Turn on" was last pressed, on performance.now()'s clock
 let answered = false; // the layer has answered a voice opened in this visit
 let notConfirmed = false; // a forget that reading storage back didn't confirm: no reload, "Try again" offered
+let forgetTries = 0; // how many times this page has tried to forget, so each failed retry reads differently
 
 // Runs before the layer's own listener on #voiceList (capture phase, on the
 // document). Once the page is leaving, no click or change reaches the layer,
@@ -180,7 +181,8 @@ function forgetAndCheck() {
     leave("Forgotten. Nothing is stored.", { marker: "forgotten" });
     return;
   }
-  leaving = (notConfirmed ? "Tried again. " : "")
+  forgetTries += 1;
+  leaving = (forgetTries === 2 ? "Tried again. " : forgetTries > 2 ? `Tried again (${forgetTries - 1} times). ` : "")
     + (found === "kept"
       ? "Not forgotten: this browser still holds the layer's data."
       : "Not confirmed: the page couldn't read this browser's storage to check that the layer's data is gone.")
@@ -231,13 +233,23 @@ $("useCode").addEventListener("click", (ev) => {
 });
 
 // Forgotten in another tab, or storage cleared: stop here too, at once (there
-// is no double tap to wait out). A tab that is off shows what is now stored.
+// is no double tap to wait out), once this tab's own read confirms nothing is
+// left. A tab that is off shows what is now stored.
 window.addEventListener("storage", (ev) => {
   if (leaving) return;
   if (!society) { render(); return; }
   if (ev.key === null || (ev.key === DEFAULT_STORAGE_KEY && ev.newValue === null)) {
-    leave("Forgotten in another tab. Reloading…", { wait: 0 });
+    if (readBack() === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
+    else render();
   }
+});
+
+// A page restored from the browser's back-forward cache missed any storage
+// event while it was away. If the layer is on here but its data is gone, it
+// was forgotten elsewhere: stop the same way.
+window.addEventListener("pageshow", (ev) => {
+  if (!ev.persisted || leaving || !society) return;
+  if (readBack() === "gone") leave("Forgotten in another tab. Reloading…", { wait: 0 });
 });
 
 if (wasTurnedOn()) start();

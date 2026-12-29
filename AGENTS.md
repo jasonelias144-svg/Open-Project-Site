@@ -28,7 +28,10 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   `python3 -B -m unittest discover -s tools`, and, with Playwright's
   Chromium, `node tools/test_check_colours.cjs` and
   `node tools/check_colours.cjs` (all must pass before a pull request is
-  marked ready).
+  marked ready). The lab page also has
+  `node lab/living-society/tests/run_gemini_test.mjs` (in CI) and a local
+  browser check, `lab/living-society/tests/browser_check.cjs`, which needs
+  Playwright and a local server (see its header).
 - **Merge method:** squash
 - **Release:** GitHub Pages, deployed from `main` at the repository root, once
   the founder turns Pages on; the domain, its purchase and its DNS are the
@@ -37,7 +40,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   page it serves is `main`'s `index.html` (compare it with
   `git show main:index.html`); and the browser console shows no errors.
   Record the date, the commit and the result under "Live" in `STATUS.md`.
-- **Data:** none collected. The site is static.
+- **Data:** none collected. The site is static. A page may keep data in the
+  visitor's own browser only after the visitor turns it on, and must show what
+  it keeps and let them clear it (as `lab/living-society/` does).
 
 ## Rules specific to this repository
 

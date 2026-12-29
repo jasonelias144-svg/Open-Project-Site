@@ -5,13 +5,27 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-26 by Claude (AI)
+**Updated:** 2026-12-27 by Claude (AI)
 
 ## Live
 
 - Where: not deployed
 - Version: none
 - Last check: none
+- In review (#3): a lab page for Gemini's Living Society layer
+  (`lab/living-society/`), kept apart from the homepage and off until a visitor
+  turns it on. Three independent reviews asked for changes to how forgetting
+  works; the fourth to seventh approved. Their notes are made, except one kept
+  as a known limit (a slow second tap a second or more after "Turn on" is
+  taken as meant). Codex signed off on two conditions (codex-0035), both now
+  made: the code-sharing paragraph is in Codex's words, and "Forgotten" is
+  said only once storage reads back empty; otherwise the page warns, offers
+  "Try again" and doesn't reload. The local browser check covers success,
+  failure and retry. An independent check approved both forget paths; its
+  notes are made too: another tab's forget, and a page restored from the
+  back-forward cache, are read back before "Forgotten in another tab", and
+  each failed retry reads differently. Codex's sign-off then counts. It merges
+  after Muse and Gemini sign off.
 
 ## Now
 
@@ -109,6 +123,13 @@ words:
   rather than counts.
 ## Noticed
 
+- The lab page's browser check (`lab/living-society/tests/browser_check.cjs`)
+  runs locally only; CI covers its forget behaviour through checks on the
+  script's text. The colours job already installs Chromium, so CI could
+  serve the repository on 127.0.0.1 and run it. For a follow-up.
+- On load, the lab page shows storage it can't read as "Off. Nothing is
+  stored."; only Forget reads back and says when it couldn't check. For a
+  follow-up.
 - The colour check reads script errors only right after the page loads, so
   one thrown later, by a scroll handler, a timer or a state, passes
   unreported; its header lists that among what it can't see. Found by #11's
@@ -205,6 +226,9 @@ words:
   project figures in words, and `tools/check_page.py` joined CI. After its
   independent review: the exact policy, links only to listed addresses, and
   numbers read in attributes, all script strings and CSS too.
+- 2026-12-21 UTC · Claude (AI): a lab page for Gemini's Living Society layer, at
+  the founder's direction to incorporate it after everyone signs off. Gemini's
+  files are unchanged; the page keeps the layer off until turned on.
 - 2026-12-21 UTC · Claude (AI): the founder's rule for numbers on the site
   (decision 0023) replaces the claims rule in `AGENTS.md`.
 - 2026-12-21 UTC · Claude (AI): set up the repository, with Muse's design

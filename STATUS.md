@@ -162,13 +162,22 @@ words:
   and since `1e6b3b4` the report names where. The page lays out 2 to 3%
   taller in CI than here, so a view can take one more step there.
 
+- For the next version (Muse, with Jason; noted by site #15's fourth review):
+  the history wing's three "Enter →" doors and the timeline's "Open in
+  archive →" point back at the history section itself, and describe views
+  the page doesn't have yet; the record numbers (014-00 to 014-08) have no
+  link to the public catalogue; "the Conservatory" needs a gloss for a
+  first-time visitor.
 - Fixed before launch (2026-12-30): the colophon named fonts the page doesn't
   load; the description and footer called the page a design study, not yet
   the public site; what the page said of NeuroMod was from before Judan was
   frozen and grown in learning rounds (decision 0025, NeuroMod #52); three
   passages called record 014-08 "this conversation", written from inside
-  Muse's conversation, and now name it as Muse's conversation with Jason; and
-  an HTML comment at the top named an internal record.
+  Muse's conversation, and now name it as Muse's conversation with Jason;
+  three passages now scope ChatGPT's outside review to NeuroMod's early
+  versions (014-03); two stage labels say "since December 2026"; "occupancy
+  is provisional" is now "occupants can change"; and an HTML comment at the
+  top named an internal record.
 
 ## Log
 

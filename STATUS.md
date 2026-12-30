@@ -183,6 +183,8 @@ words:
   exercise, its library and Brick programming; the history wing's three
   doors open the records catalogue (which the page's record numbers refer
   to), the records search, and Revision 20 of the Theory of Opposites.
+  Each project card with a public repository links it (Open Jam also links
+  its live prototype); Brain has no repository yet, so its card has none.
 - 2026-12-30 UTC · Claude (AI): content fixes for the 1 January launch: the
   description, footer, colophon and NeuroMod passages brought up to date,
   the top comment removed, a privacy line in the footer and in README and

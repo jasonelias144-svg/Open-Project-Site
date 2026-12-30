@@ -116,12 +116,12 @@ words:
   reporting). This session can't change settings. (asked 2026-12-21)
 - For the founder, on launch night: turn on Pages (from `main`, at the root)
   and set the domain's DNS records, by the steps on the Drive.
-- For the founder: whether the site links the public edition of *A
-  Mathematical Theory of Opposites* (Revision 20) in Open Inquiry, and when
-  it is announced. The edition has been public since 2026-12-16, first in the
-  handbook's `open-inquiry/` folder (policy-handbook #31) and in the
-  Open-Inquiry repository since it was made on 2026-12-20; the page names it
-  and no longer calls it unpublished, but doesn't link it.
+- For the founder: when the public edition of *A Mathematical Theory of
+  Opposites* (Revision 20) is announced. Linking it is settled: the founder,
+  2026-12-30, "let's make sure all the Open Inquiry repo material goes within
+  the static site launch on Jan 1, if it's not already. That way the
+  methodology can be a part of the public interface from the start." The
+  history wing's third door now opens it; announcements wait for his word.
 - For the founder (with Muse's Q5): may plain counts of what has been built
   appear, such as Bricks laid, records catalogued or pages written? Decision
   0023 doesn't name them among the numbers allowed, so the page puts them
@@ -163,11 +163,8 @@ words:
   taller in CI than here, so a view can take one more step there.
 
 - For the next version (Muse, with Jason; noted by site #15's fourth review):
-  the history wing's three "Enter →" doors and the timeline's "Open in
-  archive →" point back at the history section itself, and describe views
-  the page doesn't have yet; the record numbers (014-00 to 014-08) have no
-  link to the public catalogue; "the Conservatory" needs a gloss for a
-  first-time visitor.
+  "the Conservatory" needs a gloss for a first-time visitor. (The history
+  wing's doors and the unlinked record numbers were fixed in site #16.)
 - Fixed before launch (2026-12-30): the colophon named fonts the page doesn't
   load; the description and footer called the page a design study, not yet
   the public site; what the page said of NeuroMod was from before Judan was
@@ -181,6 +178,11 @@ words:
 
 ## Log
 
+- 2026-12-30 UTC · Claude (AI): Open Inquiry linked from the homepage for the
+  launch, at the founder's word: the method section links the method, its
+  exercise, its library and Brick programming; the history wing's three
+  doors open the records catalogue (which the page's record numbers refer
+  to), the records search, and Revision 20 of the Theory of Opposites.
 - 2026-12-30 UTC · Claude (AI): content fixes for the 1 January launch: the
   description, footer, colophon and NeuroMod passages brought up to date,
   the top comment removed, a privacy line in the footer and in README and

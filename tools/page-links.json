@@ -3,6 +3,13 @@
   "links": [
     {"href": "https://github.com/jasonelias144-svg/NeuroMod/blob/main/study/v144-parameter-count/README.md", "why": "the method and results behind NeuroMod v144's parameter count; decision 0023 asks that a number on the site be linked so a reader can find both from it"},
     {"href": "https://github.com/jasonelias144-svg/NeuroMod/blob/main/study/judan-growth/README.md", "why": "the Judan growth study (NeuroMod #52): each learning round after v144 rebuilt from its saved weights and checked against what Gemini reported, which the NeuroMod card cites"},
-    {"href": "https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "why": "GitHub's own statement that GitHub Pages logs each visitor's IP address, cited by the footer's privacy line"}
+    {"href": "https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "why": "GitHub's own statement that GitHub Pages logs each visitor's IP address, cited by the footer's privacy line"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/README.md", "why": "Open Inquiry, the project's published method, which the method section names: how its parts fit together, its history and its exercises (founder, 2026-12-30: the Open Inquiry material goes into the launch)"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/relay/README.md", "why": "Open Inquiry's short relay exercise, which the method section offers as a way to try the method"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/README.md", "why": "Open Inquiry's library of experiments, which the method section names"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/bricks/PUBLIC-GUIDE.md", "why": "the Brick programming guide in Open Inquiry's library, which the method section names"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/history/catalogue/README.md", "why": "the public catalogue of the project's records, which the history wing's first door opens and which the page's record numbers refer to"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/tools/RECORDS-SEARCH.md", "why": "the records search tool, which the history wing's second door opens"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/opposites/README.md", "why": "the public edition of A Mathematical Theory of Opposites, Revision 20, which the history wing's third door opens (founder, 2026-12-30)"}
   ]
 }

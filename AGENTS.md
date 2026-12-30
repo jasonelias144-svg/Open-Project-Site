@@ -40,11 +40,12 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   page it serves is `main`'s `index.html` (compare it with
   `git show main:index.html`); and the browser console shows no errors.
   Record the date, the commit and the result under "Live" in `STATUS.md`.
-- **Data:** none collected by the site. The site is static. A page may keep
-  data in the visitor's own browser only after the visitor turns it on, and
-  must show what it keeps and let them clear it (as `lab/living-society/`
-  does). GitHub Pages, the host, logs each visitor's IP address for security
-  ([GitHub's statement](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection));
+- **Data:** none collected by the site. The site is static. A page may keep data
+  in the visitor's own browser only after the visitor turns it on, and must
+  show what it keeps and let them clear it (as `lab/living-society/` does).
+  GitHub Pages, the host, logs and stores each visitor's IP address for
+  security ([GitHub's
+  statement](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection));
   the homepage's footer says so, and must keep saying so while GitHub hosts
   the site.
 - **Served files:** Pages serves every tracked file from `main` at the root.

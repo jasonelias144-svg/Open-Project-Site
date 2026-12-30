@@ -50,15 +50,17 @@ def problems(cname_text, nojekyll_present, misnamed=()):
 
 def check(root):
     cname = root / "CNAME"
-    text = None
-    if cname.is_file():
+    text, out = None, []
+    if cname.exists() and not cname.is_file():
+        out.append("CNAME must be a file")
+    elif cname.is_file():
         try:
             text = cname.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
-            return ["CNAME is not UTF-8 text"]
+            out.append("CNAME is not UTF-8 text")
     misnamed = sorted(p.name for p in root.iterdir()
                       if p.name.lower() == "cname" and p.name != "CNAME")
-    return problems(text, (root / ".nojekyll").is_file(), misnamed)
+    return problems(text, (root / ".nojekyll").is_file(), misnamed) + out
 
 
 def main():

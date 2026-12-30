@@ -32,8 +32,9 @@ as is a page written to get round the check.
   to the present, with a snapshot of each stage.
 - Doors into the project: Open Worlds, the Open Jam prototype, the records
   catalogue and search, behind the publication gate.
-- Static, self-contained and accessible, with nothing collected about visitors
-  (see [AGENTS.md](AGENTS.md)).
+- Static, self-contained and accessible. The page collects nothing about
+  visitors; GitHub Pages, which hosts it, logs each visitor's IP address for
+  security, and the page's footer says so (see [AGENTS.md](AGENTS.md)).
 
 ## Licence
 

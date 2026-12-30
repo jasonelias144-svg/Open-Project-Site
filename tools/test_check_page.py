@@ -224,7 +224,7 @@ class Breaks(unittest.TestCase):
     def test_a_figure_in_an_attribute(self):
         self.caught(broken("</body>", '<span aria-label="345 bricks built">x</span></body>'), "'345'")
         self.caught(broken("</body>", '<span title="Brick 480">x</span></body>'), "'480'")
-        self.caught(broken('content="Homepage design study', 'content="Homepage design study with 37 bricks'), "'37'")
+        self.caught(broken('content="The Open Project, at the midpoint', 'content="The Open Project, with 37 bricks, at the midpoint'), "'37'")
 
     def test_a_figure_the_script_shows(self):
         self.caught(broken('desc:"figures and haiku, a long world run',

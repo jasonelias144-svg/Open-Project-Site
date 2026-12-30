@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-27 by Claude (AI)
+**Updated:** 2026-12-30 by Claude (AI)
 
 ## Live
 
@@ -22,6 +22,16 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Now
 
+- **Launch, 1 January 2027 (target).** The founder, 2026-12-30: "I believe you
+  mentioned that we could already use GitHub to host the static site. Let's
+  just get that up by Jan 1st. We can add the other layers after." Then, to
+  the technical lead's four recommendations: "Yes to recommendations." So:
+  GitHub Pages from this repository on the founder's own account (a move to
+  the project's GitHub organization comes later); the current page with the
+  fixes below, not the next version; `main` served at the root with
+  `.nojekyll`; and a privacy line in the footer saying GitHub logs visitors'
+  IP addresses. Going ahead or waiting stays his call on the evening of
+  31 December; his launch-night steps are on the Drive.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -71,7 +81,9 @@ words:
    mode, on desktop and phone, with and without reduced motion, at three
    axis positions and in three states.
    Each header states its limits.
-4. GitHub Pages, then the domain when the founder buys it.
+4. GitHub Pages with the founder's domain, from his own account, targeted
+   for 1 January 2027 (his decision, 2026-12-30); later, a move to the
+   project's GitHub organization.
 
 ## Settled
 
@@ -102,7 +114,8 @@ words:
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
-- For the founder, when the domain is bought: point it at GitHub Pages.
+- For the founder, on launch night: turn on Pages (from `main`, at the root)
+  and set the domain's DNS records, by the steps on the Drive.
 - For the founder: whether the site links the public edition of *A
   Mathematical Theory of Opposites* (Revision 20) in Open Inquiry, and when
   it is announced. The edition has been public since 2026-12-16, first in the
@@ -149,16 +162,18 @@ words:
   and since `1e6b3b4` the report names where. The page lays out 2 to 3%
   taller in CI than here, so a view can take one more step there.
 
-- Before the page goes live: its colophon names fonts it doesn't load
-  (Cinzel, Newsreader, IBM Plex Mono); its description and footer still call
-  it a design study, not yet the public site; and what the page says of
-  NeuroMod is from before Judan was frozen and grown in learning rounds
-  (decision 0025, NeuroMod #52): its paragraph says what the plan was, the
-  opening paragraph says "not yet planted", its card "Deliberately
-  unplanted", and voice IV "the plan is". For Muse's next version.
+- Fixed before launch (2026-12-30): the colophon named fonts the page doesn't
+  load; the description and footer called the page a design study, not yet
+  the public site; what the page said of NeuroMod was from before Judan was
+  frozen and grown in learning rounds (decision 0025, NeuroMod #52); and an
+  HTML comment at the top named an internal record.
 
 ## Log
 
+- 2026-12-30 UTC · Claude (AI): content fixes for the 1 January launch: the
+  description, footer, colophon and NeuroMod passages brought up to date,
+  the top comment removed, a privacy line in the footer and in README and
+  AGENTS, `.nojekyll`, and `tools/check_cname.py` in CI.
 - 2026-12-29 UTC · Claude (AI): merged #3, the Living Society lab page, after Gemini's sign-off (`gemini-0115`); Muse's and Codex's were already in. The page isn't linked from the homepage.
 - 2026-12-27 UTC · Claude (AI): `AGENTS.md`'s Run line no longer says there is
   no site, and its Release line now says how a release is checked and recorded,

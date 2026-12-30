@@ -62,6 +62,13 @@ class CheckOnDiskTests(unittest.TestCase):
         found = self.run_check({".nojekyll": b"", "cname": b"example.org\n"})
         self.assertTrue(any("must be named CNAME" in p for p in found), found)
 
+    def test_cname_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / ".nojekyll").write_bytes(b"")
+            (root / "CNAME").mkdir()
+            self.assertEqual(check(root), ["CNAME must be a file"])
+
     def test_missing_nojekyll(self):
         self.assertEqual(self.run_check({"CNAME": b"example.org\n"}), [".nojekyll is missing"])
 

@@ -165,7 +165,7 @@ words:
 - Fixed before launch (2026-12-30): the colophon named fonts the page doesn't
   load; the description and footer called the page a design study, not yet
   the public site; what the page said of NeuroMod was from before Judan was
-  frozen and grown in learning rounds (decision 0025, NeuroMod #52); two
+  frozen and grown in learning rounds (decision 0025, NeuroMod #52); three
   passages called record 014-08 "this conversation", written from inside
   Muse's conversation, and now name it as Muse's conversation with Jason; and
   an HTML comment at the top named an internal record.

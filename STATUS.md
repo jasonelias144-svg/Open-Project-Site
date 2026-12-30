@@ -162,9 +162,14 @@ words:
   and since `1e6b3b4` the report names where. The page lays out 2 to 3%
   taller in CI than here, so a view can take one more step there.
 
-- For the next version (Muse, with Jason; noted by site #15's fourth review):
-  "the Conservatory" needs a gloss for a first-time visitor. (The history
-  wing's doors and the unlinked record numbers were fixed in site #16.)
+- For the next version (Muse, with Jason; noted by site #15's and #16's
+  reviews): "the Conservatory" needs a gloss for a first-time visitor; the
+  timeline's "Open in archive →" still points back at the history section
+  itself; the catalogue door opens a page written for developers, so a
+  rendered catalogue page would serve visitors better; and section I's
+  Revision 20 passage could link the edition as door iii does. (Site #16
+  gave the history wing's doors real destinations; door i now explains the
+  record numbers, which are still not links.)
 - Fixed before launch (2026-12-30): the colophon named fonts the page doesn't
   load; the description and footer called the page a design study, not yet
   the public site; what the page said of NeuroMod was from before Judan was
@@ -185,6 +190,10 @@ words:
   to), the records search, and Revision 20 of the Theory of Opposites.
   Each project card with a public repository links it (Open Jam also links
   its live prototype); Brain has no repository yet, so its card has none.
+  After review: door iii no longer suggests a printed copy exists (the
+  edition is PDF volumes laid out for print, EPUB and HTML), the search door
+  reads "About the records search", and each repository link names its
+  project for screen readers.
 - 2026-12-30 UTC · Claude (AI): content fixes for the 1 January launch: the
   description, footer, colophon and NeuroMod passages brought up to date,
   the top comment removed, a privacy line in the footer and in README and

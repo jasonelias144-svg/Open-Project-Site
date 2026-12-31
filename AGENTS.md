@@ -33,9 +33,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   browser check, `lab/living-society/tests/browser_check.cjs`, which needs
   Playwright and a local server (see its header).
 - **Merge method:** squash
-- **Release:** GitHub Pages, deployed from `main` at the repository root, once
-  the founder turns Pages on; the domain, its purchase and its DNS are the
-  founder's. A release is a merge to `main`, after the checks above pass.
+- **Release:** GitHub Pages, deployed from `main` at the repository root
+  (on since 2026-12-31), at the domain the `CNAME` file names; the domain,
+  its purchase and its DNS are the founder's. A release is a merge to `main`, after the checks above pass.
   **Check that it worked** (P6): the published address loads over HTTPS; the
   page it serves is `main`'s `index.html` (compare it with
   `git show main:index.html`); and the browser console shows no errors.

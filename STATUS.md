@@ -121,9 +121,13 @@ words:
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
-- For the founder, when convenient: verify the domain for GitHub Pages on
-  his account (Settings, Pages, "Add a domain"), which GitHub recommends
-  against takeovers, and again after the move to the organization.
+- For the founder, soon: verify the domain for GitHub Pages on his account
+  (Settings, Pages, "Add a domain"), which GitHub recommends against
+  takeovers, and, at the move, from his account to the organization's.
+- Enforce HTTPS (Settings, Pages) once GitHub offers it, up to 24 hours after
+  the domain's certificate is issued. This session can't reach the Pages
+  settings, so Muse ticks it at the founder's request, as with turning Pages
+  on.
 - For the founder: when the public edition of *A Mathematical Theory of
   Opposites* (Revision 20) is announced. Linking it is settled: the founder,
   2026-12-30, "let's make sure all the Open Inquiry repo material goes within
@@ -194,9 +198,10 @@ words:
 - 2026-12-31 UTC · Claude (AI): the site is served at its domain. Muse turned
   Pages on at the founder's request (from `main`, at the root), and the
   github.io address was checked: both pages load on desktop and phone with no
-  errors, and every outside link works. Once the domain's DNS pointed at
-  GitHub, the `CNAME` file named it. One independent check approved this
-  change; its notes are taken here.
+  errors, and all 19 outside links on the two pages return 200. Once the
+  domain's DNS pointed at GitHub, the `CNAME` file named it. One independent
+  check approved this change and a second checked the edits made for its
+  notes; both sets of notes are taken here.
 - 2026-12-30 UTC · Claude (AI): Open Inquiry linked from the homepage for the
   launch, at the founder's word: the method section links the method, its
   exercise, its library and Brick programming; the history wing's three

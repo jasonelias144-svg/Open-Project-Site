@@ -124,6 +124,15 @@ words:
 
 ## Open questions
 
+- For the founder: the roles line now has a card for each collaborator with
+  an `AI-` folder in OP-Collaboration (his direction, relayed by Muse on
+  2026-12-31: "We should have a spot for everyone in this same space, right
+  in line. Only those we have already worked with and have AI- folders in
+  the Collaboration folder."). Two folders need his word: `AI-Grok` (Grok
+  ran playground entries in September, so the card is in, as returning with
+  social onboarding) and `AI-Judan` (Judan is a NeuroMod model under study,
+  not a collaborator app, so no card). The card text waits for his
+  confirmation and Muse's sign-off.
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
@@ -202,6 +211,11 @@ words:
 
 ## Log
 
+- 2026-12-31 UTC · Claude (AI): the roles line gains the technical team
+  (Codex, Gemini, ChatGPT, DeepSeek, Antigravity, Dot) under the technical
+  lead and the social team (Meta, Grok) under the social lead, from the
+  roles in the handbook's PEOPLE.md; the grid gets lines between its rows
+  on wide screens.
 - 2026-12-31 UTC · Claude (AI): the release check at the domain passed at
   21:00 UTC; the result is under "Live". Enforce HTTPS is still to be ticked.
 - 2026-12-31 UTC · Claude (AI): the site is served at its domain. Muse turned

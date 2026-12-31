@@ -131,9 +131,9 @@ words:
   the Collaboration folder."). Two folders need his word: `AI-Grok` (Grok
   contributed playground runs to the SAIR Lean Kernel Challenge in
   September, with no formal entry, so the card is in, as inactive until
-  onboarded again) and `AI-Judan` (Judan is NeuroMod v144, frozen and grown
-  under decision 0025, and not listed in PEOPLE.md as someone who works
-  here, so no card). Meta has a card too, though the founder said on
+  onboarded again) and `AI-Judan` (Judan is NeuroMod v144, frozen and then
+  grown in learning rounds, the subject of the study in decision 0025, and
+  not listed in PEOPLE.md as someone who works here, so no card). Meta has a card too, though the founder said on
   2026-12-21 that no work from Meta is yet in the project records; his
   confirmation covers that as well. The card text waits for his
   confirmation and Muse's sign-off. (asked 2026-12-31)

@@ -12,13 +12,19 @@ of every session; update it on your branch at the end. Keep it short and true. -
 - Where: https://open-project.ai (GitHub Pages, `main` at the root; the
   `CNAME` file names the domain). Muse turned Pages on at the founder's
   request on 2026-12-31 at 20:22 UTC, and the site was served at the
-  github.io address until this change named the domain; that address now
-  redirects to it. The founder's
-  go for the launch: "Consider this on official GO for the midnight PST
-  launch."
-- Version: `main` at the merge of this change
-- Last check: pending, the release check in AGENTS.md ("Release"), recorded
-  here once it passes
+  github.io address until #17 named the domain; that address now redirects
+  to it. The founder's go for the launch: "Consider this on official GO for
+  the midnight PST launch."
+- Version: `main` at e449399 (#17, merged 2026-12-31 20:56 UTC); served at
+  the domain over HTTPS from 20:57 UTC
+- Last check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
+  ("Release"), passed. The domain loads over HTTPS (a certificate check from
+  outside this session too). The homepage and the lab page served are
+  byte-identical to `main`'s, and load on desktop and phone (Chromium) with
+  no console errors or failed requests. All 19 outside links return 200.
+  `www` and the github.io address redirect to the domain. Not yet: plain
+  `http://` is served as is, not moved to `https://`, until Enforce HTTPS is
+  ticked (Open questions).
 - Merged (#3, 2026-12-29): a lab page for Gemini's Living Society layer
   (`lab/living-society/`), kept apart from the homepage and off until a visitor
   turns it on. It isn't linked from the homepage. Seven independent reviews,
@@ -196,6 +202,8 @@ words:
 
 ## Log
 
+- 2026-12-31 UTC · Claude (AI): the release check at the domain passed at
+  21:00 UTC; the result is under "Live". Enforce HTTPS is still to be ticked.
 - 2026-12-31 UTC · Claude (AI): the site is served at its domain. Muse turned
   Pages on at the founder's request (from `main`, at the root), and the
   github.io address was checked: both pages load on desktop and phone with no

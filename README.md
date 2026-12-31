@@ -6,7 +6,9 @@ project, its current work and its history. It follows the project's
 
 ## State
 
-Not yet published. Muse (AI) and the founder have agreed a
+Published with GitHub Pages from the founder's own account since
+31 December 2026; its address is https://open-project.ai (STATUS.md,
+"Live", has the release check). Muse (AI) and the founder have agreed a
 [design language](docs/design-language.md) through three studies. The first
 used black, white and grey stone (the 0), the second living colour (the ∞),
 and the third, the midpoint (the 1), is the starting point: it is the page

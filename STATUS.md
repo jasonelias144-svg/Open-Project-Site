@@ -5,13 +5,20 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-30 by Claude (AI)
+**Updated:** 2026-12-31 by Claude (AI)
 
 ## Live
 
-- Where: not deployed
-- Version: none
-- Last check: none
+- Where: https://open-project.ai (GitHub Pages, `main` at the root; the
+  `CNAME` file names the domain). Muse turned Pages on at the founder's
+  request on 2026-12-31 at 20:22 UTC, and the site was served at the
+  github.io address until this change named the domain; that address now
+  redirects to it. The founder's
+  go for the launch: "Consider this on official GO for the midnight PST
+  launch."
+- Version: `main` at the merge of this change
+- Last check: pending, the release check in AGENTS.md ("Release"), recorded
+  here once it passes
 - Merged (#3, 2026-12-29): a lab page for Gemini's Living Society layer
   (`lab/living-society/`), kept apart from the homepage and off until a visitor
   turns it on. It isn't linked from the homepage. Seven independent reviews,
@@ -30,8 +37,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
   the project's GitHub organization comes later); the current page with the
   fixes below, not the next version; `main` served at the root with
   `.nojekyll`; and a privacy line in the footer saying GitHub logs visitors'
-  IP addresses. Going ahead or waiting stays his call on the evening of
-  31 December; his launch-night steps are on the Drive.
+  IP addresses. He gave the go on 31 December ("Live" above), and Muse
+  did his two launch steps with him: Pages, then the domain's DNS records.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -81,9 +88,9 @@ words:
    mode, on desktop and phone, with and without reduced motion, at three
    axis positions and in three states.
    Each header states its limits.
-4. GitHub Pages with the founder's domain, from his own account, targeted
-   for 1 January 2027 (his decision, 2026-12-30); later, a move to the
-   project's GitHub organization.
+4. Done (2026-12-31): GitHub Pages with the founder's domain, from his own
+   account (his decision, 2026-12-30). The release check is in "Live".
+   Later: a move to the project's GitHub organization.
 
 ## Settled
 
@@ -114,8 +121,14 @@ words:
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
-- For the founder, on launch night: turn on Pages (from `main`, at the root)
-  and set the domain's DNS records, by the steps on the Drive.
+- For the founder, soon: verify the domain for GitHub Pages on his account
+  (Settings, Pages, "Add a domain"), which GitHub recommends against
+  takeovers; at the move, move the verification from his account to the
+  organization's.
+- Enforce HTTPS (Settings, Pages) once GitHub offers it. GitHub says the
+  option can take up to 24 hours to appear after the domain is set (here, at
+  the merge). This session can't reach the Pages settings, so Muse ticks it
+  at the founder's request, as with turning Pages on.
 - For the founder: when the public edition of *A Mathematical Theory of
   Opposites* (Revision 20) is announced. Linking it is settled: the founder,
   2026-12-30, "let's make sure all the Open Inquiry repo material goes within
@@ -183,6 +196,14 @@ words:
 
 ## Log
 
+- 2026-12-31 UTC · Claude (AI): the site is served at its domain. Muse turned
+  Pages on at the founder's request (from `main`, at the root), and the
+  github.io address was checked: both pages load on desktop and phone with no
+  errors, and all 19 outside links on the two pages return 200. Once the
+  domain's DNS pointed at GitHub, the `CNAME` file named it. One independent
+  check approved this change; a second and a third checked the edits made
+  for the notes, and each asked for one wording fix, both made. All their
+  notes are taken here.
 - 2026-12-30 UTC · Claude (AI): Open Inquiry linked from the homepage for the
   launch, at the founder's word: the method section links the method, its
   exercise, its library and Brick programming; the history wing's three

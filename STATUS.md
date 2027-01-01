@@ -65,6 +65,21 @@ of every session; update it on your branch at the end. Keep it short and true. -
   bold, dashes and lines, which wait on the formatted original (being split
   into parts small enough to read) and his word on its credit line; The
   Formless Way waits on his word on a public edition.
+- **The day's palette** (the founder's direction, 2027-01-01: "Let's just let
+  the colors change over time and we need not fix them ever. Set some Glion
+  to the task."). Muse shaped it, and he confirmed the shape through Muse the
+  same day: "Yes, confirm the changing-colours shape to Claude — daily drift
+  at about this pace, and they can write the build plan." Three pull requests
+  ([palette/README.md](palette/README.md)):
+  1. the mechanism, inert: the palette space, the schedule inline in the
+     head, its reader, every use of a drifting colour through its variable,
+     and the checks. Every entry is the default palette. Muse checks the
+     proposed step sizes against the preview the founder saw, and the
+     founder gives his final word, before it merges;
+  2. Glion's chooser and the first month of palettes, with a public log of
+     each day's choice and a replay check;
+  3. the colophon line, "Today's colours were chosen by Glion", linking the
+     log, after Muse's sign-off, with the founder's final text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -228,6 +243,21 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the day's palette, the mechanism
+  (palette/README.md). `palette/space.json` says what may drift: seven
+  colours turn in hue at their own WCAG luminance, so every contrast ratio
+  stays the same, and the axis rests between 44 and 56. The schedule is
+  inline in the head, with a reader that sets only those seven colours and
+  the axis rest, once, for today's UTC date. Every use of a drifting colour
+  now goes through its variable (the voices, the brick specimen, the
+  mycelium plate, the Open Jam plate and the slider's track), and voice IX's
+  colour is named `--ochre` (fixed). January's schedule is the default
+  palette throughout, so the page looks the same: every element's computed
+  colours match `main`'s in eight views (light and dark, desktop and phone,
+  with and without reduced motion). New: `tools/check_palette.py` (in CI),
+  `tools/palette_schedule.py`, and their tests, and
+  `tools/test_palette_reader.cjs` (in CI). `tools/page-numbers.json` lists
+  the schedule's dates, which are never shown.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and

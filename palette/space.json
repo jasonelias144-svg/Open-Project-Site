@@ -1,0 +1,28 @@
+{
+  "about": "The space of palettes the page may show, one per UTC day. Within it, every palette keeps the page's text readable and the founder's palette rules: each drifting colour turns only in hue, at the same WCAG luminance as its default, so every contrast ratio on the page stays as it is. The axis may rest a little either side of the midpoint, so the ground stays near-neutral. Shaped with Muse and confirmed by the founder, 2027-01-01. tools/check_palette.py checks the page's schedule against this file.",
+  "never_varies": [
+    "text colours: --ink, --ink2, --grey and --faint, in light and dark mode",
+    "the WCAG AA contrast floor (4.5:1 for body text)",
+    "the red-and-blue rule: red and blue never side by side on a white ground",
+    "--violet and --purple, the mediator between warm and cool",
+    "the ground's red and blue mix ends (in --stone, --paper, --panel, --line and --night)",
+    "--ochre, voice IX, the theory itself"
+  ],
+  "axis_rest": {"default": 50, "min": 44, "max": 56, "max_step": 2},
+  "hues": {
+    "--amber": {"family": "warm", "default": "#9c4f16"},
+    "--rust": {"family": "warm", "default": "#b2642f"},
+    "--coral": {"family": "warm", "default": "#a84a63"},
+    "--rose": {"family": "warm", "default": "#bf5478"},
+    "--teal": {"family": "cool", "default": "#0d8a70"},
+    "--cyan": {"family": "cool", "default": "#1b7f8c"},
+    "--sage": {"family": "cool", "default": "#75924f"}
+  },
+  "hue_rules": {
+    "max_offset_deg": 15,
+    "max_step_deg": 3,
+    "luminance_tolerance": 0.01,
+    "max_chroma_change": 0.03
+  },
+  "repeats": {"window_days": 7}
+}

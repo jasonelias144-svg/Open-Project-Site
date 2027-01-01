@@ -26,6 +26,8 @@ differently, numbers the browser or a script makes, an address a script
 builds) is in its first lines, and is left to review and to the policy,
 as is a page written to get round the check.
 
+The page's colours can change from day to day, within bounds that keep it readable and keep the founder's palette rules ([`palette/README.md`](palette/README.md)). Each colour turns only in hue, at its own luminance, so every contrast on the page stays the same. For now every day's palette is the default. Glion will choose them next.
+
 ## What it will be
 
 - The current work leads: Open Jam, Open Worlds, Glion and the other stage 014

@@ -14,6 +14,7 @@ jobs:
           persist-credentials: false
       - run: python3 tools/check_links.py
       - run: python3 -I tools/check_page.py
+      - run: python3 -I tools/check_palette.py
       - run: python3 -I tools/check_cname.py
       - run: python3 -B -m unittest discover -s tools
   colours:
@@ -33,6 +34,9 @@ jobs:
           npm ci --prefix tools/colour-test --ignore-scripts --no-audit --no-fund
           npx --no-install --prefix tools/colour-test playwright install --with-deps chromium
       - run: node tools/test_check_colours.cjs
+        env:
+          NODE_PATH: tools/colour-test/node_modules
+      - run: node tools/test_palette_reader.cjs
         env:
           NODE_PATH: tools/colour-test/node_modules
       - run: node tools/check_colours.cjs

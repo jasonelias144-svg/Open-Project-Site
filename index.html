@@ -38,6 +38,7 @@
   --bone:#f2f0ea; --bone-dim:#c6c4bd;
   --amber:#9c4f16; --violet:#6a4fa3; --teal:#0d8a70; --cyan:#1b7f8c;
   --coral:#a84a63; --rust:#b2642f; --rose:#bf5478; --sage:#75924f;
+  --ochre:#8a7a52; /* voice IX, the theory itself: fixed */
   --purple:#6a4fa3; /* the mediator: placed between warm and cool */
   --t:.5; /* position on the 0—∞ axis; .5 is the midpoint, 1 */
   --temp:.125; /* temperature strength: --t cubed, set by the axis script */
@@ -166,10 +167,10 @@ nav.site .lead{display:flex;align-items:center;gap:14px;min-width:0}
 .slider-row .end small{display:block;font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--grey);margin-top:5px}
 .slider-row .end.zero,.slider-row .end.inf{color:var(--ink)}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:48px;background:transparent;cursor:pointer;min-width:0;margin:0}
-input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,#9c4f16 100%)}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,var(--amber) 100%)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-12px;border-radius:50%;
   background:var(--paper);border:2px solid var(--ink);box-shadow:0 2px 8px rgba(74,38,28,.25)}
-input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,#9c4f16 100%)}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,#7c8698,#6a4fa3 48%,var(--amber) 100%)}
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
 .axis-read{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 #axisLabel{font-family:var(--serif);font-style:italic;font-size:1.08rem;color:var(--ink2)}
@@ -223,6 +224,58 @@ section.block{padding:clamp(56px,8vw,96px) 0}
 .rev20 h3{font-family:var(--serif);font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.2;margin:10px 0}
 .rev20 p{color:var(--ink2);margin:0;max-width:42em}
 </style>
+<script type="application/json" id="palette-schedule">
+{"space": "palette/space.json", "entries": [
+{"date": "2027-01-02", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-03", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-04", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-05", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-06", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-07", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-08", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-09", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-10", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-11", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-12", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-13", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-14", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-15", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-16", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-17", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-18", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-19", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-20", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-21", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-22", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-23", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-24", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-25", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-26", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-27", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-28", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-29", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-30", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"},
+{"date": "2027-01-31", "axis_rest": 50, "colours": {"--amber": "#9c4f16", "--rust": "#b2642f", "--coral": "#a84a63", "--rose": "#bf5478", "--teal": "#0d8a70", "--cyan": "#1b7f8c", "--sage": "#75924f"}, "chosen_by": "default"}
+]}
+</script>
+<script>
+/* Today's palette (palette/README.md): the schedule's entry for today's UTC date, if there is one, sets the
+   drifting colours and where the axis rests. It runs once, before the page is drawn, and never again while the
+   page is open. No entry, scripts off, or any fault: the default palette, as :root sets it. */
+(function(){
+  var drifting=["--amber","--rust","--coral","--rose","--teal","--cyan","--sage"];
+  try{
+    var s=JSON.parse(document.getElementById("palette-schedule").textContent),
+        today=new Date().toISOString().slice(0,10), root=document.documentElement;
+    for(var i=0;i<s.entries.length;i++){
+      var e=s.entries[i]; if(e.date!==today) continue;
+      drifting.forEach(function(k){ var v=e.colours[k]; if(/^#[0-9a-f]{6}$/.test(v)) root.style.setProperty(k,v); });
+      if(e.axis_rest===Math.round(e.axis_rest)&&e.axis_rest>=0&&e.axis_rest<=100) root.setAttribute("data-axis-rest",String(e.axis_rest));
+      break;
+    }
+  }catch(_e){ /* the default palette stays */ }
+})();
+</script>
 </head>
 <body>
 <div class="grain" aria-hidden="true"><svg><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gr)" opacity="0.05"/></svg></div>
@@ -324,7 +377,7 @@ section.block{padding:clamp(56px,8vw,96px) 0}
         <h3>Open Jam</h3>
         <div class="art" aria-hidden="true"><svg viewBox="0 0 300 104" preserveAspectRatio="none">
           <g stroke="#c99a80" stroke-width="1"><line x1="0" y1="22" x2="300" y2="22"/><line x1="0" y1="37" x2="300" y2="37"/><line x1="0" y1="52" x2="300" y2="52"/><line x1="0" y1="67" x2="300" y2="67"/><line x1="0" y1="82" x2="300" y2="82"/></g>
-          <path d="M0,52 C40,52 55,20 90,20 C125,20 135,84 170,84 C205,84 215,34 250,34 C272,34 288,44 300,46" fill="none" stroke="#9c4f16" stroke-width="2.5"/>
+          <path d="M0,52 C40,52 55,20 90,20 C125,20 135,84 170,84 C205,84 215,34 250,34 C272,34 288,44 300,46" fill="none" style="stroke:var(--amber)" stroke-width="2.5"/>
           <g fill="currentColor"><circle cx="90" cy="20" r="3.5"/><circle cx="170" cy="84" r="3.5"/><circle cx="250" cy="34" r="3.5"/></g>
         </svg></div>
         <p>A musical partner that listens — guitar or piano in, drums and accompaniment that aim to follow the player's tempo, pocket, and swing.</p>
@@ -761,10 +814,13 @@ footer li a:hover{color:var(--ink);text-decoration:underline;text-decoration-col
 (function(){
 "use strict";
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* a colour as the page sets it: its :root value, or today's palette (palette/README.md) */
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
 /* ---------- Glion brick specimen ---------- */
 (function(){
   var svg=document.getElementById("brickArt"); if(!svg) return;
+  var teal=cssVar("--teal");
   var ns="http://www.w3.org/2000/svg", cols=10, rows=4, bw=27, bh=21, gap=3, x0=6, y0=8;
   var lit={3:1,7:1,11:1,14:1,18:1,22:1,26:1,31:1,35:1,38:1};
   for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
@@ -773,8 +829,8 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     rect.setAttribute("x",x0+c*(bw+gap)+off-((r%2)?bw/2:0)+((r%2)?6:0));
     rect.setAttribute("y",y0+r*(bh+gap));
     rect.setAttribute("width",bw); rect.setAttribute("height",bh);
-    rect.setAttribute("fill",lit[i]?"#0d8a70":"none");
-    rect.setAttribute("stroke",lit[i]?"#0d8a70":"#c99a80");
+    rect.setAttribute("fill",lit[i]?teal:"none");
+    rect.setAttribute("stroke",lit[i]?teal:"#c99a80");
     rect.setAttribute("opacity",lit[i]?"0.9":"1");
     svg.appendChild(rect);
   }
@@ -783,7 +839,7 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* ---------- mycelium plate: charcoal threads, colored tips ---------- */
 (function(){
   var cv=document.getElementById("mycelium"); if(!cv) return;
-  var colors=["#9c4f16","#6a4fa3","#0d8a70","#1b7f8c","#a84a63","#bf5478","#75924f"];
+  var colors=["--amber","--violet","--teal","--cyan","--coral","--rose","--sage"].map(cssVar);
   function draw(){
     var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
     cv.width=r.width*dpr; cv.height=r.height*dpr;
@@ -855,7 +911,10 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if(p<1) requestAnimationFrame(step);
     })(t0);
   });
-  apply(50);
+  /* where the axis rests today (palette/README.md); the midpoint when no palette says */
+  var rest=+(document.documentElement.getAttribute("data-axis-rest")||50);
+  if(!(rest>=0&&rest<=100)) rest=50;
+  slider.value=rest; apply(rest);
 })();
 
 /* ---------- timeline snapshots ---------- */
@@ -934,26 +993,27 @@ var stages=[
 
 /* ---------- voices: staff, entries, sound ---------- */
 var voices=[
- {rn:"I",name:"Open Jam",reg:"The listening partner · live",color:"#9c4f16",semis:0,
+ {rn:"I",name:"Open Jam",reg:"The listening partner · live",cvar:"--amber",semis:0,
   desc:"hears guitar or piano and joins in — drums and accompaniment that follow the player"},
- {rn:"II",name:"Open Worlds",reg:"Worlds, connected",color:"#6a4fa3",semis:7,
+ {rn:"II",name:"Open Worlds",reg:"Worlds, connected",cvar:"--violet",semis:7,
   desc:"constructed worlds and the protocol that lets one world grow into many"},
- {rn:"III",name:"Glion",reg:"Brick by brick · v9.5.0",color:"#0d8a70",semis:-5,
+ {rn:"III",name:"Glion",reg:"Brick by brick · v9.5.0",cvar:"--teal",semis:-5,
   desc:"a simulation world built brick by brick, being integrated with Wayfarer Commons"},
- {rn:"IV",name:"NeuroMod",reg:"The v144 acorn",color:"#1b7f8c",semis:12,
+ {rn:"IV",name:"NeuroMod",reg:"The v144 acorn",cvar:"--cyan",semis:12,
   desc:"architecture frozen at version 144, then grown in learning rounds"},
- {rn:"V",name:"Brain",reg:"Modular, local, glial",color:"#a84a63",semis:5,
+ {rn:"V",name:"Brain",reg:"Modular, local, glial",cvar:"--coral",semis:5,
   desc:"lightweight specialists spawned, selected, and pruned — neurogenesis, tested"},
- {rn:"VI",name:"Mycelia",reg:"Artificial mycelial network",color:"#b2642f",semis:-12,
+ {rn:"VI",name:"Mycelia",reg:"Artificial mycelial network",cvar:"--rust",semis:-12,
   desc:"intelligence modelled on the network under the forest floor, built brick by brick"},
- {rn:"VII",name:"Melopoetics",reg:"Music, language, Wayfarer",color:"#bf5478",semis:7,
+ {rn:"VII",name:"Melopoetics",reg:"Music, language, Wayfarer",cvar:"--rose",semis:7,
   desc:"figures and haiku, a long world run — and the record Open Jam came from"},
- {rn:"VIII",name:"Open Inquiry",reg:"The method itself",color:"#75924f",semis:-5,
+ {rn:"VIII",name:"Open Inquiry",reg:"The method itself",cvar:"--sage",semis:-5,
   desc:"how the work was done, kept so others can inspect and reproduce it"},
- {rn:"IX",name:"Opposites, Rev. 20",reg:"Complete",color:"#8a7a52",semis:0,
+ {rn:"IX",name:"Opposites, Rev. 20",reg:"Complete",cvar:"--ochre",semis:0,
   desc:"the theory complete, CC0 — the subject, stated at full length"}
 ];
 (function(){
+  voices.forEach(function(v){ v.color=cssVar(v.cvar); });
   var list=document.getElementById("voiceList"),
       nowEl=document.getElementById("nowSounding"),
       staff=document.getElementById("staff"),

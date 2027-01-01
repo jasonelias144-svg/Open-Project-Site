@@ -74,7 +74,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 - **Openly licensed assets only.** Our code and text are CC0. Fonts are under
   the SIL Open Font License or more permissive; images are our own or openly
   licensed. Record each third-party asset with its licence in
-  `THIRD_PARTY.md` when it arrives.
+  `THIRD_PARTY.md` when it arrives. A download keeps its own repository's
+  licence; quotations from outside sources inside it keep their own terms,
+  and `THIRD_PARTY.md` names the downloads that have them.
 - **Accessible by default.** Body text meets WCAG 2.1 AA contrast (4.5:1) in
   light and dark mode; everything works from the keyboard; hover content also
   opens on focus and tap; motion respects reduced-motion settings and pauses

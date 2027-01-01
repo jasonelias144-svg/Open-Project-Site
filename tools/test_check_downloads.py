@@ -102,9 +102,10 @@ class Breaks(unittest.TestCase):
         m = copy.deepcopy(MANIFEST)
         del m["files"][1]["by"]
         self.caught("doesn't say who made it", manifest=m)
-        m = copy.deepcopy(MANIFEST)
-        m["files"][2]["by"] = "  "
-        self.caught("doesn't say who made it", manifest=m)
+        for by in ("  ", "-", "\u200b", "\xa0", 5, None):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][2]["by"] = by
+            self.caught("doesn't say who made it", manifest=m)
 
     def test_a_file_kept_here_names_its_own_path(self):
         m = copy.deepcopy(MANIFEST)
@@ -115,10 +116,35 @@ class Breaks(unittest.TestCase):
         self.caught("downloads/ holds only copies from other repositories", manifest=m)
 
     def test_a_source_outside_the_project(self):
-        for repo in ("someone/Open-Worlds", "jasonelias144-svg/Open-Worlds/extra", "jasonelias144-svg/"):
+        for repo in ("someone/Open-Worlds", "jasonelias144-svg/Open-Worlds/extra", "jasonelias144-svg/",
+                     "jasonelias144-svg/..", "jasonelias144-svg/.", "../Open-Worlds"):
             m = copy.deepcopy(MANIFEST)
             m["files"][1]["source"]["repository"] = repo
             self.caught("not one of the project's repositories", manifest=m)
+            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), repo)
+
+    def test_this_sites_own_repository_by_name(self):
+        for repo in ("jasonelias144-svg/Open-Project-Site", "jasonelias144-svg/open-project-site"):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][1]["source"]["repository"] = repo
+            self.caught('is named "this repository"', manifest=m)
+            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), repo)
+
+    def test_a_bad_source_path(self):
+        for path in ("../../../someone/other/main/x.txt", "/etc/passwd", "library/../x.txt",
+                     "library/./x.txt", "library//x.txt", "library\\x.txt", ""):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][1]["source"]["path"] = path
+            found = check_downloads.problems(m, PAGE, root=self.dir)
+            self.assertTrue(any("bad path" in p or "doesn't say where" in p for p in found), (path, found))
+            # Nothing is fetched for such a source.
+            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), path)
+
+    def test_a_bad_file_path(self):
+        for f in ("downloads/./x.txt", "downloads//x.txt", "/downloads/x.txt", "downloads\\x.txt"):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][1]["file"] = f
+            self.caught("a bad file path", manifest=m)
 
     def test_a_repeated_attribute_counts_its_first_value(self):
         art = 'href="downloads/art-of-peace-and-the-strategist.txt"'

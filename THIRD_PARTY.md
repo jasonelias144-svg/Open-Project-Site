@@ -1,8 +1,11 @@
 # Third-party material
 
-Nothing third-party is part of the site. The books offered in `downloads/`
-quote outside sources; those quotations keep their own terms, as the books
-say. These are test-only tools, used in CI and never served with the page.
+The site's own code, text, fonts and images include nothing third-party.
+One download quotes outside sources: A Mathematical Theory of Opposites,
+offered in `downloads/`. As the book says, "Quotations from outside sources
+keep their own terms."
+
+The tools below are test-only, used in CI and never served with the page.
 
 | What | Version | Licence | Where | Used for |
 |---|---|---|---|---|

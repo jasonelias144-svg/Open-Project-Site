@@ -311,6 +311,16 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu, round 2 of review's
+  findings taken: `check_downloads.py` now refuses a source path that
+  isn't a plain relative path, "." and ".." as repository names, and this
+  site's own repository by name, and fetches nothing for such a source; a
+  "by" must name someone in words. THIRD_PARTY.md names the one download
+  that quotes outside sources; the Markdown's description is credited to
+  the book's Revision 20 notes; DeepSeek's parallel draft of the
+  appendices is listed; the record-text rule is quoted in full, with the
+  founder's confirmation pending; AGENTS.md carries the note on
+  quotations; the menu note says "excerpt".
 - 2027-01-01 UTC · Claude (AI): the download menu, round 1 of review's
   findings taken: who made each file (in `downloads/README.md` and a "by"
   in the manifest, in each source's words), the privacy reading described

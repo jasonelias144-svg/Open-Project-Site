@@ -15,7 +15,9 @@ comes from, its size and its SHA-256. This check fails:
   README.md, or holds a link (symlink);
 - if an entry doesn't say who made the file ("by"), or a file kept in
   this repository names a path other than its own, or sits in
-  downloads/, or a source is outside the project's repositories;
+  downloads/, or a source is outside the project's repositories (this
+  site's own repository is named "this repository"), or a file's or a
+  source's path isn't a plain relative path;
 - if the manifest is malformed.
 
 A link's attributes are read as a browser reads them: when one is
@@ -39,7 +41,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "downloads" / "MANIFEST.json"
 PAGE = ROOT / "index.html"
 KEPT = {"MANIFEST.json", "README.md"}
-PROJECT_REPO = re.compile(r"jasonelias144-svg/[A-Za-z0-9._-]+")  # the project's own repositories
+PROJECT_REPO = re.compile(r"jasonelias144-svg/(?!\.\.?$)[A-Za-z0-9._-]+")  # the project's own repositories
+THIS_REPO = "jasonelias144-svg/Open-Project-Site"  # named "this repository" in the manifest
 HEX64 = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -63,6 +66,13 @@ def download_links(text):
     return p.links
 
 
+def bad_path(p):
+    """A path that isn't a plain relative path: empty, absolute, with a backslash,
+    or with an empty, "." or ".." segment."""
+    return (not isinstance(p, str) or not p or p.startswith("/") or "\\" in p
+            or any(seg in ("", ".", "..") for seg in p.split("/")))
+
+
 def problems(manifest, page_text, root=ROOT):
     out = []
     files = manifest.get("files")
@@ -71,7 +81,7 @@ def problems(manifest, page_text, root=ROOT):
     listed = {}
     for e in files:
         f = e.get("file", "")
-        if not isinstance(f, str) or not f or f.startswith("/") or ".." in f.split("/") or "\\" in f:
+        if bad_path(f):
             out.append(f"a manifest entry with a bad file path: {f!r}")
             continue
         if f in listed:
@@ -79,12 +89,16 @@ def problems(manifest, page_text, root=ROOT):
         listed[f] = e
         if not HEX64.fullmatch(str(e.get("sha256", ""))) or not isinstance(e.get("bytes"), int):
             out.append(f"{f}: its entry needs a sha256 and a size in bytes")
-        if not isinstance(e.get("by"), str) or not e["by"].strip():
+        if not isinstance(e.get("by"), str) or not any(c.isalpha() for c in e["by"]):  # says someone, in words
             out.append(f"{f}: its entry doesn't say who made it (\"by\")")
         src = e.get("source") or {}
         repo = src.get("repository")
         if not repo or not src.get("path"):
             out.append(f"{f}: its entry doesn't say where it comes from")
+        elif bad_path(src["path"]):
+            out.append(f"{f}: its source has a bad path: {src['path']!r}")
+        elif isinstance(repo, str) and repo.lower() == THIS_REPO.lower():
+            out.append(f"{f}: a file from this site's own repository is named \"this repository\", not {repo!r}")
         elif repo == "this repository":
             if src["path"] != f:
                 out.append(f"{f}: a file kept in this repository must name its own path as its source")
@@ -130,7 +144,12 @@ def remote_problems(manifest):
     out = []
     for e in manifest.get("files", []):
         src = e.get("source") or {}
-        if src.get("repository") == "this repository":
+        repo, path = src.get("repository"), src.get("path")
+        if repo == "this repository":
+            continue
+        if (not isinstance(repo, str) or not PROJECT_REPO.fullmatch(repo) or repo.lower() == THIS_REPO.lower()
+                or bad_path(path) or not COMMIT.fullmatch(str(src.get("commit", "")))):
+            out.append(f"{e.get('file')!r}: not fetched, its source is not a valid project source")
             continue
         url = f"https://raw.githubusercontent.com/{src['repository']}/{src['commit']}/{src['path']}"
         try:

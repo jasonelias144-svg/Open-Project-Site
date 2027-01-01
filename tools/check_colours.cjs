@@ -9,9 +9,10 @@
  * window, with and without a reduced-motion setting (the page switches its
  * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
  * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
- * in four states: at rest, with the timeline's card open (a stage
+ * in five states: at rest, with the timeline's card open (a stage
  * focused), with every voice sounding (every voice's row and its entry
- * in the diagram at full strength at once), and with the menu open. First, each view is scrolled
+ * in the diagram at full strength at once), with the menu open, and with
+ * the menu and its download choices open. First, each view is scrolled
  * through a window at a time, letting the page draw frames as a visitor
  * scrolls and resting 300 ms when it stops, so scripts that react to
  * scrolling act; the animations and transitions they play and the changes
@@ -194,7 +195,7 @@
  * doesn't hold (a note, unless the line context joins them); a formula drawn
  * as SVG shapes or on a canvas rather than as text, which is read only as
  * paint (a note for the eye); and a script that hangs as the slider moves or
- * in one of the four states, which only CI's 20-minute job limit stops (the
+ * in one of the five states, which only CI's 20-minute job limit stops (the
  * scroll-through has its own limit, and loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
@@ -217,6 +218,9 @@ const STATES = [
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
   { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
   { name: "with the menu open", scope: "#siteMenu", enter: "menu" },
+  // The menu open with all the outputs' download choices open too (the
+  // "details" state opens the menu and each <details> inside it).
+  { name: "with the menu's download choices open", scope: "#siteMenu, #siteMenu details", enter: "details" },
 ];
 const NEAR = 24; // px: "side by side", reported for the eye, not as a rule
 const LIGHT = 0.85; // OKLCH lightness of a light ground (white, stone, light grey)

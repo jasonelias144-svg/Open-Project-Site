@@ -26,6 +26,7 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   `python3 -m http.server`, and open `http://localhost:8000/`.
 - **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
   `python3 -I tools/build_codex.py --check`,
+  `python3 -I tools/check_downloads.py`,
   `python3 -B -m unittest discover -s tools`, and, with Playwright's
   Chromium, `node tools/test_check_colours.cjs`,
   `node tools/check_colours.cjs` and `node tools/check_codex_colours.cjs`
@@ -63,11 +64,19 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   The Living Codex pages (`codex/`) are written from their verbatim source
   (`codex/source/`) by `tools/build_codex.py` and committed as they are
   served; nothing is built when the site deploys, and CI fails if a
-  committed page no longer matches what its source builds.
+  committed page no longer matches what its source builds. The files in
+  `downloads/` are byte-for-byte copies of the outputs' files in the
+  project's public repositories, each listed in `downloads/MANIFEST.json`
+  with who made it, its source commit, size and SHA-256;
+  `tools/check_downloads.py` checks them, and that every download link in
+  the menu points at a file the manifest lists (the Living Codex's is its
+  own `codex/source/` file).
 - **Openly licensed assets only.** Our code and text are CC0. Fonts are under
   the SIL Open Font License or more permissive; images are our own or openly
   licensed. Record each third-party asset with its licence in
-  `THIRD_PARTY.md` when it arrives.
+  `THIRD_PARTY.md` when it arrives. A download keeps its own repository's
+  licence; quotations from outside sources inside it keep their own terms,
+  and `THIRD_PARTY.md` names the downloads that have them.
 - **Accessible by default.** Body text meets WCAG 2.1 AA contrast (4.5:1) in
   light and dark mode; everything works from the keyboard; hover content also
   opens on focus and tap; motion respects reduced-motion settings and pauses

@@ -86,6 +86,28 @@ of every session; update it on your branch at the end. Keep it short and true. -
   "giving the words more space on a page, like a poem in a book", with the
   original's indentation, italics, bold, dashes and lines, which waits on
   the formatted original (being split into parts small enough to read).
+- **The download menu** (this branch, stacked on #21; the founder's
+  direction, relayed by Muse on 2026-12-31 at 23:31 Pacific: "Let's have
+  links to text files just pop up a download menu. So I could click The
+  Living Codex and be able to choose from a .txt, .pdf, or .md. And then
+  open a download. Separate link for GitHub repo."). Each output in the menu
+  that has pages or files opens its choices: Read (the Living Codex pages),
+  a download for each file that exists, and GitHub. The Living Codex: .txt.
+  Art of Peace and the Strategist: .txt. A Mathematical Theory of Opposites
+  (Revision 20): .pdf, .md and .txt (the complete illustrated PDF, the
+  reversible Markdown and the final master). The Formless Way and Open
+  Invention are unchanged. The Living Codex's .txt is the excerpt's own file
+  in `codex/source/`; the other files are copied into `downloads/` from
+  their repositories at pinned commits, because a browser only saves a file
+  from a `download` link when it comes from the same site. All are listed in
+  `downloads/MANIFEST.json`; `tools/check_downloads.py` checks them in CI,
+  and `downloads/README.md` says who made each, in its source's words (for
+  the Living Codex, it points to the excerpt's credit line). Before Art of
+  Peace was offered, four independent readers each read a quarter of it in
+  full, so every line was read once, for anything private; none found
+  anything (Open-Project-Site #22, 2027-01-01). It waits on #21, independent
+  review, Muse's sign-off on the wording and the founder's confirmation of
+  the final text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -133,10 +155,12 @@ words:
    reason. `tools/check_colours.cjs` reads the page in Chromium and checks
    contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
    mode, on desktop and phone, with and without reduced motion, at three
-   axis positions and in four states (the fourth, with the menu open, since
-   2027-01-01). `tools/check_codex_colours.cjs` reads the Living Codex
-   pages with the same rules, at rest and with their contents open, and
+   axis positions and in five states (the fourth, with the menu open, and
+   the fifth, with its download choices open too, since 2027-01-01).
+   `tools/check_codex_colours.cjs` reads the Living Codex pages with the
+   same rules, at rest and with their contents open, and
    `tools/build_codex.py --check` checks they match their source.
+   `tools/check_downloads.py` checks the downloads against their manifest.
    Each header states its limits.
 4. Done (2026-12-31): GitHub Pages with the founder's domain, from his own
    account (his decision, 2026-12-30). The release check is in "Live".
@@ -209,6 +233,18 @@ words:
 
 ## Noticed
 
+- The downloads are copies: when a source changes (a new revision of the
+  Theory of Opposites, say), its copy and manifest entry are updated by
+  hand, as a reviewed change. `python3 -I tools/check_downloads.py
+  --remote` compares each copy with its source at the pinned commit; it
+  doesn't look for newer commits.
+- For a follow-up, once #22 merges: Open Inquiry's records catalogue lists
+  `009-13-CGPT-Peace_and_the_Strategist` with no public edition
+  (`"public_edition": null`); its entry can point to this site's copy,
+  which `downloads/README.md` offers as the book's public edition. And Open
+  Worlds' library README still says the technical lead has read about a
+  tenth of the book; since 2027-01-01 every line has been read once (by
+  four readers, a quarter each).
 - For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
   `002-The_Living_Codex-full` with no public edition and no collaborator
   (`"with": null`); its entry can point to these Parts and take the
@@ -277,6 +313,47 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu, after round 5's approval
+  and Muse's sign-off ("sign-off: yes", 09:38 UTC): the outputs' titles
+  carry a small disclosure marker, as Muse agreed: a triangle pointing right
+  when closed and down when open. It is drawn in CSS in its own element, not
+  as text, because the colour check can't read text in a pseudo-element; it
+  is hidden from screen readers (the summary already says whether it is
+  open) and isn't underlined. In high-contrast (forced colours) mode it keeps
+  its shape, in the system text colour.
+- 2027-01-01 UTC · Claude (AI): the download menu, rounds 3 and 4 of
+  review's findings taken: source and file paths may hold only letters,
+  digits, ".", "_", "-" and "/", and `--remote` quotes the path; the remote
+  tests patch `urlopen` and assert exact results, with tests for a valid
+  fetch, a differing source, a branch name in place of a commit, and the
+  whole manifest; the Living Codex's .txt is described as the excerpt's own
+  file (here, in README.md and downloads/README.md), and only the outputs
+  with pages or files are said to open choices (here, in README.md and the
+  menu note).
+- 2027-01-01 UTC · Claude (AI): the download menu, round 2 of review's
+  findings taken: `check_downloads.py` now refuses a source path that isn't
+  a plain relative path, "." and ".." as repository names, and this site's
+  own repository by name, and fetches nothing for such a source; a "by" must
+  contain a letter (what it says is checked in review). THIRD_PARTY.md names
+  the one download that quotes outside sources; the Markdown's description
+  is credited to the book's Revision 20 notes; DeepSeek's parallel draft of
+  the appendices is listed; the record-text rule is quoted in full, with the
+  founder's confirmation pending; AGENTS.md carries the note on quotations;
+  the menu note says "excerpt".
+- 2027-01-01 UTC · Claude (AI): the download menu, round 1 of review's
+  findings taken: who made each file (in `downloads/README.md` and a "by"
+  in the manifest, in each source's words), the privacy reading described
+  as it was done (a quarter each), how the record-text rule is met for Art
+  of Peace, "Revision 20" in the Theory of Opposites' file names, a label
+  for Read and spaces between the choices, a plainer menu note, and
+  `check_downloads.py` reading a repeated attribute's first value and
+  checking who made each file and where it may come from (tests added).
+- 2027-01-01 UTC · Claude (AI): the download menu (see "Now"): the
+  outputs' choices in the menu, `downloads/` with its manifest and README,
+  `tools/check_downloads.py` and its tests (in CI), a fifth colour-check
+  state with the choices open, and `tools/check_links.py` leaving the
+  downloads' copied Markdown out (it is another repository's file, checked
+  by `check_downloads.py`).
 - 2027-01-01 UTC · Claude (AI): the Living Codex excerpt (Parts LIX and LX)
   in `codex/`, built from its verbatim source by `tools/build_codex.py`
   (tested, and checked in CI), with its own colour check; the menu's entry

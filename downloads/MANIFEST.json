@@ -1,0 +1,65 @@
+{
+  "about": "Every file the site offers as a download (an <a download> link), with who made it and where it comes from. Each is a byte-for-byte copy of a file in a public repository of the project at the commit given, or a file kept in this repository; tools/check_downloads.py fails if a file differs from its entry, if a download link points at a file not listed here, if a listed file isn't offered, or if downloads/ holds anything else. Adding or updating an entry is a reviewed change.",
+  "files": [
+    {
+      "file": "codex/source/the-living-codex-parts-lix-lx.txt",
+      "what": "The Living Codex, Parts LIX and LX (the excerpt's plain text)",
+      "by": "as the excerpt's credit line says (codex/source/README.md, \"Who wrote it\")",
+      "source": {
+        "repository": "this repository",
+        "path": "codex/source/the-living-codex-parts-lix-lx.txt",
+        "note": "lines 97,828 to 102,533 of record 002-The_Living_Codex-full; codex/source/README.md"
+      },
+      "bytes": 56627,
+      "sha256": "2594b400c96ff0459123488ba5eadf34aa074df422aa0ce0d40e4052e53c460c"
+    },
+    {
+      "file": "downloads/art-of-peace-and-the-strategist.txt",
+      "what": "Art of Peace and the Strategist (project 009-13)",
+      "by": "the founder's, made in the founder's conversations with ChatGPT (Open Worlds' library README)",
+      "source": {
+        "repository": "jasonelias144-svg/Open-Worlds",
+        "commit": "482ceaa301651a78f99938b4119962f974902706",
+        "path": "library/009-13-CGPT-Peace_and_the_Strategist.txt"
+      },
+      "bytes": 443723,
+      "sha256": "1856242f1c092294a7ac689422c091a6dd44c827a683d167d8bc577fc5c433f1"
+    },
+    {
+      "file": "downloads/a-mathematical-theory-of-opposites-revision-20.pdf",
+      "what": "A Mathematical Theory of Opposites, Revision 20: the complete illustrated PDF",
+      "by": "Jason Elias, the group of Jason, the one human member, and three AI systems: DeepSeek, ChatGPT and Claude (the book's page \"How this book was made\")",
+      "source": {
+        "repository": "jasonelias144-svg/Open-Inquiry",
+        "commit": "85bddb579272028ece84a568ff518d89d700b7aa",
+        "path": "library/opposites/source/pdf/AMTO_Revision_20_Complete.pdf"
+      },
+      "bytes": 10086619,
+      "sha256": "3e5e16f5940a1e92170330934db7e40b75555bc6de6840a436ab14de507b657d"
+    },
+    {
+      "file": "downloads/a-mathematical-theory-of-opposites-revision-20.md",
+      "what": "A Mathematical Theory of Opposites, Revision 20: the reversible Markdown",
+      "by": "Jason Elias, the group of Jason, the one human member, and three AI systems: DeepSeek, ChatGPT and Claude (the book's page \"How this book was made\")",
+      "source": {
+        "repository": "jasonelias144-svg/Open-Inquiry",
+        "commit": "85bddb579272028ece84a568ff518d89d700b7aa",
+        "path": "library/opposites/source/text/A_Mathematical_Theory_of_Opposites_20.md"
+      },
+      "bytes": 2368175,
+      "sha256": "c0c2fb9ff3c9977532eb07407b7200fd240e2308f6013c394ade98c5feaf72ed"
+    },
+    {
+      "file": "downloads/a-mathematical-theory-of-opposites-revision-20.txt",
+      "what": "A Mathematical Theory of Opposites, Revision 20: the final master, the reference text",
+      "by": "Jason Elias, the group of Jason, the one human member, and three AI systems: DeepSeek, ChatGPT and Claude (the book's page \"How this book was made\")",
+      "source": {
+        "repository": "jasonelias144-svg/Open-Inquiry",
+        "commit": "85bddb579272028ece84a568ff518d89d700b7aa",
+        "path": "library/opposites/masters/A_Mathematical_Theory_of_Opposites_Master_20_final.txt"
+      },
+      "bytes": 2255295,
+      "sha256": "66115988c72586b54615f76f51464cf4d9c09406fa6c599d220c9f2ed0b2db37"
+    }
+  ]
+}

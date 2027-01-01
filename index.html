@@ -118,7 +118,7 @@ nav.site .lead{display:flex;align-items:center;gap:14px;min-width:0}
 .menu>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .menu .bars{display:grid;gap:4px;width:18px}
 .menu .bars i{display:block;height:2px;background:var(--ink)}
-.menu:not([open]) .menu-panel{display:none} /* as a closed details draws it; said so the colour check sees it too */
+.menu:not([open]) .menu-panel{display:none} /* hidden while closed, so the colour check doesn't read the closed panel as covered text; find-in-page then doesn't open it */
 .menu-panel{position:absolute;top:calc(100% + 8px);left:0;z-index:45;width:min(340px,calc(100vw - 28px));background:var(--paper);color:var(--ink);
   border:1px solid var(--edge);box-shadow:0 18px 44px rgba(74,38,28,.18);padding:16px 18px 12px}
 .menu-panel .menu-h{color:var(--grey);margin:0 0 4px;padding-bottom:7px;border-bottom:1px solid var(--line2)}
@@ -270,17 +270,17 @@ section.block{padding:clamp(56px,8vw,96px) 0}
           <p class="menu-h mono">Outputs</p>
           <ul>
             <li><span class="menu-t">The Living Codex</span><span class="menu-s mono">in preparation</span></li>
-            <li><a href="https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt">Peace and the Strategist</a></li>
-            <li><span class="menu-t">The Formless Way</span><span class="menu-s mono">in preparation</span></li>
+            <li><a href="https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt">Art of Peace and the Strategist</a></li>
+            <li><span class="menu-t">The Formless Way</span><span class="menu-s mono">not yet public</span></li>
             <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/opposites/README.md">A Mathematical Theory of Opposites</a></li>
-            <li><a href="https://github.com/jasonelias144-svg/Open-Invention#readme">Open Invention</a></li>
+            <li><a href="https://github.com/jasonelias144-svg/Open-Invention#readme">Open Invention</a><span class="menu-s mono">just started</span></li>
           </ul>
           <p class="menu-h mono">Conversation records</p>
           <ul>
             <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/history/catalogue/README.md">The records catalogue</a></li>
-            <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/tools/RECORDS-SEARCH.md">Search the records</a></li>
+            <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/tools/RECORDS-SEARCH.md">About the records search</a></li>
           </ul>
-          <p class="menu-note">These open the project's repositories on GitHub.</p>
+          <p class="menu-note">These open the project's repositories on GitHub. The records themselves open as their cleaned public editions pass review.</p>
         </div>
       </details>
       <a class="wordmark" href="#top" data-logotype>OPEN<span class="dot">·</span>PROJECT</a>
@@ -1064,6 +1064,12 @@ var voices=[
   document.addEventListener("click",function(e){
     if(menu.hasAttribute("open") && !menu.contains(e.target)) menu.removeAttribute("open");
   });
+  // focus leaving the menu closes it, so the open panel never covers what is focused next
+  menu.addEventListener("focusout",function(e){
+    if(menu.hasAttribute("open") && e.relatedTarget && !menu.contains(e.relatedTarget)) menu.removeAttribute("open");
+  });
+  // coming back to the page from another (the back button) shows it closed
+  window.addEventListener("pagehide",function(){ menu.removeAttribute("open"); });
 })();
 })();
 </script>

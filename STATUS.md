@@ -19,8 +19,11 @@ of every session; update it on your branch at the end. Keep it short and true. -
   deploy failed first with a server error from GitHub (502, "Please re-run
   the deployment at a later time"); the one re-run deployed it, and at
   03:29 UTC the page served at the domain was byte-identical to `main`'s.
-  The domain has been served over HTTPS since 20:57 UTC on 2026-12-31 (#17)
-- Last check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
+  The domain has been served over HTTPS since 20:57 UTC on 2026-12-31 (#17).
+- Last check of #19's deploy: 2027-01-01 03:29 UTC, the page served at the
+  domain compared with `main`'s (byte-identical) and the lab page loaded
+  (200); the console and the outside links weren't checked then.
+- Last full check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
   ("Release"), passed. The domain loads over HTTPS (a certificate check from
   outside this session too). The homepage and the lab page served are
   byte-identical to `main`'s, and load on desktop and phone (Chromium) with
@@ -50,11 +53,13 @@ of every session; update it on your branch at the end. Keep it short and true. -
   did his two launch steps with him: Pages, then the domain's DNS records.
 - **The menu** (the founder's direction, relayed by Muse on 2026-12-31): a
   menu at the top left with two groups, the project's outputs and its
-  conversation records. He asked for it by midnight Pacific on 1 January.
-  The outputs are The Living Codex, Peace and the Strategist, The Formless
-  Way, A Mathematical Theory of Opposites and Open Invention; the records
-  are the public catalogue and its search. The Living Codex and The Formless
-  Way are listed as in preparation: neither has a public edition yet. Next
+  conversation records. He asked for it by midnight Pacific that night (08:00 UTC on 1 January).
+  The outputs are The Living Codex, Art of Peace and the Strategist, The
+  Formless Way, A Mathematical Theory of Opposites and Open Invention; the
+  records are the public catalogue and the page about its search. Neither
+  The Living Codex (in preparation) nor The Formless Way (not yet public)
+  has a public edition yet, and Open Invention has just started, with no
+  designs yet; the menu says so beside each. Next
   for the Living Codex is his presentation: "giving the words more space on
   a page, like a poem in a book", with the original's indentation, italics,
   bold, dashes and lines, which wait on the formatted original (being split
@@ -175,9 +180,13 @@ words:
   one thrown later, by a scroll handler, a timer or a state, passes
   unreported; its header lists that among what it can't see. Found by #11's
   second review; it was already so on main. For a follow-up.
+- With the retry in a fresh browser (#11), the page stopped answering and a
+  view was retried in 10 of the 48 check runs after `3b74ba1`, up to
+  `4458353` (15 views in all; counted from the colour job's notes). Each passed on its retry except one view at `642bd81` in #19 (dark
+  mode, reduced motion, 390×844, axis 0), which hung again and failed that
+  run; the next commit's run passed.
 - The colour check has hung in CI three times, in the nine real runs from
-  `c029450` to `3b74ba1`, and once since (at `642bd81` in #19, the next
-  commit's run passing), and never here: twice in the scroll-through; at
+  `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
   `c029450` nothing shows where. There the whole step hung for about 20
   minutes, with no progress lines and no time limit. At `cdb04c2` one view (light mode, reduced
   motion, 390×844, axis at ∞) didn't finish in 120 s, while the other 23
@@ -222,12 +231,14 @@ words:
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and
-  without the script; Escape or a click outside closes it. The colour check
+  without the script; Escape, a click outside, or focus moving out of it
+  closes it, so the open panel never covers what is focused next. The colour check
   reads it open, as a fourth state. Two new outside links are listed in
   `tools/page-links.json`.
-- 2027-01-01 UTC · Claude (AI): #19 merged. The founder confirmed its text,
-  relayed by Muse ("Confirm roles text — merge PR #19 tonight."), so Grok
-  keeps its card and Judan has none.
+- 2027-01-01 UTC · Claude (AI): #19 merged, after Muse's sign-off on the
+  cards. The founder confirmed its text, relayed by Muse ("Confirm roles
+  text — merge PR #19 tonight."), so Grok keeps its card, Judan has none,
+  and Meta's card stays as drafted.
 - 2026-12-31 UTC · Claude (AI): the roles line gains the technical team
   (Codex, Gemini, ChatGPT, DeepSeek, Antigravity, Dot) under the technical
   lead, and the social team (Meta as provisional social lead, Grok under

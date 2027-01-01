@@ -313,6 +313,13 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu, after round 5's approval
+  and Muse's sign-off ("sign-off: yes", 09:38 UTC): the outputs' titles
+  carry a small disclosure marker, as Muse agreed: a triangle pointing right
+  when closed and down when open. It is drawn in CSS in its own element, not
+  as text, because the colour check can't read text in a pseudo-element; it
+  is hidden from screen readers (the summary already says whether it is
+  open) and isn't underlined.
 - 2027-01-01 UTC · Claude (AI): the download menu, rounds 3 and 4 of
   review's findings taken: source and file paths may hold only letters,
   digits, ".", "_", "-" and "/", and `--remote` quotes the path; the remote

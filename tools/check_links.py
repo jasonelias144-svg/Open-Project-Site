@@ -55,10 +55,19 @@ def has_anchor(target, anchor, anchors):
 
 
 def markdown_files():
-    """Every Markdown file under the current folder, except installed packages."""
+    """Every Markdown file under the current folder, except installed packages
+    and the downloads' copies of other repositories' files."""
     found = glob.glob("**/*.md", recursive=True) + glob.glob(".github/**/*.md", recursive=True)
     # node_modules holds other people's packages (a repository's test tools), not our documentation.
-    return sorted({f for f in found if "node_modules" not in f.split(os.sep)})
+    # A Markdown file in downloads/ is a byte-for-byte copy of another repository's file
+    # (downloads/MANIFEST.json); its links are relative to that repository, and
+    # tools/check_downloads.py checks it. downloads/README.md is ours and is checked.
+    def ours(f):
+        parts = f.split(os.sep)
+        if "node_modules" in parts:
+            return False
+        return not (parts[0] == "downloads" and parts[-1] != "README.md")
+    return sorted({f for f in found if ours(f)})
 
 
 def main():

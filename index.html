@@ -128,6 +128,14 @@ nav.site .lead{display:flex;align-items:center;gap:14px;min-width:0}
 .menu-panel a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px;padding:5px 0}
 .menu-panel .menu-t{color:var(--ink2)}
 .menu-panel .menu-s{color:var(--grey);white-space:nowrap}
+.menu-panel .dl{flex:1}
+.menu-panel .dl>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0}
+.menu-panel .dl>summary::-webkit-details-marker{display:none}
+.menu-panel .dl>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.menu-panel .dl-t{font-family:var(--serif);font-size:1.02rem;line-height:1.35;color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px}
+.menu-panel .dl:not([open]) .dl-c{display:none} /* hidden while closed, as the panel is */
+.menu-panel .dl-c{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 4px;padding:0 0 2px 12px;border-left:1px solid var(--line2)}
+.menu-panel .dl-c a{font-family:inherit;font-size:.86rem;padding:6px 0;text-transform:none;letter-spacing:.02em} /* file types as written: .txt, .pdf, .md */
 .menu-panel .menu-note{margin:0;padding-top:9px;border-top:1px solid var(--line2);font-size:.86rem;line-height:1.5;color:var(--grey)}
 /* ---------- hero: stone, with one living plate ---------- */
 .hero{position:relative;padding:clamp(44px,7vw,84px) 0 clamp(36px,5vw,60px)}
@@ -269,10 +277,13 @@ section.block{padding:clamp(56px,8vw,96px) 0}
         <div class="menu-panel">
           <p class="menu-h mono">Outputs</p>
           <ul>
-            <li><a href="codex/index.html">The Living Codex</a><span class="menu-s mono">excerpt</span></li>
-            <li><a href="https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt">Art of Peace and the Strategist</a></li>
+            <li><details class="dl"><summary><span class="dl-t">The Living Codex</span><span class="menu-s mono">excerpt</span></summary>
+              <p class="dl-c mono"><a href="codex/index.html">Read</a><a href="codex/source/the-living-codex-parts-lix-lx.txt" download="The Living Codex, Parts LIX and LX.txt" aria-label="Download The Living Codex excerpt as plain text (.txt)">.txt</a><a href="https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/codex" aria-label="The Living Codex excerpt on GitHub">GitHub</a></p></details></li>
+            <li><details class="dl"><summary><span class="dl-t">Art of Peace and the Strategist</span></summary>
+              <p class="dl-c mono"><a href="downloads/art-of-peace-and-the-strategist.txt" download="Art of Peace and the Strategist.txt" aria-label="Download Art of Peace and the Strategist as plain text (.txt)">.txt</a><a href="https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt" aria-label="Art of Peace and the Strategist on GitHub">GitHub</a></p></details></li>
             <li><span class="menu-t">The Formless Way</span><span class="menu-s mono">not yet public</span></li>
-            <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/opposites/README.md">A Mathematical Theory of Opposites</a></li>
+            <li><details class="dl"><summary><span class="dl-t">A Mathematical Theory of Opposites</span></summary>
+              <p class="dl-c mono"><a href="downloads/a-mathematical-theory-of-opposites-revision-20.pdf" download="A Mathematical Theory of Opposites.pdf" aria-label="Download A Mathematical Theory of Opposites as the illustrated PDF (.pdf)">.pdf</a><a href="downloads/a-mathematical-theory-of-opposites-revision-20.md" download="A Mathematical Theory of Opposites.md" aria-label="Download A Mathematical Theory of Opposites as Markdown (.md)">.md</a><a href="downloads/a-mathematical-theory-of-opposites-revision-20.txt" download="A Mathematical Theory of Opposites.txt" aria-label="Download A Mathematical Theory of Opposites as plain text (.txt)">.txt</a><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/library/opposites/README.md" aria-label="A Mathematical Theory of Opposites on GitHub">GitHub</a></p></details></li>
             <li><a href="https://github.com/jasonelias144-svg/Open-Invention#readme">Open Invention</a><span class="menu-s mono">just started</span></li>
           </ul>
           <p class="menu-h mono">Conversation records</p>
@@ -280,7 +291,7 @@ section.block{padding:clamp(56px,8vw,96px) 0}
             <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/history/catalogue/README.md">The records catalogue</a></li>
             <li><a href="https://github.com/jasonelias144-svg/Open-Inquiry/blob/main/tools/RECORDS-SEARCH.md">About the records search</a></li>
           </ul>
-          <p class="menu-note">The Living Codex opens on this site; the others open the project's repositories on GitHub. The records themselves open as their cleaned public editions pass review.</p>
+          <p class="menu-note">Choose an output to read it, download it where a file exists (.txt, .pdf or .md), or open it on GitHub. The records themselves open as their cleaned public editions pass review.</p>
         </div>
       </details>
       <a class="wordmark" href="#top" data-logotype>OPEN<span class="dot">·</span>PROJECT</a>

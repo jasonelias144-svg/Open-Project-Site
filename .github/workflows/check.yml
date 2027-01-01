@@ -16,6 +16,7 @@ jobs:
       - run: python3 -I tools/check_page.py
       - run: python3 -I tools/check_cname.py
       - run: python3 -I tools/build_codex.py --check
+      - run: python3 -I tools/check_downloads.py
       - run: python3 -B -m unittest discover -s tools
   colours:
     # Contrast and the founder's palette rules, read from what a browser

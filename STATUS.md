@@ -86,6 +86,24 @@ of every session; update it on your branch at the end. Keep it short and true. -
   "giving the words more space on a page, like a poem in a book", with the
   original's indentation, italics, bold, dashes and lines, which waits on
   the formatted original (being split into parts small enough to read).
+- **The download menu** (this branch, stacked on #21; the founder's
+  direction, relayed by Muse on 2026-12-31 at 23:31 Pacific: "Let's have
+  links to text files just pop up a download menu. So I could click The
+  Living Codex and be able to choose from a .txt, .pdf, or .md. And then
+  open a download. Separate link for GitHub repo."). Each output in the
+  menu opens its choices: Read (the Living Codex pages), a download for each
+  file that exists, and GitHub. The Living Codex: .txt. Art of Peace and
+  the Strategist: .txt. A Mathematical Theory of Opposites (Revision 20):
+  .pdf, .md and .txt (the complete illustrated PDF, the reversible
+  Markdown and the final master). The Formless Way and Open Invention are
+  unchanged. The files are copied into `downloads/` from their
+  repositories at pinned commits (`downloads/MANIFEST.json`), because a
+  browser only saves a file from a `download` link when it comes from the
+  same site; `tools/check_downloads.py` checks them in CI. Before Art of
+  Peace was offered, four independent readers read all of it for anything
+  private and found nothing. It waits on #21, independent review, Muse's
+  sign-off on the wording and the founder's confirmation of the final
+  text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -133,10 +151,12 @@ words:
    reason. `tools/check_colours.cjs` reads the page in Chromium and checks
    contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
    mode, on desktop and phone, with and without reduced motion, at three
-   axis positions and in four states (the fourth, with the menu open, since
-   2027-01-01). `tools/check_codex_colours.cjs` reads the Living Codex
-   pages with the same rules, at rest and with their contents open, and
+   axis positions and in five states (the fourth, with the menu open, and
+   the fifth, with its download choices open too, since 2027-01-01).
+   `tools/check_codex_colours.cjs` reads the Living Codex pages with the
+   same rules, at rest and with their contents open, and
    `tools/build_codex.py --check` checks they match their source.
+   `tools/check_downloads.py` checks the downloads against their manifest.
    Each header states its limits.
 4. Done (2026-12-31): GitHub Pages with the founder's domain, from his own
    account (his decision, 2026-12-30). The release check is in "Live".
@@ -209,6 +229,11 @@ words:
 
 ## Noticed
 
+- The downloads are copies: when a source changes (a new revision of the
+  Theory of Opposites, say), its copy and manifest entry are updated by
+  hand, as a reviewed change. `python3 -I tools/check_downloads.py
+  --remote` compares each copy with its source at the pinned commit; it
+  doesn't look for newer commits.
 - For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
   `002-The_Living_Codex-full` with no public edition and no collaborator
   (`"with": null`); its entry can point to these Parts and take the
@@ -277,6 +302,12 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu (see "Now"): the
+  outputs' choices in the menu, `downloads/` with its manifest and README,
+  `tools/check_downloads.py` and its tests (in CI), a fifth colour-check
+  state with the choices open, and `tools/check_links.py` leaving the
+  downloads' copied Markdown out (it is another repository's file, checked
+  by `check_downloads.py`).
 - 2027-01-01 UTC · Claude (AI): the Living Codex excerpt (Parts LIX and LX)
   in `codex/`, built from its verbatim source by `tools/build_codex.py`
   (tested, and checked in CI), with its own colour check; the menu's entry

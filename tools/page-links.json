@@ -20,9 +20,15 @@
     {"href": "https://github.com/jasonelias144-svg/Open-Jam#readme", "why": "Open Jam's repository, linked from its feature card"},
     {"href": "https://jasonelias144-svg.github.io/Open-Jam/", "why": "Open Jam's live web prototype, published by GitHub Pages from the Open-Jam repository, which the page calls live; a link is the reader's choice to leave"},
     {"href": "https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt", "why": "Art of Peace and the Strategist, one of the project's outputs, which the menu's outputs group opens (founder, 2026-12-31: \"Let's make the main project output files available now\")"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Project-Site/tree/main/codex", "why": "the Living Codex excerpt's files in this site's repository, the GitHub link in its download choices (founder, relayed by Muse on 2026-12-31: \"Separate link for GitHub repo.\")"},
     {"href": "https://github.com/jasonelias144-svg/Open-Invention#readme", "why": "Open Invention's repository, where the project's open designs for inventions are to be kept (just started; no designs yet), which the menu's outputs group opens (founder, 2026-12-31: \"Also, just added Open Invention. Let's add it to the page.\")"}
   ],
   "pages": [
-    {"href": "codex/index.html", "why": "the Living Codex excerpt (Parts LIX and LX), which the menu's outputs group opens (founder, relayed by Muse on 2026-12-31: \"I want, at least this, accessible day one.\")"}
+    {"href": "codex/index.html", "why": "the Living Codex excerpt (Parts LIX and LX), which the menu's outputs group opens (founder, relayed by Muse on 2026-12-31: \"I want, at least this, accessible day one.\")"},
+    {"href": "codex/source/the-living-codex-parts-lix-lx.txt", "why": "The Living Codex excerpt's plain text, a download in the menu's outputs group (founder, relayed by Muse on 2026-12-31: \"Let's have links to text files just pop up a download menu.\"); downloads/MANIFEST.json says where it comes from"},
+    {"href": "downloads/art-of-peace-and-the-strategist.txt", "why": "Art of Peace and the Strategist, a download in the menu's outputs group (founder, relayed by Muse on 2026-12-31: \"Let's have links to text files just pop up a download menu.\"); downloads/MANIFEST.json says where it comes from"},
+    {"href": "downloads/a-mathematical-theory-of-opposites-revision-20.pdf", "why": "A Mathematical Theory of Opposites (PDF), a download in the menu's outputs group (founder, relayed by Muse on 2026-12-31: \"Let's have links to text files just pop up a download menu.\"); downloads/MANIFEST.json says where it comes from"},
+    {"href": "downloads/a-mathematical-theory-of-opposites-revision-20.md", "why": "A Mathematical Theory of Opposites (Markdown), a download in the menu's outputs group (founder, relayed by Muse on 2026-12-31: \"Let's have links to text files just pop up a download menu.\"); downloads/MANIFEST.json says where it comes from"},
+    {"href": "downloads/a-mathematical-theory-of-opposites-revision-20.txt", "why": "A Mathematical Theory of Opposites (plain text), a download in the menu's outputs group (founder, relayed by Muse on 2026-12-31: \"Let's have links to text files just pop up a download menu.\"); downloads/MANIFEST.json says where it comes from"}
   ]
 }

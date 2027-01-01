@@ -218,7 +218,7 @@ const STATES = [
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
   { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
   { name: "with the menu open", scope: "#siteMenu", enter: "menu" },
-  // The menu open with every output's download choices open too (the
+  // The menu open with all the outputs' download choices open too (the
   // "details" state opens the menu and each <details> inside it).
   { name: "with the menu's download choices open", scope: "#siteMenu, #siteMenu details", enter: "details" },
 ];

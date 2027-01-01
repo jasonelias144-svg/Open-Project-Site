@@ -90,23 +90,24 @@ of every session; update it on your branch at the end. Keep it short and true. -
   direction, relayed by Muse on 2026-12-31 at 23:31 Pacific: "Let's have
   links to text files just pop up a download menu. So I could click The
   Living Codex and be able to choose from a .txt, .pdf, or .md. And then
-  open a download. Separate link for GitHub repo."). Each output in the
-  menu that has pages or files opens its choices: Read (the Living Codex pages), a download for each
-  file that exists, and GitHub. The Living Codex: .txt. Art of Peace and
-  the Strategist: .txt. A Mathematical Theory of Opposites (Revision 20):
-  .pdf, .md and .txt (the complete illustrated PDF, the reversible
-  Markdown and the final master). The Formless Way and Open Invention are
-  unchanged. The Living Codex's .txt is the excerpt's own file in
-  `codex/source/`; the other files are copied into `downloads/` from their
-  repositories at pinned commits, because a browser only saves a file from
-  a `download` link when it comes from the same site. All are listed in
-  `downloads/MANIFEST.json`; `tools/check_downloads.py` checks them in CI, and
-  `downloads/README.md` says who made each, in its source's words. Before
-  Art of Peace was offered, four independent readers each read a quarter
-  of it in full, so every line was read once, for anything private; none
-  found anything (Open-Project-Site #22, 2027-01-01). It waits on #21,
-  independent review, Muse's sign-off on the wording and the founder's
-  confirmation of the final text.
+  open a download. Separate link for GitHub repo."). Each output in the menu
+  that has pages or files opens its choices: Read (the Living Codex pages),
+  a download for each file that exists, and GitHub. The Living Codex: .txt.
+  Art of Peace and the Strategist: .txt. A Mathematical Theory of Opposites
+  (Revision 20): .pdf, .md and .txt (the complete illustrated PDF, the
+  reversible Markdown and the final master). The Formless Way and Open
+  Invention are unchanged. The Living Codex's .txt is the excerpt's own file
+  in `codex/source/`; the other files are copied into `downloads/` from
+  their repositories at pinned commits, because a browser only saves a file
+  from a `download` link when it comes from the same site. All are listed in
+  `downloads/MANIFEST.json`; `tools/check_downloads.py` checks them in CI,
+  and `downloads/README.md` says who made each, in its source's words (for
+  the Living Codex, it points to the excerpt's credit line). Before Art of
+  Peace was offered, four independent readers each read a quarter of it in
+  full, so every line was read once, for anything private; none found
+  anything (Open-Project-Site #22, 2027-01-01). It waits on #21, independent
+  review, Muse's sign-off on the wording and the founder's confirmation of
+  the final text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -318,8 +319,9 @@ words:
   tests patch `urlopen` and assert exact results, with tests for a valid
   fetch, a differing source, a branch name in place of a commit, and the
   whole manifest; the Living Codex's .txt is described as the excerpt's own
-  file, and only the outputs with pages or files are said to open choices
-  (here, in README.md, downloads/README.md and the menu note).
+  file (here, in README.md and downloads/README.md), and only the outputs
+  with pages or files are said to open choices (here, in README.md and the
+  menu note).
 - 2027-01-01 UTC · Claude (AI): the download menu, round 2 of review's
   findings taken: `check_downloads.py` now refuses a source path that isn't
   a plain relative path, "." and ".." as repository names, and this site's

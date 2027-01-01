@@ -158,6 +158,14 @@ class Breaks(unittest.TestCase):
             found = check_downloads.remote_problems({"files": [entry]})
         self.assertEqual(found, [f"{entry['file']}: its source at {entry['source']['commit'][:12]} differs"])
 
+    def test_a_failed_fetch_is_reported(self):
+        entry = copy.deepcopy(MANIFEST["files"][1])
+        with mock.patch.object(check_downloads.urllib.request, "urlopen",
+                               side_effect=OSError("down")) as opened:
+            found = check_downloads.remote_problems({"files": [entry]})
+        self.assertEqual(opened.call_count, 1)
+        self.assertEqual(found, [f"{entry['file']}: couldn't fetch its source (down)"])
+
     def test_the_whole_manifest_matches_its_sources(self):
         # Each copied file is fetched once, from its own pinned URL; the file kept in
         # this repository is skipped. The fake serves each entry's own local bytes.

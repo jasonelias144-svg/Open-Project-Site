@@ -57,7 +57,8 @@ outputs' files are copied into [`downloads/`](downloads/README.md) from
 the project's public repositories, each pinned by commit and SHA-256.
 All are listed in [`downloads/MANIFEST.json`](downloads/MANIFEST.json)
 and checked by `tools/check_downloads.py`. The
-[downloads' README](downloads/README.md) says who made each file.
+[downloads' README](downloads/README.md) says who made each file (for
+the Living Codex, it points to the excerpt's credit line).
 
 ## What it will be
 

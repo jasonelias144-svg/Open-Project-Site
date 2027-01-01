@@ -6,7 +6,7 @@ site, so the outputs' files are copied here from the project's public
 repositories, except the Living Codex excerpt's own plain text, which is
 kept in `codex/source/` (below).
 
-Each file is a byte-for-byte copy of a file in a public repository of the
+Each copy is a byte-for-byte copy of a file in a public repository of the
 project, at the commit given in [`MANIFEST.json`](MANIFEST.json), with its
 size and SHA-256. `tools/check_downloads.py` checks them in CI, and its
 `--remote` option fetches each source at its commit and compares.

@@ -13,12 +13,11 @@ comes from, its size and its SHA-256. This check fails:
 - if a listed file isn't offered by any download link;
 - if downloads/ holds anything but the listed files, MANIFEST.json and
   README.md, or holds a link (symlink);
-- if an entry's "by" has no letters (what it says is checked in
-  review), or a file kept in
-  this repository names a path other than its own, or sits in
-  downloads/, or a source is outside the project's repositories (this
-  site's own repository is named "this repository"), or a file's or a
-  source's path isn't a plain relative path (letters, digits, ".", "_",
+- if an entry's "by" has no letters (what it says is checked in review),
+  or a file kept in this repository names a path other than its own, or
+  sits in downloads/, or a source is outside the project's repositories
+  (this site's own repository is named "this repository"), or a file's or
+  a source's path isn't a plain relative path (letters, digits, ".", "_",
   "-" and "/" only, with no empty, "." or ".." segment);
 - if the manifest is malformed.
 

@@ -135,6 +135,7 @@ nav.site .lead{display:flex;align-items:center;gap:14px;min-width:0}
 .menu-panel .dl-t{font-family:var(--serif);font-size:1.02rem;line-height:1.35;color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px}
 .menu-panel .dl-m{display:inline-block;width:0;height:0;margin-right:.55em;vertical-align:.08em;border-style:solid;border-color:transparent;border-width:.3em 0 .3em .45em;border-left-color:currentColor} /* a small disclosure marker, drawn, not text, and hidden from screen readers: the summary already says whether it is open */
 .menu-panel .dl[open]>summary .dl-m{border-width:.45em .3em 0;border-color:transparent;border-top-color:currentColor;vertical-align:.12em}
+@media (forced-colors:active){.menu-panel .dl-m{forced-color-adjust:none;color:CanvasText}} /* keep the triangle's transparent sides transparent in high contrast */
 .menu-panel .dl:not([open]) .dl-c{display:none} /* hidden while closed, as the panel is */
 .menu-panel .dl-c{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 4px;padding:0 0 2px 12px;border-left:1px solid var(--line2)}
 .menu-panel .dl-c a{font-family:inherit;font-size:.86rem;padding:6px 0;text-transform:none;letter-spacing:.02em} /* file types as written: .txt, .pdf, .md */

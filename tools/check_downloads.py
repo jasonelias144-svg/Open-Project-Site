@@ -13,7 +13,8 @@ comes from, its size and its SHA-256. This check fails:
 - if a listed file isn't offered by any download link;
 - if downloads/ holds anything but the listed files, MANIFEST.json and
   README.md, or holds a link (symlink);
-- if an entry doesn't say who made the file ("by"), or a file kept in
+- if an entry's "by" has no letters (what it says is checked in
+  review), or a file kept in
   this repository names a path other than its own, or sits in
   downloads/, or a source is outside the project's repositories (this
   site's own repository is named "this repository"), or a file's or a
@@ -95,7 +96,7 @@ def problems(manifest, page_text, root=ROOT):
         listed[f] = e
         if not HEX64.fullmatch(str(e.get("sha256", ""))) or not isinstance(e.get("bytes"), int):
             out.append(f"{f}: its entry needs a sha256 and a size in bytes")
-        if not isinstance(e.get("by"), str) or not any(c.isalpha() for c in e["by"]):  # says someone, in words
+        if not isinstance(e.get("by"), str) or not any(c.isalpha() for c in e["by"]):  # words, at least; review checks what they say
             out.append(f"{f}: its entry doesn't say who made it (\"by\")")
         src = e.get("source") or {}
         repo = src.get("repository")

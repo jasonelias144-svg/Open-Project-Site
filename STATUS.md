@@ -91,7 +91,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
   links to text files just pop up a download menu. So I could click The
   Living Codex and be able to choose from a .txt, .pdf, or .md. And then
   open a download. Separate link for GitHub repo."). Each output in the
-  menu opens its choices: Read (the Living Codex pages), a download for each
+  menu that has pages or files opens its choices: Read (the Living Codex pages), a download for each
   file that exists, and GitHub. The Living Codex: .txt. Art of Peace and
   the Strategist: .txt. A Mathematical Theory of Opposites (Revision 20):
   .pdf, .md and .txt (the complete illustrated PDF, the reversible
@@ -312,6 +312,14 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu, rounds 3 and 4 of
+  review's findings taken: source and file paths may hold only letters,
+  digits, ".", "_", "-" and "/", and `--remote` quotes the path; the remote
+  tests patch `urlopen` and assert exact results, with tests for a valid
+  fetch, a differing source, a branch name in place of a commit, and the
+  whole manifest; the Living Codex's .txt is described as the excerpt's own
+  file, and only the outputs with pages or files are said to open choices
+  (here, in README.md, downloads/README.md and the menu note).
 - 2027-01-01 UTC · Claude (AI): the download menu, round 2 of review's
   findings taken: `check_downloads.py` now refuses a source path that isn't
   a plain relative path, "." and ".." as repository names, and this site's

@@ -3,7 +3,8 @@
 The files the site offers to download from its menu. A browser saves a
 file from a link marked `download` only when the file comes from the same
 site, so the outputs' files are copied here from the project's public
-repositories.
+repositories, except the Living Codex excerpt's own plain text, which is
+kept in `codex/source/` (below).
 
 Each file is a byte-for-byte copy of a file in a public repository of the
 project, at the commit given in [`MANIFEST.json`](MANIFEST.json), with its

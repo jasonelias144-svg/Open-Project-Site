@@ -139,6 +139,44 @@ class Breaks(unittest.TestCase):
         self.assertEqual(opened.call_args[0][0],
                          f"https://raw.githubusercontent.com/{src['repository']}/{src['commit']}/{src['path']}")
 
+    def serving(self, replies):
+        """A fake urlopen that answers each URL from `replies` (URL -> bytes)."""
+        def opener(url, timeout=None):
+            reply = mock.MagicMock()
+            reply.__enter__.return_value.read.return_value = replies[url]
+            return reply
+        return mock.patch.object(check_downloads.urllib.request, "urlopen", side_effect=opener)
+
+    @staticmethod
+    def url_of(entry):
+        src = entry["source"]
+        return f"https://raw.githubusercontent.com/{src['repository']}/{src['commit']}/{src['path']}"
+
+    def test_a_differing_source_is_reported(self):
+        entry = copy.deepcopy(MANIFEST["files"][1])
+        with self.serving({self.url_of(entry): b"different"}):
+            found = check_downloads.remote_problems({"files": [entry]})
+        self.assertEqual(found, [f"{entry['file']}: its source at {entry['source']['commit'][:12]} differs"])
+
+    def test_the_whole_manifest_matches_its_sources(self):
+        # Each copied file is fetched once, from its own pinned URL; the file kept in
+        # this repository is skipped. The fake serves each entry's own local bytes.
+        remote = [e for e in MANIFEST["files"] if e["source"]["repository"] != "this repository"]
+        self.assertTrue(remote)
+        replies = {self.url_of(e): (ROOT / e["file"]).read_bytes() for e in remote}
+        with self.serving(replies) as opened:
+            found = check_downloads.remote_problems(MANIFEST)
+        self.assertEqual(found, [])
+        self.assertEqual(opened.call_count, len(remote))
+        self.assertEqual(sorted(c.args[0] for c in opened.call_args_list), sorted(replies))
+
+    def test_a_branch_name_is_not_a_commit(self):
+        for commit in ("main", "482ceaa", "HEAD", ""):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][1]["source"]["commit"] = commit
+            self.caught("its source needs a full commit", manifest=m)
+            self.refused_offline(m["files"][1])
+
     def test_a_source_outside_the_project(self):
         for repo in ("someone/Open-Worlds", "jasonelias144-svg/Open-Worlds/extra", "jasonelias144-svg/",
                      "jasonelias144-svg/..", "jasonelias144-svg/.", "../Open-Worlds"):

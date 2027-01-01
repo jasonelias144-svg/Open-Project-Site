@@ -17,7 +17,8 @@ comes from, its size and its SHA-256. This check fails:
   this repository names a path other than its own, or sits in
   downloads/, or a source is outside the project's repositories (this
   site's own repository is named "this repository"), or a file's or a
-  source's path isn't a plain relative path;
+  source's path isn't a plain relative path (letters, digits, ".", "_",
+  "-" and "/" only, with no empty, "." or ".." segment);
 - if the manifest is malformed.
 
 A link's attributes are read as a browser reads them: when one is
@@ -33,6 +34,7 @@ import hashlib
 import json
 import re
 import sys
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -66,10 +68,14 @@ def download_links(text):
     return p.links
 
 
+PLAIN_PATH = re.compile(r"[A-Za-z0-9._/-]+")  # no spaces, "#", "?", "%" or anything else a URL reads
+
+
 def bad_path(p):
-    """A path that isn't a plain relative path: empty, absolute, with a backslash,
-    or with an empty, "." or ".." segment."""
-    return (not isinstance(p, str) or not p or p.startswith("/") or "\\" in p
+    """A path that isn't a plain relative path: empty, absolute, with a character
+    outside letters, digits, "." "_" "-" and "/", or with an empty, "." or ".."
+    segment."""
+    return (not isinstance(p, str) or not PLAIN_PATH.fullmatch(p) or p.startswith("/")
             or any(seg in ("", ".", "..") for seg in p.split("/")))
 
 
@@ -151,7 +157,7 @@ def remote_problems(manifest):
                 or bad_path(path) or not COMMIT.fullmatch(str(src.get("commit", "")))):
             out.append(f"{e.get('file')!r}: not fetched, its source is not a valid project source")
             continue
-        url = f"https://raw.githubusercontent.com/{src['repository']}/{src['commit']}/{src['path']}"
+        url = f"https://raw.githubusercontent.com/{repo}/{src['commit']}/{urllib.parse.quote(path, safe='/')}"
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 data = r.read()

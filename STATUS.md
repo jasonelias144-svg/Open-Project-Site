@@ -96,10 +96,11 @@ of every session; update it on your branch at the end. Keep it short and true. -
   the Strategist: .txt. A Mathematical Theory of Opposites (Revision 20):
   .pdf, .md and .txt (the complete illustrated PDF, the reversible
   Markdown and the final master). The Formless Way and Open Invention are
-  unchanged. The files are copied into `downloads/` from their
-  repositories at pinned commits (`downloads/MANIFEST.json`), because a
-  browser only saves a file from a `download` link when it comes from the
-  same site; `tools/check_downloads.py` checks them in CI, and
+  unchanged. The Living Codex's .txt is the excerpt's own file in
+  `codex/source/`; the other files are copied into `downloads/` from their
+  repositories at pinned commits, because a browser only saves a file from
+  a `download` link when it comes from the same site. All are listed in
+  `downloads/MANIFEST.json`; `tools/check_downloads.py` checks them in CI, and
   `downloads/README.md` says who made each, in its source's words. Before
   Art of Peace was offered, four independent readers each read a quarter
   of it in full, so every line was read once, for anything private; none
@@ -312,15 +313,15 @@ words:
 ## Log
 
 - 2027-01-01 UTC · Claude (AI): the download menu, round 2 of review's
-  findings taken: `check_downloads.py` now refuses a source path that
-  isn't a plain relative path, "." and ".." as repository names, and this
-  site's own repository by name, and fetches nothing for such a source; a
-  "by" must name someone in words. THIRD_PARTY.md names the one download
-  that quotes outside sources; the Markdown's description is credited to
-  the book's Revision 20 notes; DeepSeek's parallel draft of the
-  appendices is listed; the record-text rule is quoted in full, with the
-  founder's confirmation pending; AGENTS.md carries the note on
-  quotations; the menu note says "excerpt".
+  findings taken: `check_downloads.py` now refuses a source path that isn't
+  a plain relative path, "." and ".." as repository names, and this site's
+  own repository by name, and fetches nothing for such a source; a "by" must
+  contain a letter (what it says is checked in review). THIRD_PARTY.md names
+  the one download that quotes outside sources; the Markdown's description
+  is credited to the book's Revision 20 notes; DeepSeek's parallel draft of
+  the appendices is listed; the record-text rule is quoted in full, with the
+  founder's confirmation pending; AGENTS.md carries the note on quotations;
+  the menu note says "excerpt".
 - 2027-01-01 UTC · Claude (AI): the download menu, round 1 of review's
   findings taken: who made each file (in `downloads/README.md` and a "by"
   in the manifest, in each source's words), the privacy reading described

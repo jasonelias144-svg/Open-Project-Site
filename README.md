@@ -48,15 +48,16 @@ fails on any difference, and on any other file, or any symbolic link, in
 
 ## Downloads
 
-The menu's outputs open small choices: read an output on this site where
-it has pages, download it where a file exists (.txt, .pdf or .md), or
-open it on GitHub. A browser only saves a file from a `download` link
-when the file comes from the same site, so the files are copied into
-[`downloads/`](downloads/README.md) from the project's public
-repositories, each pinned by commit and SHA-256 in
-[`downloads/MANIFEST.json`](downloads/MANIFEST.json) and checked by
-`tools/check_downloads.py`. The [downloads' README](downloads/README.md)
-says who made each file.
+The menu's outputs that have pages or files open small choices: read an
+output on this site where it has pages, download it where a file exists
+(.txt, .pdf or .md), or open it on GitHub. A browser only saves a file
+from a `download` link when the file comes from the same site. The Living
+Codex's .txt is the excerpt's own file in `codex/source/`; the other
+outputs' files are copied into [`downloads/`](downloads/README.md) from
+the project's public repositories, each pinned by commit and SHA-256.
+All are listed in [`downloads/MANIFEST.json`](downloads/MANIFEST.json)
+and checked by `tools/check_downloads.py`. The
+[downloads' README](downloads/README.md) says who made each file.
 
 ## What it will be
 

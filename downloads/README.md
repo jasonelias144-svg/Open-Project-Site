@@ -34,9 +34,10 @@ size and SHA-256. `tools/check_downloads.py` checks them in CI, and its
     Its members are Jason, the one human member, and three AI systems:
     DeepSeek, ChatGPT and Claude." Jason conceived it, directed the work
     and made every decision; DeepSeek drafted earlier versions of parts
-    of the text, and a parallel draft of the appendices; ChatGPT drafted, edited and typeset this version and
-    drew its figures; Claude reviewed the text, the mathematics, the
-    figures and the build (the book's page "How this book was made").
+    of the text, and a parallel draft of the appendices; ChatGPT drafted,
+    edited and typeset this version and drew its figures; Claude reviewed
+    the text, the mathematics, the figures and the build (the book's page
+    "How this book was made").
   - *The three files:* the complete illustrated PDF; the reversible
     Markdown, which the book's Revision 20 notes
     (`library/opposites/source/README_REVISION_20.md`) call the

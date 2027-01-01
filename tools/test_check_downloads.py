@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -115,30 +116,55 @@ class Breaks(unittest.TestCase):
         m["files"][1]["source"] = {"repository": "this repository", "path": m["files"][1]["file"]}
         self.caught("downloads/ holds only copies from other repositories", manifest=m)
 
+    NOT_FETCHED = "not fetched, its source is not a valid project source"
+
+    def refused_offline(self, entry):
+        """remote_problems() refuses the entry without touching the network."""
+        with mock.patch.object(check_downloads.urllib.request, "urlopen",
+                               side_effect=AssertionError("fetched")) as opened:
+            found = check_downloads.remote_problems({"files": [entry]})
+        self.assertEqual(opened.call_count, 0)
+        self.assertEqual(found, [f"{entry['file']!r}: {self.NOT_FETCHED}"])
+
+    def test_a_valid_source_is_fetched_from_its_own_url(self):
+        # The other remote tests only mean something if a valid source is fetched.
+        entry = copy.deepcopy(MANIFEST["files"][1])
+        data = (ROOT / entry["file"]).read_bytes()
+        reply = mock.MagicMock()
+        reply.__enter__.return_value.read.return_value = data
+        with mock.patch.object(check_downloads.urllib.request, "urlopen", return_value=reply) as opened:
+            found = check_downloads.remote_problems({"files": [entry]})
+        self.assertEqual(found, [])
+        src = entry["source"]
+        self.assertEqual(opened.call_args[0][0],
+                         f"https://raw.githubusercontent.com/{src['repository']}/{src['commit']}/{src['path']}")
+
     def test_a_source_outside_the_project(self):
         for repo in ("someone/Open-Worlds", "jasonelias144-svg/Open-Worlds/extra", "jasonelias144-svg/",
                      "jasonelias144-svg/..", "jasonelias144-svg/.", "../Open-Worlds"):
             m = copy.deepcopy(MANIFEST)
             m["files"][1]["source"]["repository"] = repo
             self.caught("not one of the project's repositories", manifest=m)
-            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), repo)
+            self.refused_offline(m["files"][1])
 
     def test_this_sites_own_repository_by_name(self):
         for repo in ("jasonelias144-svg/Open-Project-Site", "jasonelias144-svg/open-project-site"):
             m = copy.deepcopy(MANIFEST)
             m["files"][1]["source"]["repository"] = repo
             self.caught('is named "this repository"', manifest=m)
-            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), repo)
+            self.refused_offline(m["files"][1])
 
     def test_a_bad_source_path(self):
+        real = MANIFEST["files"][1]["source"]["path"]
         for path in ("../../../someone/other/main/x.txt", "/etc/passwd", "library/../x.txt",
-                     "library/./x.txt", "library//x.txt", "library\\x.txt", ""):
+                     "library/./x.txt", "library//x.txt", "library\\x.txt", "",
+                     real + "#not-this-path", real + "?not-this-path", "library/a b.txt",
+                     "library/%2e%2e/x.txt", real + "\n"):
             m = copy.deepcopy(MANIFEST)
             m["files"][1]["source"]["path"] = path
             found = check_downloads.problems(m, PAGE, root=self.dir)
             self.assertTrue(any("bad path" in p or "doesn't say where" in p for p in found), (path, found))
-            # Nothing is fetched for such a source.
-            self.assertTrue(check_downloads.remote_problems({"files": [m["files"][1]]}), path)
+            self.refused_offline(m["files"][1])
 
     def test_a_bad_file_path(self):
         for f in ("downloads/./x.txt", "downloads//x.txt", "/downloads/x.txt", "downloads\\x.txt"):

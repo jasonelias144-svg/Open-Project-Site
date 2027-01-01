@@ -47,9 +47,9 @@ COUNT_WORDS = {1: "One", 2: "Two", 3: "Three"}
 
 # Who wrote the text (the handbook's writing standard and decision 0008: say
 # who wrote what, and name AI contributors). Every page carries it, and the
-# build refuses to run without it. The wording is the founder's to give; this
-# is the technical lead's proposal (claude-0263), waiting for his
-# confirmation before the pages merge.
+# build refuses to run without it. Its facts and wording are the founder's
+# to confirm; this is the technical lead's proposal (claude-0263), waiting
+# for his confirmation before the pages merge.
 CREDIT = "Written by Jason Skophammer with ChatGPT in August 2026, from an earlier version made with DeepSeek."
 
 # The site's palette (index.html): black text on a light ground, white or
@@ -66,7 +66,7 @@ nav.top,nav.pager{font:.86rem/1.5 system-ui,sans-serif;display:flex;flex-wrap:wr
 nav.top a,nav.pager a{padding:.35rem 0}
 nav.pager{border-bottom:0;border-top:1px solid var(--line);margin-top:4rem}
 .kicker{font:.8rem/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--grey);margin:2.4rem 0 .3rem}
-.kicker+.kicker{margin-top:0}
+.kicker+.kicker{margin-top:0;text-transform:none;letter-spacing:.02em}
 .credit{font:.9rem/1.6 system-ui,sans-serif;color:var(--grey);margin:0 0 1.4rem}
 h1{font-size:1.9rem;line-height:1.25;margin:.2rem 0 1.4rem;font-weight:normal}
 h2{font-size:1.3rem;line-height:1.35;margin:3.6rem 0 1rem;font-weight:normal}
@@ -271,7 +271,7 @@ def build(text):
         pages[part_file(p["n"])] = page(f'Chapter {p["chapter"]}: {p["ctitle"]} · The Living Codex', body,
                                         f'The Living Codex, Part {p["roman"]}: {p["ptitle"].title()}.')
     items = "".join(
-        f'<li><a href="{part_file(p["n"])}"><span class="p">Part {esc(p["roman"])} · {esc(p["ptitle"])}</span>'
+        f'<li><a href="{part_file(p["n"])}"><span class="p">{esc(p["part_line"])}</span>'
         f'Chapter {p["chapter"]}: {esc(p["ctitle"])}</a></li>' for p in parts)
     names = [f"Part {p['roman']}, {p['ptitle'].title()}" for p in parts]
     # "Part LIX, Identity, and Part LX, Communion": with a comma before "and",
@@ -290,7 +290,7 @@ def build(text):
         '<h2>Contents</h2>'
         f'<ol class="parts">{items}</ol>'
         + footer("Parts " + " and ".join(p["roman"] for p in parts),
-                 "lines " + record_lines(parts[0]["first"], parts[-1]["last"]) + ", and line 3 (the subtitle)"))
+                 "lines " + record_lines(parts[0]["first"], parts[-1]["last"]) + "; the subtitle: line 3"))
     pages["index.html"] = page("The Living Codex · The Open Project", intro,
                                "The Living Codex, the founding text of the Open Project's records: Parts LIX and LX.")
     return pages
@@ -312,6 +312,21 @@ def main(argv):
     pages = build(raw.decode("utf-8"))
     check = "--check" in argv
     bad = 0
+    # Nothing else under codex/, at any depth (Pages would serve it), and no
+    # links: checked before anything is written, so a page name that is a
+    # link is never written through to somewhere else.
+    allowed = set(pages) | KEPT
+    for path in sorted(OUT.rglob("*")):
+        rel = path.relative_to(OUT).as_posix()
+        if path.is_symlink():
+            print(f"codex/{rel} is a link; nothing under codex/ may be one")
+            bad += 1
+        elif path.is_file() and rel not in allowed:
+            print(f"codex/{rel} is not built from the source or kept with it")
+            bad += 1
+    if bad and not check:
+        print(f"wrote 0 pages: {bad} problem(s)")
+        return 1
     for name, content in sorted(pages.items()):
         path = OUT / name
         data = content.encode("utf-8")
@@ -322,16 +337,6 @@ def main(argv):
                 bad += 1
         else:
             path.write_bytes(data)
-    # Nothing else under codex/, at any depth: Pages would serve it.
-    allowed = set(pages) | KEPT
-    for path in sorted(OUT.rglob("*")):
-        rel = path.relative_to(OUT).as_posix()
-        if path.is_symlink():
-            print(f"codex/{rel} is a link; nothing under codex/ may be one")
-            bad += 1
-        elif path.is_file() and rel not in allowed:
-            print(f"codex/{rel} is not built from the source or kept with it")
-            bad += 1
     print(f"{'checked' if check else 'wrote'} {len(pages)} pages: {bad} problem(s)")
     return 1 if bad else 0
 

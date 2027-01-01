@@ -232,6 +232,19 @@ class Pages(unittest.TestCase):
             self.assertEqual(len(got), len(words), name)
             self.assertEqual(got, words, name)
 
+    def test_each_separator_is_a_rule(self):
+        # Every lone "⸻" line after a Part's Chapter title is a rule (<hr>)
+        # on its page; the ones between the PART and Chapter lines aren't.
+        lines = build_codex.SOURCE.read_text(encoding="utf-8").split("\n")
+        for (first, last, _), name in zip(source_parts(), ["part-59.html", "part-60.html"]):
+            part = lines[first:last + 1]
+            chapter = next(i for i, l in enumerate(part) if re.fullmatch(r"Chapter \d+", l.strip()))
+            title = next(i for i in range(chapter + 1, len(part)) if part[i].strip())
+            rules = sum(1 for l in part[title + 1:] if l.strip() == "⸻")
+            page = (CODEX / name).read_text(encoding="utf-8")
+            self.assertGreater(rules, 0, name)
+            self.assertEqual(page.count("<hr>"), rules, name)
+
     def test_each_page_names_its_record_lines(self):
         # Record line numbers from where each Part starts in the source file.
         parts = source_parts()
@@ -241,7 +254,7 @@ class Pages(unittest.TestCase):
                           (CODEX / name).read_text(encoding="utf-8"), name)
         whole = rng(parts[0][0], parts[-1][1])
         self.assertEqual(whole, "97,828 to 102,533")
-        self.assertIn(f"Parts LIX and LX: record {build_codex.RECORD}, lines {whole}, and line 3 (the subtitle).",
+        self.assertIn(f"Parts LIX and LX: record {build_codex.RECORD}, lines {whole}; the subtitle: line 3.",
                       (CODEX / "index.html").read_text(encoding="utf-8"))
         readme = " ".join((CODEX / "source" / "README.md").read_text(encoding="utf-8").split())
         self.assertIn(whole, readme)
@@ -257,8 +270,15 @@ class Pages(unittest.TestCase):
 
     def test_every_page_says_who_wrote_it(self):
         self.assertTrue(build_codex.CREDIT and "ChatGPT" in build_codex.CREDIT)
+        credit = html.escape(build_codex.CREDIT, quote=True)
         for name in PAGES:
-            self.assertIn(html.escape(build_codex.CREDIT, quote=True), (CODEX / name).read_text(encoding="utf-8"), name)
+            page = (CODEX / name).read_text(encoding="utf-8")
+            # At the top (under the subtitle, or under a Part's heading) and
+            # in the footer.
+            self.assertIn(f'<p class="credit">{credit}</p>', page, name)
+            self.assertIn(f"<footer><p>{credit} ", page, name)
+            if name != "index.html":
+                self.assertIn(f'</h1>\n<p class="credit">{credit}</p>', page, name)
 
     def test_the_provenance_is_written_down(self):
         readme = (CODEX / "source" / "README.md").read_text(encoding="utf-8")
@@ -368,6 +388,26 @@ class Breaks(unittest.TestCase):
         finally:
             if link.is_symlink():
                 link.unlink()
+        self.assertEqual(build_codex.main(["--check"]), 0)
+
+    def test_a_page_that_is_a_link_is_not_written_through(self):
+        # Write mode refuses before writing anything, so the link's target
+        # (here a scratch file) is left as it was.
+        import tempfile
+        page = CODEX / "part-60.html"
+        saved = page.read_bytes()
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "target.html"
+            target.write_bytes(b"untouched")
+            try:
+                page.unlink()
+                page.symlink_to(target)
+                self.assertEqual(build_codex.main([]), 1)
+                self.assertEqual(target.read_bytes(), b"untouched")
+            finally:
+                if page.is_symlink():
+                    page.unlink()
+                page.write_bytes(saved)
         self.assertEqual(build_codex.main(["--check"]), 0)
 
     def test_text_before_the_first_part_is_refused(self):

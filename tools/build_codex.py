@@ -1,0 +1,291 @@
+r"""Build the Living Codex excerpt pages from the book's exact text.
+
+The Living Codex is the project's founding text (stage 002). At the
+founder's word (relayed by Muse, 2026-12-31 Pacific: "I want, at least this,
+accessible day one. I do believe The Living Codex still needs much further
+study."), two of its Parts are published now: Part LIX, Identity, and Part
+LX, Communion. Their text is kept as received, word for word, in
+codex/source/the-living-codex-parts-lix-lx.txt; the rest of the Codex is not
+in this repository. This script turns that text into static pages under
+codex/: one page for each Part, and a contents page. Nothing in the text is
+changed: paragraphs, line breaks, lists, tables and diagrams are carried
+over as they are, HTML-escaped.
+
+    python3 -I tools/build_codex.py          write the pages
+    python3 -I tools/build_codex.py --check  exit 1 if a page differs
+
+CI runs --check and tools/test_build_codex.py, so the pages always match
+the source and keep the site's rules: no request to any other site, and
+every link on a page lands.
+"""
+import hashlib
+import html
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "codex" / "source" / "the-living-codex-parts-lix-lx.txt"
+OUT = ROOT / "codex"
+SOURCE_SHA256 = "2594b400c96ff0459123488ba5eadf34aa074df422aa0ce0d40e4052e53c460c"
+
+POLICY = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+          "base-uri 'none'; form-action 'none'")
+
+# The book's subtitle, as its first page has it (the record of stage 002).
+SUBTITLE = "A Practical Handbook for SEEING, ACCEPTING, and LOVING All as It Is"
+COUNT_WORDS = {1: "One", 2: "Two", 3: "Three"}
+
+# The founder's words for who made the Codex. Until he gives them, the pages
+# carry no credit line.
+CREDIT = None
+
+# The site's palette (index.html): black text on a light ground, white or
+# light grey on a dark one; links in the text colour, underlined in purple.
+CSS = """
+:root{color-scheme:light dark;--paper:#f6f4ef;--ink:#000;--ink2:#26262a;--grey:#565a60;--line:#d6d2c7;--purple:#6a4fa3}
+@media (prefers-color-scheme:dark){:root{--paper:#1e1b21;--ink:#f5f4f0;--ink2:#dedcd6;--grey:#b9b7b1;--line:#2f2c36}}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink)}
+body{margin:0;font:1.08rem/1.8 Georgia,"Times New Roman",serif}
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--purple);text-underline-offset:4px}
+.wrap{max-width:38rem;margin:0 auto;padding:1.4rem 1.3rem 5rem}
+nav.top,nav.pager{font:.86rem/1.5 system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;justify-content:space-between;border-bottom:1px solid var(--line);padding:.6rem 0}
+nav.top a,nav.pager a{padding:.35rem 0}
+nav.pager{border-bottom:0;border-top:1px solid var(--line);margin-top:4rem}
+.kicker{font:.8rem/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--grey);margin:2.4rem 0 .3rem}
+h1{font-size:1.9rem;line-height:1.25;margin:.2rem 0 1.4rem;font-weight:normal}
+h2{font-size:1.3rem;line-height:1.35;margin:3.6rem 0 1rem;font-weight:normal}
+h3{font-size:1.1rem;margin:2.6rem 0 .8rem;font-weight:normal}
+p{margin:0 0 1.3em}
+details.toc{font:.9rem/1.6 system-ui,sans-serif;border:1px solid var(--line);padding:.5rem .9rem;margin:1.2rem 0 2.4rem}
+details.toc ol{padding-left:1.2rem;margin:.4rem 0}
+details.toc:not([open])>ol{display:none}
+ol.parts{padding-left:0;list-style:none}
+ol.parts li{margin:.6rem 0}
+ol.parts .p{font:.78rem/1.4 system-ui,sans-serif;color:var(--grey);letter-spacing:.05em;text-transform:uppercase;display:block}
+hr{border:0;border-top:1px solid var(--line);margin:3rem auto;width:30%}
+pre{font:.9rem/1.4 ui-monospace,monospace;overflow-x:auto;white-space:pre}
+table{border-collapse:collapse;font-size:.95rem;margin:1.2rem 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:.35rem .6rem;text-align:left;vertical-align:top}
+ul{padding-left:1.2rem;margin:0 0 1.3em}
+li{margin:.25rem 0}
+.note{font:.9rem/1.6 system-ui,sans-serif;color:var(--grey)}
+footer{font:.82rem/1.6 system-ui,sans-serif;color:var(--grey);border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
+footer a{color:var(--grey)}
+"""
+
+PART_RE = re.compile(r"^PART ([IVXLC]+) — (.+)$")
+CHAPTER_RE = re.compile(r"^Chapter (\d+)$")
+SECTION_RE = re.compile(r"^(\d+(?:\.\d+)+) (\S.*)$")
+ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def roman_value(s):
+    total = 0
+    for i, ch in enumerate(s):
+        v = ROMAN[ch]
+        total += -v if i + 1 < len(s) and ROMAN[s[i + 1]] > v else v
+    return total
+
+
+def esc(s):
+    return html.escape(s, quote=True)
+
+
+def parse(text):
+    """Split the text into its Parts.
+
+    Each Part: number (roman and its value), title, chapter number, chapter
+    title, body lines. The body is everything up to the next PART line.
+    """
+    lines = text.split("\n")
+    starts = [i for i, l in enumerate(lines) if PART_RE.match(l)]
+    if not starts or any(l.strip() for l in lines[:starts[0]]):
+        raise ValueError("the text must begin with a PART line")
+    parts = []
+    for k, s in enumerate(starts):
+        e = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        roman, ptitle = PART_RE.match(lines[s]).groups()
+        rest = lines[s + 1:e]
+        idx = [j for j, l in enumerate(rest) if l.strip()]
+        # skip a separator between the PART line and "Chapter N"
+        j = 0
+        while rest[idx[j]].strip() == "⸻":
+            j += 1
+        m = CHAPTER_RE.match(rest[idx[j]].strip())
+        if not m:
+            raise ValueError(f"Part {roman}: no 'Chapter N' line")
+        ctitle = rest[idx[j + 1]].strip()
+        body = rest[idx[j + 1] + 1:]
+        parts.append({"n": roman_value(roman), "roman": roman, "ptitle": ptitle,
+                      "chapter": int(m.group(1)), "ctitle": ctitle, "body": body})
+    return parts
+
+
+def blocks(lines):
+    out, cur = [], []
+    for l in lines:
+        if l.strip() == "":
+            if cur:
+                out.append(cur)
+                cur = []
+        else:
+            cur.append(l.rstrip("\r"))
+    if cur:
+        out.append(cur)
+    return out
+
+
+def section_id(num):
+    return "s-" + num.replace(".", "-")
+
+
+def render_body(lines):
+    """Turn a Part's body into HTML, block by block, and list its sections."""
+    html_out, sections, bullets = [], [], []
+
+    def flush():
+        if bullets:
+            html_out.append("<ul>" + "".join(f"<li>{esc(b)}</li>" for b in bullets) + "</ul>")
+            bullets.clear()
+
+    for b in blocks(lines):
+        if all(x.startswith("* ") for x in b):
+            bullets.extend(x[2:] for x in b)
+            continue
+        flush()
+        if len(b) == 1 and b[0].strip() == "⸻":
+            html_out.append("<hr>")
+            continue
+        m = SECTION_RE.match(b[0]) if len(b) == 1 else None
+        if m:
+            num, title = m.groups()
+            sections.append((num, title))
+            tag = "h2" if num.count(".") == 1 else "h3"
+            html_out.append(f'<{tag} id="{section_id(num)}">{esc(num)} {esc(title)}</{tag}>')
+            continue
+        if any("\t" in x for x in b) and sum("\t" in x for x in b) >= 2:
+            rows = [x.split("\t") for x in b]
+            head, body_rows = rows[0], rows[1:]
+            t = "<table><thead><tr>" + "".join(f"<th>{esc(c)}</th>" for c in head) + "</tr></thead><tbody>"
+            t += "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r) + "</tr>" for r in body_rows)
+            html_out.append(t + "</tbody></table>")
+            continue
+        if any(x.startswith("  ") for x in b):
+            html_out.append("<pre>" + esc("\n".join(b)) + "</pre>")
+            continue
+        html_out.append("<p>" + "<br>\n".join(esc(x) for x in b) + "</p>")
+    flush()
+    return "\n".join(html_out), sections
+
+
+def page(title, body, description):
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="{POLICY}">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(description)}">
+<style>{CSS}</style>
+</head>
+<body>
+<div class="wrap">
+{body}
+</div>
+</body>
+</html>
+"""
+
+
+def footer():
+    credit = f"{esc(CREDIT)} " if CREDIT else ""
+    return (f'<footer><p>{credit}From <i>The Living Codex</i>, the Open Project\'s founding text (stage 002). '
+            'These Parts are published unchanged from the record and dedicated to the public domain (CC0); '
+            'the rest of the Codex is still under study. '
+            '<a href="source/the-living-codex-parts-lix-lx.txt">The plain text of these Parts</a>.</p>'
+            '<p><a href="../index.html">The Open Project</a> · <a href="index.html">Contents</a></p></footer>')
+
+
+def part_file(n):
+    return f"part-{n:02d}.html"
+
+
+def build(text):
+    parts = parse(text)
+    pages = {}
+    for i, p in enumerate(parts):
+        body_html, sections = render_body(p["body"])
+        prev_a = (f'<a href="{part_file(parts[i - 1]["n"])}" rel="prev">← Part {parts[i - 1]["roman"]}</a>'
+                  if i > 0 else '<span></span>')
+        next_a = (f'<a href="{part_file(parts[i + 1]["n"])}" rel="next">Part {parts[i + 1]["roman"]} →</a>'
+                  if i + 1 < len(parts) else '<span></span>')
+        top = (f'<nav class="top" aria-label="The Living Codex"><a href="index.html">The Living Codex · contents</a>'
+               f'{prev_a}{next_a}</nav>')
+        toc = ""
+        if sections:
+            toc = ('<details class="toc"><summary>In this chapter</summary><ol>'
+                   + "".join(f'<li><a href="#{section_id(num)}">{esc(num)} {esc(t)}</a></li>' for num, t in sections)
+                   + "</ol></details>")
+        body = (top + f'\n<p class="kicker">Part {esc(p["roman"])} · {esc(p["ptitle"])}</p>'
+                + f'\n<h1>Chapter {p["chapter"]}: {esc(p["ctitle"])}</h1>\n' + toc + "\n" + body_html
+                + f'\n<nav class="pager" aria-label="Pages">{prev_a}<a href="index.html">Contents</a>{next_a}</nav>\n'
+                + footer())
+        pages[part_file(p["n"])] = page(f'Chapter {p["chapter"]}: {p["ctitle"]} · The Living Codex', body,
+                                        f'The Living Codex, Part {p["roman"]}: {p["ptitle"].title()}.')
+    items = "".join(
+        f'<li><a href="{part_file(p["n"])}"><span class="p">Part {esc(p["roman"])} · {esc(p["ptitle"])}</span>'
+        f'Chapter {p["chapter"]}: {esc(p["ctitle"])}</a></li>' for p in parts)
+    credit = f"<p>{esc(CREDIT)}</p>" if CREDIT else ""
+    names = [f"Part {p['roman']}, {p['ptitle'].title()}" for p in parts]
+    # "Part LIX, Identity, and Part LX, Communion": with a comma before "and",
+    # since each name already has one.
+    named = names[0] if len(names) == 1 else ", ".join(names[:-1]) + ", and " + names[-1]
+    intro = (
+        '<nav class="top" aria-label="Site"><a href="../index.html">← The Open Project</a></nav>'
+        '<p class="kicker">Stage 002 · the founding text</p>'
+        '<h1>The Living Codex</h1>'
+        f'<p><i>{esc(SUBTITLE)}</i></p>'
+        f'{credit}'
+        '<p><i>The Living Codex</i> is where the Open Project begins. '
+        f'{COUNT_WORDS.get(len(parts), str(len(parts)))} of its Parts are published here: {esc(named)}. '
+        'The rest of the Codex is still under study.</p>'
+        '<h2>Contents</h2>'
+        f'<ol class="parts">{items}</ol>' + footer())
+    pages["index.html"] = page("The Living Codex · The Open Project", intro,
+                               "The Living Codex, the Open Project's founding text: Parts LIX and LX.")
+    return pages
+
+
+def main(argv):
+    raw = SOURCE.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != SOURCE_SHA256:
+        print(f"the source is not the published text: sha256 {digest}")
+        return 1
+    pages = build(raw.decode("utf-8"))
+    check = "--check" in argv
+    bad = 0
+    for name, content in sorted(pages.items()):
+        path = OUT / name
+        if check:
+            if not path.exists() or path.read_text(encoding="utf-8") != content:
+                print(f"codex/{name} doesn't match the source; run python3 -I tools/build_codex.py")
+                bad += 1
+        else:
+            path.write_text(content, encoding="utf-8")
+    extra = sorted(p.name for p in OUT.glob("*.html") if p.name not in pages)
+    for name in extra:
+        print(f"codex/{name} is not built from the source")
+        bad += 1
+    print(f"{'checked' if check else 'wrote'} {len(pages)} pages: {bad} problem(s)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -20,11 +20,21 @@ in the head; no address in an attribute but anchors, the empty icon and links
 to listed project addresses ([`tools/page-links.json`](tools/page-links.json));
 no inline handlers; none of the plain ways to reach another site; anchors
 that land; and no number without a listed reason
-([`tools/page-numbers.json`](tools/page-numbers.json)). It reads the page as
+([`tools/page-numbers.json`](tools/page-numbers.json)). Other pages of this
+site that the homepage links to are listed there too, and must exist. It reads the page as
 Python's HTML parser does; what it can't see (markup a browser reads
 differently, numbers the browser or a script makes, an address a script
 builds) is in its first lines, and is left to review and to the policy,
 as is a page written to get round the check.
+
+## The Living Codex
+
+[`codex/`](codex/index.html) publishes two Parts of *The Living Codex*, the
+project's founding text (stage 002): Part LIX, Identity, and Part LX,
+Communion, unchanged from the record, with a contents page. The rest of the
+Codex is still under study. The pages are written from the plain text in
+[`codex/source/`](codex/source/) by `tools/build_codex.py`, which pins that
+text's SHA-256; `--check` rebuilds them in CI and fails on any difference.
 
 ## What it will be
 

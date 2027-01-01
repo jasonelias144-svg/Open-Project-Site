@@ -25,10 +25,11 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 - **Run:** serve the repository root with any static server, for example
   `python3 -m http.server`, and open `http://localhost:8000/`.
 - **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
+  `python3 -I tools/build_codex.py --check`,
   `python3 -B -m unittest discover -s tools`, and, with Playwright's
-  Chromium, `node tools/test_check_colours.cjs` and
-  `node tools/check_colours.cjs` (all must pass before a pull request is
-  marked ready). The lab page also has
+  Chromium, `node tools/test_check_colours.cjs`,
+  `node tools/check_colours.cjs` and `node tools/check_codex_colours.cjs`
+  (all must pass before a pull request is marked ready). The lab page also has
   `node lab/living-society/tests/run_gemini_test.mjs` (in CI) and a local
   browser check, `lab/living-society/tests/browser_check.cjs`, which needs
   Playwright and a local server (see its header).
@@ -59,6 +60,10 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 - **Static and self-contained.** Plain HTML, CSS and JavaScript, with no build
   step. No third-party requests: no analytics, trackers, embedded players or
   fonts from other servers. Fonts and images are served from this repository.
+  The Living Codex pages (`codex/`) are written from their verbatim source
+  (`codex/source/`) by `tools/build_codex.py` and committed as they are
+  served; nothing is built when the site deploys, and CI fails if a
+  committed page no longer matches what its source builds.
 - **Openly licensed assets only.** Our code and text are CC0. Fonts are under
   the SIL Open Font License or more permissive; images are our own or openly
   licensed. Record each third-party asset with its licence in

@@ -9,8 +9,9 @@ codex/source/the-living-codex-parts-lix-lx.txt: lines 97,828 to 102,533 of
 the record 002-The_Living_Codex-full (codex/source/README.md gives its size
 and SHA-256). The rest of the Codex is not in this repository. This script turns that text into static pages under
 codex/: one page for each Part, and a contents page. Nothing in the text is
-changed: paragraphs, line breaks, lists, tables and diagrams are carried
-over as they are, HTML-escaped.
+changed: each line's words are carried over as they are, HTML-escaped,
+headings included. Only the layout is the site's: a line of "⸻" becomes a
+rule, a block of "* " lines a list, a numbered section line a heading.
 
     python3 -I tools/build_codex.py          write the pages
     python3 -I tools/build_codex.py --check  exit 1 if a page differs
@@ -33,9 +34,11 @@ SOURCE_SHA256 = "2594b400c96ff0459123488ba5eadf34aa074df422aa0ce0d40e4052e53c460
 POLICY = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
           "base-uri 'none'; form-action 'none'")
 
-# The record whose lines the source is, as the footer names it.
+# The record whose lines the source is, as the footer names it, and the
+# record line the source's first line is. Each Part's range follows from
+# where it starts in the source.
 RECORD = "002-The_Living_Codex-full"
-LINES = "97,828 to 102,533"
+FIRST_LINE = 97828
 
 # The book's subtitle, exactly as line 3 of that record has it (outside the
 # pinned source, so a test compares it with codex/source/README.md).
@@ -63,6 +66,8 @@ nav.top,nav.pager{font:.86rem/1.5 system-ui,sans-serif;display:flex;flex-wrap:wr
 nav.top a,nav.pager a{padding:.35rem 0}
 nav.pager{border-bottom:0;border-top:1px solid var(--line);margin-top:4rem}
 .kicker{font:.8rem/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--grey);margin:2.4rem 0 .3rem}
+.kicker+.kicker{margin-top:0}
+.credit{font:.9rem/1.6 system-ui,sans-serif;color:var(--grey);margin:0 0 1.4rem}
 h1{font-size:1.9rem;line-height:1.25;margin:.2rem 0 1.4rem;font-weight:normal}
 h2{font-size:1.3rem;line-height:1.35;margin:3.6rem 0 1rem;font-weight:normal}
 h3{font-size:1.1rem;margin:2.6rem 0 .8rem;font-weight:normal}
@@ -109,12 +114,13 @@ def parse(text):
     title, body lines. The body is everything up to the next PART line.
     """
     lines = text.split("\n")
+    end_of_text = len(lines) - 1 if text.endswith("\n") else len(lines)
     starts = [i for i, l in enumerate(lines) if PART_RE.match(l)]
     if not starts or any(l.strip() for l in lines[:starts[0]]):
         raise ValueError("the text must begin with a PART line")
     parts = []
     for k, s in enumerate(starts):
-        e = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        e = starts[k + 1] if k + 1 < len(starts) else end_of_text
         roman, ptitle = PART_RE.match(lines[s]).groups()
         rest = lines[s + 1:e]
         idx = [j for j, l in enumerate(rest) if l.strip()]
@@ -128,7 +134,9 @@ def parse(text):
         ctitle = rest[idx[j + 1]].strip()
         body = rest[idx[j + 1] + 1:]
         parts.append({"n": roman_value(roman), "roman": roman, "ptitle": ptitle,
-                      "chapter": int(m.group(1)), "ctitle": ctitle, "body": body})
+                      "part_line": lines[s].strip(), "chapter_line": rest[idx[j]].strip(),
+                      "chapter": int(m.group(1)), "ctitle": ctitle, "body": body,
+                      "first": s, "last": e - 1})
     return parts
 
 
@@ -212,13 +220,21 @@ def page(title, body, description):
 """
 
 
-def footer():
+def record_lines(first, last):
+    """Source lines first..last (0-based) as the record's line numbers."""
+    return f"{FIRST_LINE + first:,} to {FIRST_LINE + last:,}"
+
+
+def footer(what, where):
+    """what: the Parts this page shows; where: their record lines (and, on
+    the contents page, the subtitle's)."""
     return (f'<footer><p>{esc(CREDIT)} From <i>The Living Codex</i>, the founding text of the project\'s '
-            f'official records (stage 002): record {esc(RECORD)}, lines {esc(LINES)}. '
-            'These Parts are published unchanged from the record and dedicated to the public domain (CC0). '
+            f'official records (stage 002). {what}: record {esc(RECORD)}, {where}. '
+            'The words are unchanged from the record; only the layout is the site\'s. '
+            'Dedicated to the public domain (CC0). '
             'The rest of <i>The Living Codex</i> is not published yet. '
-            '<a href="source/the-living-codex-parts-lix-lx.txt">The plain text of these Parts</a> and '
-            '<a href="source/README.md">where it comes from</a>.</p>'
+            '<a href="source/the-living-codex-parts-lix-lx.txt">The plain text of Parts LIX and LX</a> and '
+            '<a href="source/README.md">where it comes from</a> (plain text).</p>'
             '<p><a href="../index.html">The Open Project</a> · <a href="index.html">Contents</a></p></footer>')
 
 
@@ -245,10 +261,13 @@ def build(text):
             toc = ('<details class="toc"><summary>In this chapter</summary><ol role="list">'
                    + "".join(f'<li><a href="#{section_id(num)}">{esc(num)} {esc(t)}</a></li>' for num, t in sections)
                    + "</ol></details>")
-        body = (top + f'\n<p class="kicker">Part {esc(p["roman"])} · {esc(p["ptitle"])}</p>'
-                + f'\n<h1>Chapter {p["chapter"]}: {esc(p["ctitle"])}</h1>\n' + toc + "\n" + body_html
+        # The Part and Chapter lines as the source has them; the chapter's
+        # title is the page's heading.
+        body = (top + f'\n<p class="kicker">{esc(p["part_line"])}</p>'
+                + f'\n<p class="kicker">{esc(p["chapter_line"])}</p>'
+                + f'\n<h1>{esc(p["ctitle"])}</h1>\n<p class="credit">{esc(CREDIT)}</p>\n' + toc + "\n" + body_html
                 + f'\n<nav class="pager" aria-label="Pages">{prev_a}<a href="index.html">Contents</a>{next_a}</nav>\n'
-                + footer())
+                + footer(f"Part {p['roman']}", "lines " + record_lines(p["first"], p["last"])))
         pages[part_file(p["n"])] = page(f'Chapter {p["chapter"]}: {p["ctitle"]} · The Living Codex', body,
                                         f'The Living Codex, Part {p["roman"]}: {p["ptitle"].title()}.')
     items = "".join(
@@ -263,13 +282,15 @@ def build(text):
         '<p class="kicker">Stage 002 · the founding text</p>'
         '<h1>The Living Codex</h1>'
         f'<p><i>{esc(SUBTITLE)}</i></p>'
-        f'<p>{esc(CREDIT)}</p>'
-        '<p><i>The Living Codex</i> is where the project\'s official records begin '
-        '(<a href="../index.html#history">stage 002</a> in its history). '
+        f'<p class="credit">{esc(CREDIT)}</p>'
+        '<p><i>The Living Codex</i> is where the project\'s official records begin: stage 002 in '
+        '<a href="../index.html#history">the project\'s history</a>. '
         f'{COUNT_WORDS.get(len(parts), str(len(parts)))} of its Parts are published here: {esc(named)}. '
         'The rest of <i>The Living Codex</i> is not published yet.</p>'
         '<h2>Contents</h2>'
-        f'<ol class="parts">{items}</ol>' + footer())
+        f'<ol class="parts">{items}</ol>'
+        + footer("Parts " + " and ".join(p["roman"] for p in parts),
+                 "lines " + record_lines(parts[0]["first"], parts[-1]["last"]) + ", and line 3 (the subtitle)"))
     pages["index.html"] = page("The Living Codex · The Open Project", intro,
                                "The Living Codex, the founding text of the Open Project's records: Parts LIX and LX.")
     return pages
@@ -305,7 +326,10 @@ def main(argv):
     allowed = set(pages) | KEPT
     for path in sorted(OUT.rglob("*")):
         rel = path.relative_to(OUT).as_posix()
-        if path.is_file() and rel not in allowed:
+        if path.is_symlink():
+            print(f"codex/{rel} is a link; nothing under codex/ may be one")
+            bad += 1
+        elif path.is_file() and rel not in allowed:
             print(f"codex/{rel} is not built from the source or kept with it")
             bad += 1
     print(f"{'checked' if check else 'wrote'} {len(pages)} pages: {bad} problem(s)")

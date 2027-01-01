@@ -1,10 +1,13 @@
 """Tests for the Living Codex excerpt pages (tools/build_codex.py).
 
-The pages must carry the source text exactly, whole and in order; say who
-wrote it; carry their own policy (pinned here, not read from the builder);
-pass the site's page checks (tools/check_page.py) apart from its rule for
-numbers, since the Codex's numbers are the book's own; reach no other site;
-and every link on them must land. codex/ holds nothing else.
+The pages must carry the source text's words exactly, whole and in order
+(checked against the source file itself, not through the builder's own
+parsing); say who wrote it; name the record lines each page shows; carry
+their own policy (pinned here, not read from the builder); pass the site's
+page checks (tools/check_page.py) apart from its rule for numbers, since
+the Codex pages' numbers are the book's own and the footer's record
+identifier and line numbers; reach no other site; and every link on them
+must land. codex/ holds nothing else, and no links.
 """
 import hashlib
 import html
@@ -26,8 +29,9 @@ PAGES = ["index.html", "part-59.html", "part-60.html"]
 POLICY_TEXT = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
 CODEX_POLICY = {"default-src": ["'none'"], "style-src": ["'unsafe-inline'"], "img-src": ["data:"],
                 "base-uri": ["'none'"], "form-action": ["'none'"]}
-# The Codex's numbers are the book's (Parts, sections, steps), not project
-# figures (decision 0023), so the number rule is switched off for them.
+# The Codex pages' numbers are the book's (Parts, sections, steps) and the
+# footer's record identifier and line numbers, not project figures
+# (decision 0023), so the number rule is switched off for them.
 ANY_NUMBER = [{"pattern": r"\d(?:[\d,.]*\d)?"}]
 
 
@@ -50,7 +54,8 @@ class Links(HTMLParser):
 class Units(HTMLParser):
     """The text of a Part page's body, in order, one unit per paragraph line
     (a <br> ends one), list item, table cell, heading or line of a <pre>:
-    from the h1 to the pager, leaving out the contents list (<details>)."""
+    from the h1 to the pager, leaving out the credit line and the contents
+    list (<details>)."""
     UNIT = {"p", "li", "th", "td", "h2", "h3", "pre"}
 
     def __init__(self):
@@ -75,7 +80,7 @@ class Units(HTMLParser):
             self.contents = True
         if not self.reading():
             return
-        if tag in self.UNIT:
+        if tag in self.UNIT and "credit" not in (a.get("class") or "").split():
             self.buf = ""
         elif tag == "br":
             self.flush()
@@ -92,6 +97,79 @@ class Units(HTMLParser):
     def handle_data(self, data):
         if self.reading() and self.buf is not None:
             self.buf += data
+
+
+PART_LINE = re.compile(r"^PART [IVXLCDM]+ — \S")
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def source_parts():
+    """Each Part of the source file as (first line, last line, its words in
+    order), read straight from the file: a Part runs from its PART line to
+    the next; blank lines and lone "⸻" lines show no words, and a leading
+    "* " is a list's marker."""
+    lines = build_codex.SOURCE.read_text(encoding="utf-8").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    starts = [i for i, l in enumerate(lines) if PART_LINE.match(l)]
+    out = []
+    for k, a in enumerate(starts):
+        b = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        words = []
+        for l in lines[a:b]:
+            t = l.strip()
+            if not t or t == "⸻":
+                continue
+            if t.startswith("* "):
+                t = t[2:]
+            words.extend(t.split())
+        out.append((a, b - 1, words))
+    return out
+
+
+class Words(HTMLParser):
+    """The words a Part page shows, in order, from its first kicker (the
+    PART line) to the pager, leaving out the contents list and the credit
+    line, which aren't the book's."""
+
+    def __init__(self):
+        super().__init__()
+        self.words, self.stack = [], []
+        self.on = self.done = False
+        self.skip_at = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        cls = (a.get("class") or "").split()
+        if tag == "nav" and "pager" in cls:
+            self.done = True
+        if tag == "p" and "kicker" in cls:
+            self.on = True
+        if tag in VOID:
+            return
+        self.stack.append(tag)
+        if self.skip_at is None and (tag == "details" or "credit" in cls):
+            self.skip_at = len(self.stack)
+
+    def handle_endtag(self, tag):
+        if tag in VOID or tag not in self.stack:
+            return
+        while self.stack:
+            t = self.stack.pop()
+            if self.skip_at is not None and len(self.stack) < self.skip_at:
+                self.skip_at = None
+            if t == tag:
+                break
+
+    def handle_data(self, data):
+        if self.on and not self.done and self.skip_at is None:
+            self.words.extend(data.split())
+
+
+def page_words(text):
+    w = Words()
+    w.feed(text)
+    return w.words
 
 
 def read(path):
@@ -144,7 +222,33 @@ class Pages(unittest.TestCase):
         parts = build_codex.parse(build_codex.SOURCE.read_text(encoding="utf-8"))
         self.assertEqual([(p["roman"], p["ptitle"]) for p in parts], [("LIX", "IDENTITY"), ("LX", "COMMUNION")])
 
+    def test_each_part_shows_the_source_words_in_order(self):
+        # Independent of the builder: the source file's own lines, and the
+        # page's words.
+        parts = source_parts()
+        self.assertEqual(len(parts), 2)
+        for (first, last, words), name in zip(parts, ["part-59.html", "part-60.html"]):
+            got = page_words((CODEX / name).read_text(encoding="utf-8"))
+            self.assertEqual(len(got), len(words), name)
+            self.assertEqual(got, words, name)
+
+    def test_each_page_names_its_record_lines(self):
+        # Record line numbers from where each Part starts in the source file.
+        parts = source_parts()
+        rng = lambda a, b: f"{build_codex.FIRST_LINE + a:,} to {build_codex.FIRST_LINE + b:,}"
+        for (first, last, _), name, roman in zip(parts, ["part-59.html", "part-60.html"], ["LIX", "LX"]):
+            self.assertIn(f"Part {roman}: record {build_codex.RECORD}, lines {rng(first, last)}.",
+                          (CODEX / name).read_text(encoding="utf-8"), name)
+        whole = rng(parts[0][0], parts[-1][1])
+        self.assertEqual(whole, "97,828 to 102,533")
+        self.assertIn(f"Parts LIX and LX: record {build_codex.RECORD}, lines {whole}, and line 3 (the subtitle).",
+                      (CODEX / "index.html").read_text(encoding="utf-8"))
+        readme = " ".join((CODEX / "source" / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn(whole, readme)
+
     def test_each_part_shows_its_whole_text_in_order(self):
+        # Block by block, as the builder lays it out (the test above checks
+        # the words against the source file itself).
         parts = build_codex.parse(build_codex.SOURCE.read_text(encoding="utf-8"))
         for p in parts:
             u = Units()
@@ -159,12 +263,10 @@ class Pages(unittest.TestCase):
     def test_the_provenance_is_written_down(self):
         readme = (CODEX / "source" / "README.md").read_text(encoding="utf-8")
         raw = build_codex.SOURCE.read_bytes()
-        for fact in (build_codex.RECORD, build_codex.LINES, build_codex.SOURCE_SHA256, f'"{build_codex.SUBTITLE}"',
-                     f"{len(raw):,} bytes", f"{raw.count(b'\n'):,}", build_codex.CREDIT):
+        newlines = raw.count(b"\n")
+        for fact in (build_codex.RECORD, build_codex.SOURCE_SHA256, f'"{build_codex.SUBTITLE}"',
+                     f"{len(raw):,} bytes", f"{newlines:,}", build_codex.CREDIT):
             self.assertIn(fact, " ".join(readme.split()), fact)
-        for name in PAGES:
-            page = (CODEX / name).read_text(encoding="utf-8")
-            self.assertIn(f"record {build_codex.RECORD}, lines {html.escape(build_codex.LINES)}", page, name)
 
     def test_the_policy_and_no_referrer(self):
         self.assertEqual(build_codex.POLICY, POLICY_TEXT)
@@ -243,14 +345,30 @@ class Breaks(unittest.TestCase):
         finally:
             path.write_bytes(saved)
 
-    def test_the_order_check_sees_a_dropped_or_moved_line(self):
-        parts = build_codex.parse(build_codex.SOURCE.read_text(encoding="utf-8"))
-        want = expected_units(parts[0]["body"])
-        u = Units()
-        u.feed((CODEX / build_codex.part_file(parts[0]["n"])).read_text(encoding="utf-8"))
-        self.assertEqual(u.units, want)
-        self.assertNotEqual(u.units[:10] + u.units[11:], want)
-        self.assertNotEqual([u.units[1], u.units[0]] + u.units[2:], want)
+    def test_the_word_check_sees_a_dropped_or_moved_paragraph(self):
+        words = source_parts()[0][2]
+        page = (CODEX / "part-59.html").read_text(encoding="utf-8")
+        self.assertEqual(page_words(page), words)
+        paras = re.findall(r"<p>[^<]*</p>", page)
+        a, b = paras[10], paras[11]
+        self.assertNotEqual(a, b)
+        dropped = page.replace(a, "", 1)
+        swapped = page.replace(a + "\n" + b, b + "\n" + a, 1)
+        self.assertNotEqual(swapped, page)
+        self.assertNotEqual(page_words(dropped), words)
+        self.assertNotEqual(page_words(swapped), words)
+        heading = re.search(r"<h2 [^>]*>[^<]*</h2>", page).group(0)
+        self.assertNotEqual(page_words(page.replace(heading, "", 1)), words)
+
+    def test_a_link_under_codex_is_refused(self):
+        link = CODEX / "linked"
+        try:
+            link.symlink_to(ROOT / "tools", target_is_directory=True)
+            self.assertEqual(build_codex.main(["--check"]), 1)
+        finally:
+            if link.is_symlink():
+                link.unlink()
+        self.assertEqual(build_codex.main(["--check"]), 0)
 
     def test_text_before_the_first_part_is_refused(self):
         with self.assertRaises(ValueError):

@@ -32,14 +32,18 @@ as is a page written to get round the check.
 
 [`codex/`](codex/index.html) publishes two Parts of *The Living Codex*, the
 founding text of the project's official records (stage 002): Part LIX,
-Identity, and Part LX, Communion, unchanged from the record, with a contents
-page. Every page says who wrote the text. The rest of *The Living Codex* is
-not published yet. The pages are written from the plain text in
-[`codex/source/`](codex/source/README.md), lines 97,828 to 102,533 of the
-record `002-The_Living_Codex-full` (its README gives the record's size and
-SHA-256, and the review that passed the excerpt as a public edition), by
-`tools/build_codex.py`, which pins that text's SHA-256; `--check` rebuilds
-them in CI and fails on any difference, or on any other file in `codex/`.
+Identity, and Part LX, Communion, with a contents page. Their words are
+unchanged from the record; only the layout is the site's. Every page says
+who wrote the text and which record lines it shows. The rest of *The Living
+Codex* is not published yet.
+
+The pages are written by `tools/build_codex.py` from the plain text in
+`codex/source/`: lines 97,828 to 102,533 of the record
+`002-The_Living_Codex-full`. [`codex/source/README.md`](codex/source/README.md)
+gives the record's size and SHA-256, and says that two independent full
+reads of the Parts found nothing private. The builder pins the text's
+SHA-256. Its `--check` rebuilds the pages in CI and fails on any difference,
+and on any other file or link in `codex/`.
 
 ## What it will be
 

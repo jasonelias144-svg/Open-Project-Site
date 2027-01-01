@@ -66,15 +66,19 @@ of every session; update it on your branch at the end. Keep it short and true. -
   accessible day one."): Parts LIX, Identity, and LX, Communion, in `codex/`, unchanged
   from the record (`002-The_Living_Codex-full`, lines 97,828 to 102,533;
   `codex/source/README.md`), with a contents page, and the menu's entry now
-  opens it as an excerpt. Every page says who wrote the text, as the
-  handbook's writing standard and decision 0008 require; the build refuses
-  to run without that line. Its wording is the founder's: the pages carry
-  the technical lead's proposal until he confirms or changes it. Two
-  independent full reads, one of each Part, found nothing private (#21's
-  first review, 2027-01-01). It waits on that review's follow-up check,
-  Muse's sign-off on the wording, and the founder's confirmation of the
-  final text and the credit line. The CC0 line follows decision 0003 and
-  needs no confirmation. Later: his presentation of the whole Codex,
+  opens it as an excerpt. The words are unchanged; only the layout is the
+  site's. Every page says who wrote the text, as the handbook's writing
+  standard and decision 0008 require, and the build refuses to run without
+  that line. Its wording is his to give: the pages carry the technical
+  lead's proposal until he confirms or changes it. Two independent full
+  reads, one of each Part, found nothing private (#21's first review,
+  2027-01-01). It waits on a fresh check of the second review's fix,
+  Muse's sign-off on the changed wording, and the founder's confirmation
+  of the final text and the credit line. On his confirmation, the
+  proposal notes in `codex/source/README.md` and `tools/build_codex.py`
+  are rewritten, and the squash message is written by hand. The CC0 line
+  follows decision 0003 and needs no confirmation. Later: his
+  presentation of the whole Codex,
   "giving the words more space on a page, like a poem in a book", with the
   original's indentation, italics, bold, dashes and lines, which waits on
   the formatted original (being split into parts small enough to read).
@@ -181,17 +185,25 @@ words:
   say who wrote the text and name the AI collaborators (the writing
   standard; decision 0008). The pages carry the proposal (claude-0263):
   "Written by Jason Skophammer with ChatGPT in August 2026, from an earlier
-  version made with DeepSeek." Its wording is his to confirm or change.
+  version made with DeepSeek." He is asked to confirm its facts (ChatGPT,
+  August 2026, an earlier version with DeepSeek), not only its wording: the
+  record itself names no collaborator and has no dates. His own words in
+  Open Inquiry's catalogue say the Codex was "generated", so the line could
+  instead name ChatGPT as the writer, for example "Written by ChatGPT with
+  Jason Skophammer". Which is right is his to say.
 - For the founder (with Muse's Q5): may plain counts of what has been built
   appear, such as Bricks laid, records catalogued or pages written? Decision
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
+
 ## Noticed
 
 - For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
-  `002-The_Living_Codex-full` with no public edition; its entry can point
-  to these Parts. And the release check should confirm that Pages serves
+  `002-The_Living_Codex-full` with no public edition and no collaborator
+  (`"with": null`); its entry can point to these Parts and take the
+  collaborators and date the founder confirms. And the release check
+  should confirm that Pages serves
   `codex/source/the-living-codex-parts-lix-lx.txt` as UTF-8 (GitHub Pages
   sends `charset=utf-8` for text files; `python3 -m http.server` sends no
   charset, so a browser may show its dashes and quotes garbled locally).

@@ -19,6 +19,10 @@ class Passes(unittest.TestCase):
     def test_the_downloads_pass(self):
         self.assertEqual(check_downloads.problems(MANIFEST, PAGE), [])
 
+    def test_every_entry_says_who_made_it(self):
+        for e in MANIFEST["files"]:
+            self.assertTrue(e.get("by", "").strip(), e["file"])
+
     def test_every_menu_download_is_listed(self):
         links = check_downloads.download_links(PAGE)
         self.assertEqual(sorted(h for h, _ in links), sorted(e["file"] for e in MANIFEST["files"]))
@@ -76,10 +80,10 @@ class Breaks(unittest.TestCase):
         self.caught("is listed but no download link offers it", page=page)
 
     def test_a_download_name_without_its_extension(self):
-        page = PAGE.replace('download="A Mathematical Theory of Opposites.pdf"', 'download="A Mathematical Theory of Opposites.txt"', 1)
+        page = PAGE.replace('download="A Mathematical Theory of Opposites, Revision 20.pdf"', 'download="A Mathematical Theory of Opposites, Revision 20.txt"', 1)
         self.assertNotEqual(page, PAGE)
         self.caught("not a plain name ending .pdf", page=page)
-        page = PAGE.replace('download="A Mathematical Theory of Opposites.pdf"', 'download="../x.pdf"', 1)
+        page = PAGE.replace('download="A Mathematical Theory of Opposites, Revision 20.pdf"', 'download="../x.pdf"', 1)
         self.caught("not a plain name ending .pdf", page=page)
 
     def test_a_bad_manifest_entry(self):
@@ -93,6 +97,43 @@ class Breaks(unittest.TestCase):
         m["files"].append(copy.deepcopy(m["files"][1]))
         self.caught("is listed twice", manifest=m)
         self.caught("lists no files", manifest={"files": []})
+
+    def test_who_made_it(self):
+        m = copy.deepcopy(MANIFEST)
+        del m["files"][1]["by"]
+        self.caught("doesn't say who made it", manifest=m)
+        m = copy.deepcopy(MANIFEST)
+        m["files"][2]["by"] = "  "
+        self.caught("doesn't say who made it", manifest=m)
+
+    def test_a_file_kept_here_names_its_own_path(self):
+        m = copy.deepcopy(MANIFEST)
+        m["files"][0]["source"]["path"] = "codex/source/README.md"
+        self.caught("must name its own path", manifest=m)
+        m = copy.deepcopy(MANIFEST)
+        m["files"][1]["source"] = {"repository": "this repository", "path": m["files"][1]["file"]}
+        self.caught("downloads/ holds only copies from other repositories", manifest=m)
+
+    def test_a_source_outside_the_project(self):
+        for repo in ("someone/Open-Worlds", "jasonelias144-svg/Open-Worlds/extra", "jasonelias144-svg/"):
+            m = copy.deepcopy(MANIFEST)
+            m["files"][1]["source"]["repository"] = repo
+            self.caught("not one of the project's repositories", manifest=m)
+
+    def test_a_repeated_attribute_counts_its_first_value(self):
+        art = 'href="downloads/art-of-peace-and-the-strategist.txt"'
+        self.assertEqual(PAGE.count(art), 1)
+        # A second href after the listed one changes nothing: the first counts.
+        page = PAGE.replace(art, art + ' href="downloads/other.txt"', 1)
+        self.assertEqual(check_downloads.problems(MANIFEST, page, root=self.dir), [])
+        # An unlisted first href is caught, though a listed one follows.
+        page = PAGE.replace(art, 'href="downloads/other.txt" ' + art, 1)
+        self.caught("a file the manifest doesn't list", page=page)
+        # A first download name with the wrong extension is caught, though a right one follows.
+        name = 'download="Art of Peace and the Strategist.txt"'
+        self.assertEqual(PAGE.count(name), 1)
+        page = PAGE.replace(name, 'download="Art of Peace.pdf" ' + name, 1)
+        self.caught("not a plain name ending .txt", page=page)
 
 
 if __name__ == "__main__":

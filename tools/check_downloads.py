@@ -13,7 +13,13 @@ comes from, its size and its SHA-256. This check fails:
 - if a listed file isn't offered by any download link;
 - if downloads/ holds anything but the listed files, MANIFEST.json and
   README.md, or holds a link (symlink);
+- if an entry doesn't say who made the file ("by"), or a file kept in
+  this repository names a path other than its own, or sits in
+  downloads/, or a source is outside the project's repositories;
 - if the manifest is malformed.
+
+A link's attributes are read as a browser reads them: when one is
+repeated, the first value counts.
 
     python3 -I tools/check_downloads.py            check the files offline
     python3 -I tools/check_downloads.py --remote   also fetch each source at
@@ -33,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "downloads" / "MANIFEST.json"
 PAGE = ROOT / "index.html"
 KEPT = {"MANIFEST.json", "README.md"}
+PROJECT_REPO = re.compile(r"jasonelias144-svg/[A-Za-z0-9._-]+")  # the project's own repositories
 HEX64 = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -43,7 +50,9 @@ class Downloads(HTMLParser):
         self.links = []
 
     def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
+        a = {}
+        for k, v in attrs:
+            a.setdefault(k, v)  # the first of a repeated attribute counts, as in a browser
         if tag == "a" and "download" in a:
             self.links.append((a.get("href") or "", a.get("download") or ""))
 
@@ -70,10 +79,20 @@ def problems(manifest, page_text, root=ROOT):
         listed[f] = e
         if not HEX64.fullmatch(str(e.get("sha256", ""))) or not isinstance(e.get("bytes"), int):
             out.append(f"{f}: its entry needs a sha256 and a size in bytes")
+        if not isinstance(e.get("by"), str) or not e["by"].strip():
+            out.append(f"{f}: its entry doesn't say who made it (\"by\")")
         src = e.get("source") or {}
-        if not src.get("repository") or not src.get("path"):
+        repo = src.get("repository")
+        if not repo or not src.get("path"):
             out.append(f"{f}: its entry doesn't say where it comes from")
-        elif src["repository"] != "this repository" and not COMMIT.fullmatch(str(src.get("commit", ""))):
+        elif repo == "this repository":
+            if src["path"] != f:
+                out.append(f"{f}: a file kept in this repository must name its own path as its source")
+            if f.startswith("downloads/"):
+                out.append(f"{f}: downloads/ holds only copies from other repositories")
+        elif not isinstance(repo, str) or not PROJECT_REPO.fullmatch(repo):
+            out.append(f"{f}: its source {repo!r} is not one of the project's repositories")
+        elif not COMMIT.fullmatch(str(src.get("commit", ""))):
             out.append(f"{f}: its source needs a full commit")
         path = root / f
         if path.is_symlink() or not path.is_file():

@@ -99,11 +99,13 @@ of every session; update it on your branch at the end. Keep it short and true. -
   unchanged. The files are copied into `downloads/` from their
   repositories at pinned commits (`downloads/MANIFEST.json`), because a
   browser only saves a file from a `download` link when it comes from the
-  same site; `tools/check_downloads.py` checks them in CI. Before Art of
-  Peace was offered, four independent readers read all of it for anything
-  private and found nothing. It waits on #21, independent review, Muse's
-  sign-off on the wording and the founder's confirmation of the final
-  text.
+  same site; `tools/check_downloads.py` checks them in CI, and
+  `downloads/README.md` says who made each, in its source's words. Before
+  Art of Peace was offered, four independent readers each read a quarter
+  of it in full, so every line was read once, for anything private; none
+  found anything (Open-Project-Site #22, 2027-01-01). It waits on #21,
+  independent review, Muse's sign-off on the wording and the founder's
+  confirmation of the final text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -234,6 +236,13 @@ words:
   hand, as a reviewed change. `python3 -I tools/check_downloads.py
   --remote` compares each copy with its source at the pinned commit; it
   doesn't look for newer commits.
+- For a follow-up, once #22 merges: Open Inquiry's records catalogue lists
+  `009-13-CGPT-Peace_and_the_Strategist` with no public edition
+  (`"public_edition": null`); its entry can point to this site's copy,
+  which `downloads/README.md` offers as the book's public edition. And Open
+  Worlds' library README still says the technical lead has read about a
+  tenth of the book; since 2027-01-01 every line has been read once (by
+  four readers, a quarter each).
 - For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
   `002-The_Living_Codex-full` with no public edition and no collaborator
   (`"with": null`); its entry can point to these Parts and take the
@@ -302,6 +311,14 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): the download menu, round 1 of review's
+  findings taken: who made each file (in `downloads/README.md` and a "by"
+  in the manifest, in each source's words), the privacy reading described
+  as it was done (a quarter each), how the record-text rule is met for Art
+  of Peace, "Revision 20" in the Theory of Opposites' file names, a label
+  for Read and spaces between the choices, a plainer menu note, and
+  `check_downloads.py` reading a repeated attribute's first value and
+  checking who made each file and where it may come from (tests added).
 - 2027-01-01 UTC · Claude (AI): the download menu (see "Now"): the
   outputs' choices in the menu, `downloads/` with its manifest and README,
   `tools/check_downloads.py` and its tests (in CI), a fifth colour-check

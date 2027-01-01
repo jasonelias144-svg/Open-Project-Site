@@ -67,8 +67,10 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   committed page no longer matches what its source builds. The files in
   `downloads/` are byte-for-byte copies of the outputs' files in the
   project's public repositories, each listed in `downloads/MANIFEST.json`
-  with its source commit, size and SHA-256; `tools/check_downloads.py`
-  checks them, and that every download link in the menu points at one.
+  with who made it, its source commit, size and SHA-256;
+  `tools/check_downloads.py` checks them, and that every download link in
+  the menu points at a file the manifest lists (the Living Codex's is its
+  own `codex/source/` file).
 - **Openly licensed assets only.** Our code and text are CC0. Fonts are under
   the SIL Open Font License or more permissive; images are our own or openly
   licensed. Record each third-party asset with its licence in

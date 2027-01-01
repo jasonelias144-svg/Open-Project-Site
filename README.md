@@ -55,7 +55,8 @@ when the file comes from the same site, so the files are copied into
 [`downloads/`](downloads/README.md) from the project's public
 repositories, each pinned by commit and SHA-256 in
 [`downloads/MANIFEST.json`](downloads/MANIFEST.json) and checked by
-`tools/check_downloads.py`.
+`tools/check_downloads.py`. The [downloads' README](downloads/README.md)
+says who made each file.
 
 ## What it will be
 

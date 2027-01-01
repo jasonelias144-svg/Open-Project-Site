@@ -64,11 +64,17 @@ of every session; update it on your branch at the end. Keep it short and true. -
 - **The Living Codex excerpt** (this branch; the founder's direction,
   relayed by Muse on 2026-12-31, Pacific time: "I want, at least this,
   accessible day one."): Parts LIX, Identity, and LX, Communion, in `codex/`, unchanged
-  from the record, with a contents page, and the menu's entry now opens it
-  as an excerpt. It waits on independent review (a full read of both Parts
-  for anything private), Muse's sign-off on the wording, and the founder's
-  confirmation of the final text and of a credit line, which the pages
-  leave out until he gives it. Later: his presentation of the whole Codex,
+  from the record (`002-The_Living_Codex-full`, lines 97,828 to 102,533;
+  `codex/source/README.md`), with a contents page, and the menu's entry now
+  opens it as an excerpt. Every page says who wrote the text, as the
+  handbook's writing standard and decision 0008 require; the build refuses
+  to run without that line. Its wording is the founder's: the pages carry
+  the technical lead's proposal until he confirms or changes it. Two
+  independent full reads, one of each Part, found nothing private (#21's
+  first review, 2027-01-01). It waits on that review's follow-up check,
+  Muse's sign-off on the wording, and the founder's confirmation of the
+  final text and the credit line. The CC0 line follows decision 0003 and
+  needs no confirmation. Later: his presentation of the whole Codex,
   "giving the words more space on a page, like a poem in a book", with the
   original's indentation, italics, bold, dashes and lines, which waits on
   the formatted original (being split into parts small enough to read).
@@ -171,9 +177,11 @@ words:
   the static site launch on Jan 1, if it's not already. That way the
   methodology can be a part of the public interface from the start." The
   history wing's third door now opens it; announcements wait for his word.
-- For the founder: the credit line for the Living Codex pages. The proposal
-  (claude-0263): "Written by Jason Skophammer with ChatGPT in August 2026,
-  from an earlier version made with DeepSeek." It is his to give or change.
+- For the founder: the credit line for the Living Codex pages, which must
+  say who wrote the text and name the AI collaborators (the writing
+  standard; decision 0008). The pages carry the proposal (claude-0263):
+  "Written by Jason Skophammer with ChatGPT in August 2026, from an earlier
+  version made with DeepSeek." Its wording is his to confirm or change.
 - For the founder (with Muse's Q5): may plain counts of what has been built
   appear, such as Bricks laid, records catalogued or pages written? Decision
   0023 doesn't name them among the numbers allowed, so the page puts them
@@ -181,6 +189,12 @@ words:
   rather than counts.
 ## Noticed
 
+- For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
+  `002-The_Living_Codex-full` with no public edition; its entry can point
+  to these Parts. And the release check should confirm that Pages serves
+  `codex/source/the-living-codex-parts-lix-lx.txt` as UTF-8 (GitHub Pages
+  sends `charset=utf-8` for text files; `python3 -m http.server` sends no
+  charset, so a browser may show its dashes and quotes garbled locally).
 - The lab page's browser check (`lab/living-society/tests/browser_check.cjs`)
   runs locally only; CI covers its forget behaviour through checks on the
   script's text. The colours job already installs Chromium, so CI could
@@ -244,8 +258,12 @@ words:
 - 2027-01-01 UTC · Claude (AI): the Living Codex excerpt (Parts LIX and LX)
   in `codex/`, built from its verbatim source by `tools/build_codex.py`
   (tested, and checked in CI), with its own colour check; the menu's entry
-  opens it. `tools/check_page.py` now also allows links to pages of this
-  site listed in `tools/page-links.json`, and checks each exists.
+  opens it, and the menu's note says it opens on this site. The builder's
+  tests check the pages against the source in order, line by line, pin the
+  pages' own policy, run `tools/check_page.py`'s checks on them (all but its
+  number rule), and fail on any other file in `codex/`.
+  `tools/check_page.py` now also allows links to pages of this site listed
+  in `tools/page-links.json`, and checks each exists.
 - 2027-01-01 UTC · Claude (AI): #20 merged (the menu) at 05:00 UTC, before
   midnight Pacific as the founder asked. Two independent reviews asked for
   changes (the open panel covered the links under it on narrow screens; the

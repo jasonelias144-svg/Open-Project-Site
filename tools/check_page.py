@@ -367,7 +367,7 @@ def words_shown(text):
     return [(t, w) for t, w in shown if w]
 
 
-def policy_problems(metas):
+def policy_problems(metas, policy=POLICY):
     out = []
     csp = [m for m in metas if m.get("http-equiv", "").lower() == "content-security-policy"]
     if not csp:
@@ -389,13 +389,13 @@ def policy_problems(metas):
             out.append(f"CSP: {name} appears twice; a browser uses only the first")
             continue
         rules[name] = [t.lower() if t.startswith("'") else t for t in tokens[1:]]
-    for name, sources in POLICY.items():
+    for name, sources in policy.items():
         if name not in rules:
             out.append(f"CSP: no {name}")
         elif rules[name] != sources:
             out.append(f"CSP: {name} is {' '.join(rules[name]) or 'empty'}, not {' '.join(sources)}")
     for name in rules:
-        if name not in POLICY:
+        if name not in policy:
             out.append(f"CSP: {name} is not in the site's policy")
     refs = [m.get("content", "").lower() for m in metas if m.get("name", "").lower() == "referrer" and m["(in head)"]]
     if refs != ["no-referrer"]:
@@ -437,9 +437,9 @@ def page_problems(pages, root=ROOT):
     return out
 
 
-def problems(text, allowed, links=(), pages=()):
+def problems(text, allowed, links=(), pages=(), policy=POLICY):
     r = read(text)
-    out = policy_problems(r.metas)
+    out = policy_problems(r.metas, policy)
     listed = {e["href"] for e in links}
     listed_pages = {e["href"] for e in pages}
     out += page_problems(pages)

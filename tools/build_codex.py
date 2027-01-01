@@ -5,8 +5,9 @@ founder's word (relayed by Muse, 2026-12-31 Pacific: "I want, at least this,
 accessible day one. I do believe The Living Codex still needs much further
 study."), two of its Parts are published now: Part LIX, Identity, and Part
 LX, Communion. Their text is kept as received, word for word, in
-codex/source/the-living-codex-parts-lix-lx.txt; the rest of the Codex is not
-in this repository. This script turns that text into static pages under
+codex/source/the-living-codex-parts-lix-lx.txt: lines 97,828 to 102,533 of
+the record 002-The_Living_Codex-full (codex/source/README.md gives its size
+and SHA-256). The rest of the Codex is not in this repository. This script turns that text into static pages under
 codex/: one page for each Part, and a contents page. Nothing in the text is
 changed: paragraphs, line breaks, lists, tables and diagrams are carried
 over as they are, HTML-escaped.
@@ -32,13 +33,21 @@ SOURCE_SHA256 = "2594b400c96ff0459123488ba5eadf34aa074df422aa0ce0d40e4052e53c460
 POLICY = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
           "base-uri 'none'; form-action 'none'")
 
-# The book's subtitle, as its first page has it (the record of stage 002).
+# The record whose lines the source is, as the footer names it.
+RECORD = "002-The_Living_Codex-full"
+LINES = "97,828 to 102,533"
+
+# The book's subtitle, exactly as line 3 of that record has it (outside the
+# pinned source, so a test compares it with codex/source/README.md).
 SUBTITLE = "A Practical Handbook for SEEING, ACCEPTING, and LOVING All as It Is"
 COUNT_WORDS = {1: "One", 2: "Two", 3: "Three"}
 
-# The founder's words for who made the Codex. Until he gives them, the pages
-# carry no credit line.
-CREDIT = None
+# Who wrote the text (the handbook's writing standard and decision 0008: say
+# who wrote what, and name AI contributors). Every page carries it, and the
+# build refuses to run without it. The wording is the founder's to give; this
+# is the technical lead's proposal (claude-0263), waiting for his
+# confirmation before the pages merge.
+CREDIT = "Written by Jason Skophammer with ChatGPT in August 2026, from an earlier version made with DeepSeek."
 
 # The site's palette (index.html): black text on a light ground, white or
 # light grey on a dark one; links in the text colour, underlined in purple.
@@ -59,7 +68,7 @@ h2{font-size:1.3rem;line-height:1.35;margin:3.6rem 0 1rem;font-weight:normal}
 h3{font-size:1.1rem;margin:2.6rem 0 .8rem;font-weight:normal}
 p{margin:0 0 1.3em}
 details.toc{font:.9rem/1.6 system-ui,sans-serif;border:1px solid var(--line);padding:.5rem .9rem;margin:1.2rem 0 2.4rem}
-details.toc ol{padding-left:1.2rem;margin:.4rem 0}
+details.toc ol{padding-left:0;margin:.4rem 0;list-style:none}
 details.toc:not([open])>ol{display:none}
 ol.parts{padding-left:0;list-style:none}
 ol.parts li{margin:.6rem 0}
@@ -204,11 +213,12 @@ def page(title, body, description):
 
 
 def footer():
-    credit = f"{esc(CREDIT)} " if CREDIT else ""
-    return (f'<footer><p>{credit}From <i>The Living Codex</i>, the Open Project\'s founding text (stage 002). '
-            'These Parts are published unchanged from the record and dedicated to the public domain (CC0); '
-            'the rest of the Codex is still under study. '
-            '<a href="source/the-living-codex-parts-lix-lx.txt">The plain text of these Parts</a>.</p>'
+    return (f'<footer><p>{esc(CREDIT)} From <i>The Living Codex</i>, the founding text of the project\'s '
+            f'official records (stage 002): record {esc(RECORD)}, lines {esc(LINES)}. '
+            'These Parts are published unchanged from the record and dedicated to the public domain (CC0). '
+            'The rest of <i>The Living Codex</i> is not published yet. '
+            '<a href="source/the-living-codex-parts-lix-lx.txt">The plain text of these Parts</a> and '
+            '<a href="source/README.md">where it comes from</a>.</p>'
             '<p><a href="../index.html">The Open Project</a> · <a href="index.html">Contents</a></p></footer>')
 
 
@@ -229,7 +239,10 @@ def build(text):
                f'{prev_a}{next_a}</nav>')
         toc = ""
         if sections:
-            toc = ('<details class="toc"><summary>In this chapter</summary><ol>'
+            # The book numbers its sections (59.1, 59.2, ...), so the list
+            # shows no markers of its own; role="list" keeps it a list for
+            # screen readers that drop the role when markers are hidden.
+            toc = ('<details class="toc"><summary>In this chapter</summary><ol role="list">'
                    + "".join(f'<li><a href="#{section_id(num)}">{esc(num)} {esc(t)}</a></li>' for num, t in sections)
                    + "</ol></details>")
         body = (top + f'\n<p class="kicker">Part {esc(p["roman"])} · {esc(p["ptitle"])}</p>'
@@ -241,7 +254,6 @@ def build(text):
     items = "".join(
         f'<li><a href="{part_file(p["n"])}"><span class="p">Part {esc(p["roman"])} · {esc(p["ptitle"])}</span>'
         f'Chapter {p["chapter"]}: {esc(p["ctitle"])}</a></li>' for p in parts)
-    credit = f"<p>{esc(CREDIT)}</p>" if CREDIT else ""
     names = [f"Part {p['roman']}, {p['ptitle'].title()}" for p in parts]
     # "Part LIX, Identity, and Part LX, Communion": with a comma before "and",
     # since each name already has one.
@@ -251,18 +263,26 @@ def build(text):
         '<p class="kicker">Stage 002 · the founding text</p>'
         '<h1>The Living Codex</h1>'
         f'<p><i>{esc(SUBTITLE)}</i></p>'
-        f'{credit}'
-        '<p><i>The Living Codex</i> is where the Open Project begins. '
+        f'<p>{esc(CREDIT)}</p>'
+        '<p><i>The Living Codex</i> is where the project\'s official records begin '
+        '(<a href="../index.html#history">stage 002</a> in its history). '
         f'{COUNT_WORDS.get(len(parts), str(len(parts)))} of its Parts are published here: {esc(named)}. '
-        'The rest of the Codex is still under study.</p>'
+        'The rest of <i>The Living Codex</i> is not published yet.</p>'
         '<h2>Contents</h2>'
         f'<ol class="parts">{items}</ol>' + footer())
     pages["index.html"] = page("The Living Codex · The Open Project", intro,
-                               "The Living Codex, the Open Project's founding text: Parts LIX and LX.")
+                               "The Living Codex, the founding text of the Open Project's records: Parts LIX and LX.")
     return pages
 
 
+# Every file codex/ may hold: the built pages, the source and its README.
+KEPT = {"source/the-living-codex-parts-lix-lx.txt", "source/README.md"}
+
+
 def main(argv):
+    if not CREDIT or not CREDIT.strip():
+        print("no credit line: every page says who wrote the text (CREDIT)")
+        return 1
     raw = SOURCE.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if digest != SOURCE_SHA256:
@@ -273,16 +293,21 @@ def main(argv):
     bad = 0
     for name, content in sorted(pages.items()):
         path = OUT / name
+        data = content.encode("utf-8")
         if check:
-            if not path.exists() or path.read_text(encoding="utf-8") != content:
+            # Byte for byte, as the pages are committed and served.
+            if not path.exists() or path.read_bytes() != data:
                 print(f"codex/{name} doesn't match the source; run python3 -I tools/build_codex.py")
                 bad += 1
         else:
-            path.write_text(content, encoding="utf-8")
-    extra = sorted(p.name for p in OUT.glob("*.html") if p.name not in pages)
-    for name in extra:
-        print(f"codex/{name} is not built from the source")
-        bad += 1
+            path.write_bytes(data)
+    # Nothing else under codex/, at any depth: Pages would serve it.
+    allowed = set(pages) | KEPT
+    for path in sorted(OUT.rglob("*")):
+        rel = path.relative_to(OUT).as_posix()
+        if path.is_file() and rel not in allowed:
+            print(f"codex/{rel} is not built from the source or kept with it")
+            bad += 1
     print(f"{'checked' if check else 'wrote'} {len(pages)} pages: {bad} problem(s)")
     return 1 if bad else 0
 

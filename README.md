@@ -21,7 +21,8 @@ to listed project addresses ([`tools/page-links.json`](tools/page-links.json));
 no inline handlers; none of the plain ways to reach another site; anchors
 that land; and no number without a listed reason
 ([`tools/page-numbers.json`](tools/page-numbers.json)). Other pages of this
-site that the homepage links to are listed there too, and must exist. It reads the page as
+site that the homepage links to are listed in `tools/page-links.json` under
+`"pages"`, and must exist. It reads the page as
 Python's HTML parser does; what it can't see (markup a browser reads
 differently, numbers the browser or a script makes, an address a script
 builds) is in its first lines, and is left to review and to the policy,
@@ -30,11 +31,15 @@ as is a page written to get round the check.
 ## The Living Codex
 
 [`codex/`](codex/index.html) publishes two Parts of *The Living Codex*, the
-project's founding text (stage 002): Part LIX, Identity, and Part LX,
-Communion, unchanged from the record, with a contents page. The rest of the
-Codex is still under study. The pages are written from the plain text in
-[`codex/source/`](codex/source/) by `tools/build_codex.py`, which pins that
-text's SHA-256; `--check` rebuilds them in CI and fails on any difference.
+founding text of the project's official records (stage 002): Part LIX,
+Identity, and Part LX, Communion, unchanged from the record, with a contents
+page. Every page says who wrote the text. The rest of *The Living Codex* is
+not published yet. The pages are written from the plain text in
+[`codex/source/`](codex/source/README.md), lines 97,828 to 102,533 of the
+record `002-The_Living_Codex-full` (its README gives the record's size and
+SHA-256, and the review that passed the excerpt as a public edition), by
+`tools/build_codex.py`, which pins that text's SHA-256; `--check` rebuilds
+them in CI and fails on any difference, or on any other file in `codex/`.
 
 ## What it will be
 

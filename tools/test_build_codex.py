@@ -277,7 +277,10 @@ class Pages(unittest.TestCase):
             # in the footer.
             self.assertIn(f'<p class="credit">{credit}</p>', page, name)
             self.assertIn(f"<footer><p>{credit} ", page, name)
-            if name != "index.html":
+            if name == "index.html":
+                subtitle = html.escape(build_codex.SUBTITLE, quote=True)
+                self.assertIn(f'<p><i>{subtitle}</i></p><p class="credit">{credit}</p>', page, name)
+            else:
                 self.assertIn(f'</h1>\n<p class="credit">{credit}</p>', page, name)
 
     def test_the_provenance_is_written_down(self):

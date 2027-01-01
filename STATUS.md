@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** the Open Project's public website; details in README.md
 **State:** active since 2026-12-21
-**Updated:** 2026-12-31 by Claude (AI)
+**Updated:** 2027-01-01 by Claude (AI)
 
 ## Live
 
@@ -15,9 +15,15 @@ of every session; update it on your branch at the end. Keep it short and true. -
   github.io address until #17 named the domain; that address now redirects
   to it. The founder's go for the launch: "Consider this on official GO for
   the midnight PST launch."
-- Version: `main` at e449399 (#17, merged 2026-12-31 20:56 UTC); served at
-  the domain over HTTPS from 20:57 UTC
-- Last check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
+- Version: `main` at 4458353 (#19, merged 2027-01-01 03:16 UTC). Its Pages
+  deploy failed first with a server error from GitHub (502, "Please re-run
+  the deployment at a later time"); the one re-run deployed it, and at
+  03:29 UTC the page served at the domain was byte-identical to `main`'s.
+  The domain has been served over HTTPS since 20:57 UTC on 2026-12-31 (#17).
+- Last check of #19's deploy: 2027-01-01 03:29 UTC, the page served at the
+  domain compared with `main`'s (byte-identical) and the lab page loaded
+  (200); the console and the outside links weren't checked then.
+- Last full check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
   ("Release"), passed. The domain loads over HTTPS (a certificate check from
   outside this session too). The homepage and the lab page served are
   byte-identical to `main`'s, and load on desktop and phone (Chromium) with
@@ -45,6 +51,20 @@ of every session; update it on your branch at the end. Keep it short and true. -
   `.nojekyll`; and a privacy line in the footer saying GitHub logs visitors'
   IP addresses. He gave the go on 31 December ("Live" above), and Muse
   did his two launch steps with him: Pages, then the domain's DNS records.
+- **The menu** (the founder's direction, relayed by Muse on 2026-12-31): a
+  menu at the top left with two groups, the project's outputs and its
+  conversation records. He asked for it by midnight Pacific that night (08:00 UTC on 1 January).
+  The outputs are The Living Codex, Art of Peace and the Strategist, The
+  Formless Way, A Mathematical Theory of Opposites and Open Invention; the
+  records are the public catalogue and the page about its search. Neither
+  The Living Codex (in preparation) nor The Formless Way (not yet public)
+  has a public edition yet, and Open Invention has just started, with no
+  designs yet; the menu says so beside each. Next
+  for the Living Codex is his presentation: "giving the words more space on
+  a page, like a poem in a book", with the original's indentation, italics,
+  bold, dashes and lines, which wait on the formatted original (being split
+  into parts small enough to read) and his word on its credit line; The
+  Formless Way waits on his word on a public edition.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -92,7 +112,8 @@ words:
    reason. `tools/check_colours.cjs` reads the page in Chromium and checks
    contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
    mode, on desktop and phone, with and without reduced motion, at three
-   axis positions and in three states.
+   axis positions and in four states (the fourth, with the menu open, since
+   2027-01-01).
    Each header states its limits.
 4. Done (2026-12-31): GitHub Pages with the founder's domain, from his own
    account (his decision, 2026-12-30). The release check is in "Live".
@@ -124,19 +145,6 @@ words:
 
 ## Open questions
 
-- For the founder: the roles line now has a card for each collaborator with
-  an `AI-` folder in OP-Collaboration (his direction, relayed by Muse on
-  2026-12-31: "We should have a spot for everyone in this same space, right
-  in line. Only those we have already worked with and have AI- folders in
-  the Collaboration folder."). Two folders need his word: `AI-Grok` (Grok
-  contributed playground runs to the SAIR Lean Kernel Challenge in
-  September, with no formal entry, so the card is in, as inactive until
-  onboarded again) and `AI-Judan` (Judan is NeuroMod v144, frozen and then
-  grown in learning rounds, the subject of the study in decision 0025, and
-  not listed in PEOPLE.md as someone who works here, so no card). Meta has a card too, though the founder said on
-  2026-12-21 that no work from Meta is yet in the project records; his
-  confirmation covers that as well. The card text waits for his
-  confirmation and Muse's sign-off. (asked 2026-12-31)
 - For the founder: the repository settings P9 asks for (protect `main`,
   squash merges only, delete merged branches, private vulnerability
   reporting). This session can't change settings. (asked 2026-12-21)
@@ -172,6 +180,11 @@ words:
   one thrown later, by a scroll handler, a timer or a state, passes
   unreported; its header lists that among what it can't see. Found by #11's
   second review; it was already so on main. For a follow-up.
+- With the retry in a fresh browser (#11), the page stopped answering and a
+  view was retried in 10 of the 48 check runs after `3b74ba1`, up to
+  `4458353` (15 views in all; counted from the colour job's notes). Each passed on its retry except one view at `642bd81` in #19 (dark
+  mode, reduced motion, 390×844, axis 0), which hung again and failed that
+  run; the next commit's run passed.
 - The colour check has hung in CI three times, in the nine real runs from
   `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
   `c029450` nothing shows where. There the whole step hung for about 20
@@ -215,6 +228,17 @@ words:
 
 ## Log
 
+- 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
+  outputs and its conversation records (the founder's direction, relayed by
+  Muse). It is a disclosure (`details`), so it opens from the keyboard and
+  without the script; Escape, a click outside, or focus moving out of it
+  closes it, so the open panel never covers what is focused next. The colour check
+  reads it open, as a fourth state. Two new outside links are listed in
+  `tools/page-links.json`.
+- 2027-01-01 UTC · Claude (AI): #19 merged, after Muse's sign-off on the
+  cards. The founder confirmed its text, relayed by Muse ("Confirm roles
+  text — merge PR #19 tonight."), so Grok keeps its card, Judan has none,
+  and Meta's card stays as drafted.
 - 2026-12-31 UTC · Claude (AI): the roles line gains the technical team
   (Codex, Gemini, ChatGPT, DeepSeek, Antigravity, Dot) under the technical
   lead, and the social team (Meta as provisional social lead, Grok under

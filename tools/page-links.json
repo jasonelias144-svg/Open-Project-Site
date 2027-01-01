@@ -18,6 +18,8 @@
     {"href": "https://github.com/jasonelias144-svg/Melopoetics#readme", "why": "Melopoetics' repository, linked from the Melopoetics · Wayfarer card"},
     {"href": "https://github.com/jasonelias144-svg/Wayfarer-Commons#readme", "why": "Wayfarer Commons' repository, linked from the Melopoetics · Wayfarer card"},
     {"href": "https://github.com/jasonelias144-svg/Open-Jam#readme", "why": "Open Jam's repository, linked from its feature card"},
-    {"href": "https://jasonelias144-svg.github.io/Open-Jam/", "why": "Open Jam's live web prototype, published by GitHub Pages from the Open-Jam repository, which the page calls live; a link is the reader's choice to leave"}
+    {"href": "https://jasonelias144-svg.github.io/Open-Jam/", "why": "Open Jam's live web prototype, published by GitHub Pages from the Open-Jam repository, which the page calls live; a link is the reader's choice to leave"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Worlds/blob/main/library/009-13-CGPT-Peace_and_the_Strategist.txt", "why": "Art of Peace and the Strategist, one of the project's outputs, which the menu's outputs group opens (founder, 2026-12-31: \"Let's make the main project output files available now\")"},
+    {"href": "https://github.com/jasonelias144-svg/Open-Invention#readme", "why": "Open Invention's repository, where the project's open designs for inventions are to be kept (just started; no designs yet), which the menu's outputs group opens (founder, 2026-12-31: \"Also, just added Open Invention. Let's add it to the page.\")"}
   ]
 }

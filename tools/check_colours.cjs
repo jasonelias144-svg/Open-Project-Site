@@ -9,9 +9,9 @@
  * window, with and without a reduced-motion setting (the page switches its
  * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
  * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
- * in three states: at rest, with the timeline's card open (a stage
- * focused), and with every voice sounding (every voice's row and its entry
- * in the diagram at full strength at once). First, each view is scrolled
+ * in four states: at rest, with the timeline's card open (a stage
+ * focused), with every voice sounding (every voice's row and its entry
+ * in the diagram at full strength at once), and with the menu open. First, each view is scrolled
  * through a window at a time, letting the page draw frames as a visitor
  * scrolls and resting 300 ms when it stops, so scripts that react to
  * scrolling act; the animations and transitions they play and the changes
@@ -153,7 +153,7 @@
  *   a pseudo-element at the text with a margin or a transform; a script
  *   error as the page loads; a slider that doesn't move.
  *
- * What it can't see: states other than those three (hover outlines,
+ * What it can't see: states other than those four (hover outlines,
  * selected text, the axis between its three positions); colours partway
  * through an animation, or where a paused one would stop if a script played
  * it partway; lines of text after the first; the page's grain overlay (a
@@ -194,7 +194,7 @@
  * doesn't hold (a note, unless the line context joins them); a formula drawn
  * as SVG shapes or on a canvas rather than as text, which is read only as
  * paint (a note for the eye); and a script that hangs as the slider moves or
- * in one of the three states, which only CI's 20-minute job limit stops (the
+ * in one of the four states, which only CI's 20-minute job limit stops (the
  * scroll-through has its own limit, and loading the page Playwright's).
  * Filters are applied to each layer rather than to the group they belong
  * to, which is the same except where a colour is clipped at 0 or 1.
@@ -216,6 +216,7 @@ const STATES = [
   { name: "at rest", scope: null, enter: null },
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
   { name: "with every voice sounding", scope: "button.voice", enter: "voices" },
+  { name: "with the menu open", scope: "#siteMenu", enter: "menu" },
 ];
 const NEAR = 24; // px: "side by side", reported for the eye, not as a rule
 const LIGHT = 0.85; // OKLCH lightness of a light ground (white, stone, light grey)
@@ -474,6 +475,14 @@ async function enter(page, state) {
       return v.length;
     });
     if (!n) return "the page has no voices";
+  } else if (state.enter === "menu") {
+    const opened = await page.evaluate(() => {
+      const m = document.getElementById("siteMenu");
+      if (!m) return false;
+      m.setAttribute("open", "");
+      return m.hasAttribute("open");
+    });
+    if (!opened) return "the menu didn't open";
   }
   return null;
 }
@@ -481,6 +490,7 @@ async function leave(page) {
   await page.evaluate(() => {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     document.querySelectorAll("button.voice.sounding").forEach((b) => b.classList.remove("sounding"));
+    const m = document.getElementById("siteMenu"); if (m) m.removeAttribute("open");
     document.querySelectorAll("#staff > g[data-was-opacity]").forEach((g) => { g.setAttribute("opacity", g.dataset.wasOpacity); delete g.dataset.wasOpacity; });
   });
 }

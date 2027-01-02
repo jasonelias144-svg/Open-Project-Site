@@ -15,6 +15,11 @@ LINK = LINKS[0]["href"]
 
 def broken(old, new, count=1):
     assert PAGE.count(old) >= 1, old
+    if old == "</script>":
+        # Code goes into the page's main script, the last one; the first </script> closes the palette schedule's data block.
+        head, tail = PAGE.rsplit(old, 1)
+        assert "var drifting=" not in head[head.rindex("<script"):], "the last script is the main script"
+        return head + new + tail
     return PAGE.replace(old, new, count)
 
 
@@ -197,6 +202,16 @@ class Breaks(unittest.TestCase):
     def test_a_date_shown_by_a_script(self):
         # The palette schedule's dates are allowed in its data block only, not in a script that shows one.
         self.caught(broken("slider.value=rest; apply(rest);", 'slider.value=rest; apply(rest); label.textContent="2026-12-24";'), "'2026-12-24'")
+
+    def test_a_date_in_a_script_with_the_schedules_id(self):
+        # Only the JSON data block counts as the schedule: a script with its id, run as code, is a script.
+        self.caught(broken("</head>", '<script id="palette-schedule">label.textContent="2026-12-24";</script></head>'), "'2026-12-24'")
+
+    def test_a_date_in_an_element_named_like_the_scope(self):
+        self.caught(broken("</body>", "<p>Updated <palette-schedule>2026-12-24</palette-schedule></p></body>"), "'2026-12-24'")
+
+    def test_script_cases_reach_the_main_script(self):
+        self.caught(broken("</script>", 'var d="2026-12-24";</script>'), "'2026-12-24'")
 
     def test_a_date_in_another_data_block(self):
         self.caught(broken("</head>", '<script type="application/json" id="other">{"d": "2026-12-24"}</script></head>'), "'2026-12-24'")

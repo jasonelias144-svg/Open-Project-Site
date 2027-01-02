@@ -15,6 +15,12 @@ jobs:
       - run: python3 tools/check_links.py
       - run: python3 -I tools/check_page.py
       - run: python3 -I tools/check_palette.py
+      - name: The schedule keeps what visitors have seen (palette/README.md)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          git show FETCH_HEAD:index.html > "$RUNNER_TEMP/base.html"
+          python3 -I tools/check_palette.py index.html palette/space.json --base "$RUNNER_TEMP/base.html"
       - run: python3 -I tools/check_cname.py
       - run: python3 -B -m unittest discover -s tools
   colours:

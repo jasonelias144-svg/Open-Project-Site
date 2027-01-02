@@ -8,14 +8,19 @@ palette/space.json. This check makes sure every scheduled palette lies inside
 that space, so that the page stays readable and keeps the founder's palette
 rules on every day. What it checks:
 
-- **The schedule is there, once, in the head.** The page is read with an HTML
-  parser, as check_page.py reads it. Exactly one element has the id
-  palette-schedule, in any tag or attribute order, since the page's reader
-  takes the first element with that id. It is a
-  `<script type="application/json">` in the head, and its text holds neither
-  "<!--" nor "<script", so that a browser and the parser agree on where it
-  ends. Its text is a JSON object with exactly "space" (the path of the space
-  file) and "entries" (a list).
+- **The schedule is there, once, where the reader reads it.** The page is read
+  with an HTML parser, as check_page.py reads it, and must hold none of the
+  comment forms that parser and browsers read differently. Exactly one
+  element has the id palette-schedule, in any tag or attribute order, and
+  none inside a <template> or <noscript>. It is a
+  `<script type="application/json">` in the head, and it ends before the
+  page's reader (the one inline script holding `var drifting=`, also in the
+  head) begins, since the reader runs as the page is read and sees only what
+  comes before it. Its text holds neither "<!--" nor "<script", and it ends
+  at a `</script` that a browser also ends it at. The text is a JSON object
+  with exactly "space" (the path of the space file) and "entries" (a list).
+  In these ways the check is stricter than the reader: whatever it passes,
+  the reader shows as written.
 - **Each entry** has exactly "date", "axis_rest", "colours" and "chosen_by":
   - "date" is a real date, written YYYY-MM-DD, and the dates rise strictly;
   - "chosen_by" is "default" or "glion";
@@ -27,10 +32,13 @@ rules on every day. What it checks:
     default's;
   - its OKLCH hue is within max_offset_deg of its default's;
   - its OKLCH chroma is within max_chroma_change of its default's;
-  - it reads as red, as blue or as neither exactly as its default does,
-    under the rendered colour check's bands (tools/check_colours.cjs, hue()),
-    at both of the chroma floors that check uses. So a palette never puts
-    red beside blue where the default palette doesn't.
+  - **no new red or blue:** as the page draws it, under the axis's
+    saturate() filter (read from the page's `.sat` rule) at every position of
+    the slider, and unfiltered, it never reads as red or as blue where its
+    default's hue doesn't. Red and blue are the rendered colour check's bands
+    (tools/check_colours.cjs, hue()); a colour counts once it is strong enough
+    for that check to read it (OKLCH chroma 0.04, the lower of its floors). A
+    colour may lose a red reading; it may not gain one, nor a blue one.
 - **Small steps.** From one day to the next, the axis moves by at most its
   max_step, each hue by at most max_step_deg, and each chroma by at most
   max_chroma_step. A day with no entry shows the default palette, so the
@@ -42,30 +50,35 @@ rules on every day. What it checks:
   by hue, so no colour is taken for another or trades places with it.
 - **Defaults are defaults.** An entry chosen by "default" is exactly the
   default palette.
-- **No recent repeats.** No palette chosen by Glion repeats one shown in the
-  window_days before it.
+- **No recent repeats.** No palette chosen by Glion repeats the palette of any
+  of the window_days before it, a day with no entry counting as the default.
 - **The space matches the page.** Each drifting colour's default is the
   value the page's first :root block sets. Outside the schedule, the page
   declares each drifting colour only there (so no later rule, dark mode
   included, gives it another value), and writes its value only there: not
   as hex in any case, nor as rgb() or rgba(). So a palette reaches every use
-  of the colour. The page's reader reads the schedule by its id, sets
-  exactly the space's drifting colours (`var drifting=[...]`) and accepts
-  an axis rest only within the space's band (`band=[min,max]`).
+  of the colour. The reader reads the schedule by its id, sets exactly the
+  space's drifting colours (`var drifting=[...]`) and accepts an axis rest
+  only within the space's band (`band=[min,max]`).
+- **What visitors have seen stays** (with --base, in CI on a pull request,
+  against the base branch's page, which is the one live): on every UTC date
+  up to and including today, the palette the new schedule shows is the one
+  the base showed, a day with no entry showing the default.
 
 What it can't see: how the palette looks. The rendered colour check
-(tools/check_colours.cjs) reads the page as a browser draws it; this check
-reads numbers. Luminance is checked on each colour as written: the page draws
-these colours under the axis's saturate() filter and some opacities, which
-change their rendered luminance by a few percent near the midpoint and by up
-to about a tenth at the axis's ends (palette/README.md). None of them is a
-text colour. Other ways of writing a colour (hsl(), a named colour, a colour
-a script builds) are left to review.
+(tools/check_colours.cjs) reads the page as a browser draws it, with opacity
+and what lies beneath; this check reads numbers, and of the drawing it models
+only the saturate() filter. Luminance is checked on each colour as written:
+the filter and some opacities change rendered luminance by a few percent near
+the midpoint and by up to about a tenth at the axis's ends
+(palette/README.md). None of these colours is a text colour. Other ways of
+writing a colour (hsl(), a named colour, a colour a script builds) are left
+to review.
 
-    python3 tools/check_palette.py [page] [space]   # exit 1 and list each problem
+    python3 tools/check_palette.py [page] [space] [--base PAGE] [--today YYYY-MM-DD]
 
-tools/test_check_palette.py runs it on the page and on schedules broken on
-purpose, one rule at a time.
+It exits 1 and lists each problem. tools/test_check_palette.py runs it on
+the page and on schedules broken on purpose, one rule at a time.
 """
 import datetime
 import json
@@ -85,7 +98,13 @@ SCHEDULE_ID = "palette-schedule"
 HEX = re.compile(r"#[0-9a-f]{6}")  # used with fullmatch: nothing before or after
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 ENTRY_KEYS = {"date", "axis_rest", "colours", "chosen_by"}
-CHROMA_FLOORS = (0.04, 0.08)  # the rendered colour check's, for text and for painted colour
+# The rendered colour check's bands (tools/check_colours.cjs, hue()), and the lower of its two chroma floors.
+RED_FROM, RED_TO = 345, 40
+BLUE_FROM, BLUE_TO = 220, 280
+MIN_CHROMA = 0.04
+# The axis's filter on the colours it draws (index.html, .sat): saturate(A + t * B), t from 0 to 1.
+SAT_RULE = re.compile(r"\.sat\{filter:saturate\(calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\}")
+AXIS_SAMPLES = 40
 
 
 # Colour: sRGB hex to WCAG relative luminance and to OKLCH (Björn Ottosson's OKLab).
@@ -119,15 +138,47 @@ def hue_gap(a, b):
     return min(d, 360 - d)
 
 
+def band(H):
+    """The rendered colour check's reading of an OKLCH hue: red, blue or neither."""
+    if H >= RED_FROM or H < RED_TO:
+        return "red"
+    if BLUE_FROM <= H < BLUE_TO:
+        return "blue"
+    return None
+
+
 def hue_class(h, min_chroma):
     """Red, blue or neither, as the rendered colour check's hue() reads a colour."""
     _L, C, H = oklch(h)
-    if C < min_chroma:
+    return band(H) if C >= min_chroma else None
+
+
+def saturated(h, s):
+    """The colour drawn under CSS filter: saturate(s), on eight-bit sRGB as browsers apply it."""
+    r, g, b = _channels(h)
+    m = [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s,
+         0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s,
+         0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
+    out = (m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b)
+    return "#" + "".join(f"{round(min(1, max(0, c)) * 255):02x}" for c in out)
+
+
+def saturations(page):
+    """Every saturate() the axis's filter can set, and unfiltered (1), or None without the filter."""
+    m = SAT_RULE.search(page)
+    if not m:
         return None
-    if H >= 345 or H < 40:
-        return "red"
-    if 220 <= H < 280:
-        return "blue"
+    a, b = float(m.group(1)), float(m.group(2))
+    return sorted({1.0} | {a + b * i / AXIS_SAMPLES for i in range(AXIS_SAMPLES + 1)})
+
+
+def new_red_or_blue(v, default, sats):
+    """(saturate, reading, default's reading) where v reads as red or blue and its default's hue doesn't, or None."""
+    for sat in sats:
+        _L, C, H = oklch(saturated(v, sat))
+        now, was = band(H), band(oklch(saturated(default, sat))[2])
+        if C >= MIN_CHROMA and now is not None and now != was:
+            return sat, now, was
     return None
 
 
@@ -141,56 +192,94 @@ def root_defaults(page):
 
 class _Finder(check_page.Reader):
     """check_page's reading of the page, which knows where the head ends, with
-    every element whose id is the schedule's recorded as its start tag is read."""
+    every element whose id is the schedule's and every script recorded as its
+    start tag is read: where it starts, whether the head is still open, what
+    it is inside, and (for a script) its text."""
 
     def __init__(self):
         super().__init__()
-        self.found = []
+        self.found, self.all_scripts = [], []
+        self._script = None
 
     def handle_starttag(self, tag, attrs):
+        inside = set(self.stack)
         super().handle_starttag(tag, attrs)
         a = {}
         for k, v in attrs:  # A browser keeps an attribute's first value.
             a.setdefault(k.lower(), v or "")
+        rec = {"tag": tag, "attrs": a, "pos": self.getpos(), "start_tag": self.get_starttag_text(),
+               "in_head": self.head_open, "hidden": bool(inside & {"template", "noscript"}), "text": ""}
         if a.get("id") == SCHEDULE_ID:
-            self.found.append({"tag": tag, "attrs": a, "pos": self.getpos(),
-                               "start_tag": self.get_starttag_text(), "in_head": self.head_open})
+            self.found.append(rec)
+        if tag == "script":
+            self.all_scripts.append(rec)
+            self._script = rec
+
+    def handle_data(self, data):
+        if self.stack and self.stack[-1] == "script" and self._script is not None:
+            self._script["text"] += data
+        super().handle_data(data)
 
 
-def locate(page):
-    """(problems, span). span is (start of the element, start of its text, end of its
-    text, end of the element), or None when there is no one schedule to read."""
+def _offset(page, pos):
+    line_starts = [0] + [i + 1 for i, c in enumerate(page) if c == "\n"]
+    return line_starts[pos[0] - 1] + pos[1]
+
+
+def read_page(page):
+    """(problems, span, reader): span is (start of the schedule element, start of its text,
+    end of its text, end of the element) and reader the text of the page's reader, or None
+    for either when there is no one to read."""
+    if check_page.ODD_COMMENTS.search(page):
+        return ["the page holds a comment form browsers and Python's parser read differently, so where the schedule is can't be known"], None, None
     f = _Finder()
     f.feed(page)
     f.close()
     if len(f.found) != 1:
-        return [f"the page has {len(f.found)} elements with the id {SCHEDULE_ID}; it needs exactly one, the palette schedule"], None
+        return [f"the page has {len(f.found)} elements with the id {SCHEDULE_ID}; it needs exactly one, the palette schedule"], None, None
     e = f.found[0]
+    if e["hidden"]:
+        return ["the palette schedule is inside a <template> or <noscript>, where the page's reader can't find it"], None, None
     if e["tag"] != "script" or e["attrs"].get("type") != "application/json":
-        return ['the palette schedule must be a <script type="application/json">'], None
+        return ['the palette schedule must be a <script type="application/json">'], None, None
     out = [] if e["in_head"] else ["the palette schedule isn't in the page's head"]
-    line_starts = [0] + [i + 1 for i, c in enumerate(page) if c == "\n"]
-    start = line_starts[e["pos"][0] - 1] + e["pos"][1]
+    start = _offset(page, e["pos"])
     text_start = start + len(e["start_tag"])
     text_end = page.lower().find("</script", text_start)
     if page[start:text_start] != e["start_tag"] or text_end < 0:
-        return out + ["the palette schedule couldn't be found where the parser read it"], None
+        return out + ["the palette schedule couldn't be found where the parser read it"], None, None
+    if page[text_end + len("</script"):text_end + len("</script") + 1] not in ("\t", "\n", "\f", "\r", " ", "/", ">"):
+        return out + ["the palette schedule's text holds a \"</script\" that a browser doesn't end it at"], None, None
     end = page.find(">", text_end) + 1
     if re.search(r"<!--|<script", page[text_start:text_end], re.I):
         out.append('the palette schedule\'s text holds "<!--" or "<script", so a browser might end it elsewhere')
-    return out, (start, text_start, text_end, end)
+    readers = [r for r in f.all_scripts if "var drifting=" in r["text"]]
+    if len(readers) != 1:
+        return out + [f"the page has {len(readers)} scripts holding `var drifting=`; it needs exactly one, the palette reader"], (start, text_start, text_end, end), None
+    r = readers[0]
+    if not r["in_head"] or r["hidden"]:
+        out.append("the palette reader isn't in the page's head, so the page would be drawn before it runs")
+    if _offset(page, r["pos"]) < end:
+        out.append("the palette schedule doesn't end before the palette reader begins, so the reader can't see it")
+    return out, (start, text_start, text_end, end), r["text"]
 
 
-def _reader_problems(page, hues, axis):
+def locate(page):
+    """(problems, span), as read_page gives them."""
+    found, span, _reader = read_page(page)
+    return found, span
+
+
+def _reader_problems(reader, hues, axis):
     out = []
-    reader = re.search(r"var drifting=\[([^\]]*)\]", page)
-    names = re.findall(r'"(--[a-z]+)"', reader.group(1)) if reader else []
+    m = re.search(r"var drifting=\[([^\]]*)\]", reader)
+    names = re.findall(r'"(--[a-z]+)"', m.group(1)) if m else []
     if sorted(names) != sorted(hues):
         out.append(f"the page's reader sets {sorted(names)}, not the space's drifting colours {sorted(hues)}")
-    band = re.search(r"\bband=\[(\d+),(\d+)\]", page)
-    if not band or [int(band.group(1)), int(band.group(2))] != [axis["min"], axis["max"]]:
+    b = re.search(r"\bband=\[(\d+),(\d+)\]", reader)
+    if not b or [int(b.group(1)), int(b.group(2))] != [axis["min"], axis["max"]]:
         out.append(f"the page's reader doesn't limit the axis rest to the space's band [{axis['min']},{axis['max']}]")
-    if f'getElementById("{SCHEDULE_ID}")' not in page:
+    if f'getElementById("{SCHEDULE_ID}")' not in reader:
         out.append("the page's reader doesn't read the schedule by its id")
     return out
 
@@ -224,11 +313,16 @@ def problems(page, space):
     for k, v in defaults.items():
         if root.get(k) != v:
             out.append(f"the space's default for {k} ({v}) isn't the page's :root value ({root.get(k)})")
-    out += _reader_problems(page, hues, axis)
-    found, span = locate(page)
+    found, span, reader = read_page(page)
     out += found
+    if reader is not None:
+        out += _reader_problems(reader, hues, axis)
     if span is None:
         return out
+    sats = saturations(page)
+    if sats is None:
+        out.append("the page has no .sat rule in the form saturate(calc(A + var(--t)*B)), so the colours can't be judged as drawn")
+        sats = [1.0]
     start, text_start, text_end, end = span
     out += _copies_problems(page[:start] + page[end:], defaults)
 
@@ -287,12 +381,11 @@ def problems(page, space):
                 out.append(f"{where}: {k} {v} turns {hue_gap(H1, H0):.1f}° from its default, past max_offset_deg")
             if abs(C1 - C0) > rules["max_chroma_change"]:
                 out.append(f"{where}: {k} {v} changes chroma by {C1 - C0:+.3f}, past max_chroma_change")
-            for floor in CHROMA_FLOORS:
-                was, now = hue_class(defaults[k], floor), hue_class(v, floor)
-                if was != now:
-                    out.append(f"{where}: {k} {v} reads as {now or 'neither red nor blue'} at chroma {floor}, "
-                               f"where its default reads as {was or 'neither red nor blue'}")
-                    break
+            gained = new_red_or_blue(v, defaults[k], sats) if v != defaults[k] else None
+            if gained:
+                sat, now, was = gained
+                out.append(f"{where}: {k} {v} reads as {now} where the axis's filter draws it at saturate({sat:.2f}), "
+                           f"and its default's hue there reads as {was or 'neither red nor blue'}")
         if bad:
             continue
         if e["chosen_by"] == "default" and (a != axis["default"] or c != defaults):
@@ -327,26 +420,88 @@ def problems(page, space):
             if hue_gap(ha, hb) < least:
                 out.append(f"{day or 'the default palette'}: {a} and {b} are {hue_gap(ha, hb):.1f}° apart in hue, closer than {least}°")
 
-    # No recent repeats among Glion's choices.
-    window = datetime.timedelta(days=space["repeats"]["window_days"])
+    # No recent repeats among Glion's choices, a day with no entry counting as the default palette.
+    window = space["repeats"]["window_days"]
     for day in days:
         e = by_date[day]
         if e["chosen_by"] != "glion":
             continue
-        for other in days:
-            if day - window <= other < day and (by_date[other]["axis_rest"], by_date[other]["colours"]) == (e["axis_rest"], e["colours"]):
-                out.append(f"{day}: repeats the palette of {other}, within {window.days} days")
+        for back in range(1, window + 1):
+            other = day - datetime.timedelta(days=back)
+            o = by_date.get(other, default_palette)
+            if (o["axis_rest"], o["colours"]) == (e["axis_rest"], e["colours"]):
+                shown = "" if other in by_date else " (the default, shown on a day with no entry)"
+                out.append(f"{day}: repeats the palette of {other}{shown}, within {window} days")
     return out
 
 
+def _shown(entry_or_none, space):
+    """What visitors see on a day: its entry without the date, or the default palette."""
+    if entry_or_none is None:
+        return {"axis_rest": space["axis_rest"]["default"],
+                "colours": {k: v["default"] for k, v in space["hues"].items()}, "chosen_by": "default"}
+    return {k: v for k, v in entry_or_none.items() if k != "date"}
+
+
+def seen_problems(old_entries, new_entries, today, space):
+    """What a new schedule would change of what visitors have already seen: on every UTC date up
+    to and including today, the palette shown (its entry, or the default without one) must stay."""
+    old = {e.get("date"): e for e in old_entries if isinstance(e, dict)}
+    new = {e.get("date"): e for e in new_entries if isinstance(e, dict)}
+    t = today.isoformat()
+    out = []
+    for d in sorted(k for k in set(old) | set(new) if isinstance(k, str) and k <= t):
+        if _shown(old.get(d), space) != _shown(new.get(d), space):
+            what = "changed" if d in old and d in new else "dropped" if d in old else "added"
+            when = "today's entry" if d == t else f"the entry for {d}"
+            out.append(f"{when} would be {what}, changing a palette visitors have seen ({d} UTC)")
+    return out
+
+
+def schedule_entries(page):
+    """The schedule's entries, [] for a page without one, or None when it can't be read."""
+    found, span, _reader = read_page(page)
+    if span is None:
+        return [] if found and found[0].startswith("the page has 0 elements") else None
+    try:
+        entries = json.loads(page[span[1]:span[2]])["entries"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return entries if isinstance(entries, list) else None
+
+
+def base_problems(page, base_page, today, space):
+    """What visitors have seen stays: the page's schedule against the base branch's."""
+    old, new = schedule_entries(base_page), schedule_entries(page)
+    if old is None:
+        return ["the base page's palette schedule can't be read, so what visitors have seen can't be checked"]
+    if new is None:
+        return []  # problems() already says why
+    return seen_problems(old, new, today, space)
+
+
 def main(argv):
-    page = Path(argv[1]) if len(argv) > 1 else PAGE
-    space_path = Path(argv[2]) if len(argv) > 2 else SPACE
+    args, base, today = [], None, datetime.datetime.now(datetime.timezone.utc).date()
+    rest = list(argv[1:])
+    while rest:
+        a = rest.pop(0)
+        if a == "--base" and rest:
+            base = Path(rest.pop(0))
+        elif a == "--today" and rest:
+            today = datetime.date.fromisoformat(rest.pop(0))
+        else:
+            args.append(a)
+    page = Path(args[0]) if len(args) > 0 else PAGE
+    space_path = Path(args[1]) if len(args) > 1 else SPACE
     space = json.loads(space_path.read_text(encoding="utf-8"))
-    found = problems(page.read_text(encoding="utf-8"), space)
+    text = page.read_text(encoding="utf-8")
+    found = problems(text, space)
+    if base is not None:
+        found += base_problems(text, base.read_text(encoding="utf-8"), today, space)
     for p in found:
         print(p)
-    print(f"checked the palette schedule in {page.name} against {space_path.name}: {len(found)} problem(s)")
+    against = f", and against {base.name} as of {today} UTC" if base is not None else ""
+    print(f"checked the palette schedule in {page.name} against {space_path.name}{against}: {len(found)} problem(s)")
     return 1 if found else 0
 
 

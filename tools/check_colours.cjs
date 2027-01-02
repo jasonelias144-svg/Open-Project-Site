@@ -157,7 +157,7 @@
  *   error as the page loads; a slider that doesn't move.
  *
  * What it can't see: states other than those four (hover outlines,
- * selected text, the axis between its three positions); colours partway
+ * selected text, the axis between the positions it reads); colours partway
  * through an animation, or where a paused one would stop if a script played
  * it partway; lines of text after the first; the page's grain overlay (a
  * faint noise at half opacity, multiplied); anti-aliasing, text shadows and

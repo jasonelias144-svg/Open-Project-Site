@@ -136,6 +136,17 @@ function check(name, cond, detail) {
       "an axis rest that isn't whole": pageWith(schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52.5 })])),
       "a second schedule, written another way, before the first": write(PAGE.replace(OPEN,
         '<script id="palette-schedule" type="application/json">' + schedule([glion(TODAY, { "--cyan": "#0000ff", "--teal": "#ffff00" }, { axis_rest: 50 })]) + "</script>\n" + OPEN)),
+      "the schedule after the reader": (() => {
+        const m = PAGE.match(TAG);
+        const text = m[1] + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + m[3];
+        const rest = PAGE.replace(TAG, "");
+        const at = rest.indexOf("</script>", rest.indexOf("var drifting=")) + "</script>".length;
+        return write(rest.slice(0, at) + "\n" + text + rest.slice(at));
+      })(),
+      "a <style> with the schedule's id": (() => {
+        const m = PAGE.match(TAG);
+        return write(PAGE.replace(TAG, '<style type="application/json" id="palette-schedule">' + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + "</style>"));
+      })(),
       "the schedule outside the head": (() => {
         const m = PAGE.match(TAG);
         const text = m[1] + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + m[3];
@@ -146,6 +157,30 @@ function check(name, cond, detail) {
       const r = await read(browser, file);
       check(`agreement: ${name} is refused by the check, and the page shows the default palette`, !checkPasses(file) && isDefault(r) && r.errors.length === 0, r);
     }
+    // tools/check_palette.py models the axis's filter as CSS's saturate matrix on eight-bit sRGB; Chromium draws the same.
+    const samples = ["#1b7f8c", "#217e93", "#9c4f16", "#9f4c2c", "#bf5478", "#75924f"];
+    const sats = [0.12, 0.5, 1.0, 1.4762, 1.67];
+    const predicted = JSON.parse(execFileSync("python3", ["-I", "-c",
+      "import sys, json; sys.path.insert(0, sys.argv[1]); import check_palette as c; " +
+      "print(json.dumps({h + '@' + s: c.saturated(h, float(s)) for h in sys.argv[2].split(',') for s in sys.argv[3].split(',')}))",
+      path.join(ROOT, "tools"), samples.join(","), sats.join(",")]).toString());
+    const ctx = await browser.newContext({ viewport: { width: 40, height: 40 }, deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    let worst = 0;
+    for (const h of samples) for (const sat of sats) {
+      await pg.setContent(`<body style="margin:0"><div style="width:40px;height:40px;background:${h};filter:saturate(${sat})"></div></body>`);
+      const shot = await pg.screenshot({ clip: { x: 20, y: 20, width: 1, height: 1 }, type: "png" });
+      const px = await pg.evaluate(async (b64) => {
+        const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+        const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+        return [...x.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      }, shot.toString("base64"));
+      const want = predicted[h + "@" + sat];
+      const wantRgb = [1, 3, 5].map((i) => parseInt(want.slice(i, i + 2), 16));
+      worst = Math.max(worst, ...px.map((v, i) => Math.abs(v - wantRgb[i])));
+    }
+    await ctx.close();
+    check("the check's model of the axis's filter matches what Chromium draws, within one step per channel", worst <= 1, { worst });
   } finally {
     await browser.close();
     for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });

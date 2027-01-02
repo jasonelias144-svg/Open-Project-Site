@@ -53,7 +53,8 @@ ways a page could reach elsewhere or show a figure. What it checks:
   may hold only inside one element (`"in": "sup"`); the strings of the
   palette schedule's data block (`<script type="application/json"
   id="palette-schedule">`, palette/README.md) count as inside
-  `palette-schedule`, not `script`. A number that matches
+  `(palette schedule)`, a name no element can have, not `script`. A
+  number that matches
   none fails the check, so a new figure needs a reasoned entry, and a
   reviewed change, before it can appear.
 
@@ -133,6 +134,10 @@ URL_ATTRS = ("href", "xlink:href", "src", "srcset", "action", "formaction", "pos
 IDREFS = ("aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant",
           "aria-details", "aria-errormessage", "aria-flowto")
 NUMERAL = re.compile(r"\d(?:[\d,.]*\d)?")
+# The scope of the palette schedule's data block in page-numbers.json: a name no element can have.
+SCHEDULE_SCOPE = "(palette schedule)"
+# Comment forms that browsers and Python's parser read differently.
+ODD_COMMENTS = re.compile(r"<!--->|<!-->|--!>|<!\[")
 CODE_VALUE = re.compile(
     r"#[0-9a-fA-F]{3,8}"                              # a colour
     r"|(?:rgba?|hsla?)\([\d.,\s%]*\)?"                 # a colour, or its start
@@ -205,7 +210,7 @@ class Reader(HTMLParser):
         if tag in ("input", "button", "option", "data", "meter", "progress", "output") and a.get("value"):
             self.attrs.append((tag, a["value"]))
         if tag == "script":
-            self._script_kind = ("palette-schedule" if a.get("type", "").lower() == "application/json"
+            self._script_kind = (SCHEDULE_SCOPE if a.get("type", "").lower() == "application/json"
                                  and a.get("id") == "palette-schedule" else "script")
         if tag not in self.VOID:
             self.stack.append(tag)
@@ -449,7 +454,7 @@ def problems(text, allowed, links=()):
         out.append(f"an inline handler, <{tag} {attr}>, which can reach anywhere as the page runs")
     for tag in r.animations:
         out.append(f"an SVG animation element, <{tag}>, which can set an address as the page runs")
-    if re.search(r"<!--->|<!-->|--!>|<!\[", text):
+    if ODD_COMMENTS.search(text):
         out.append("a comment form browsers and Python's parser read differently")
     if any("<!--" in code for code in r.scripts):
         out.append("<!-- in a script, where browsers and Python's parser can end it differently")

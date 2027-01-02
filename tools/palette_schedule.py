@@ -4,18 +4,21 @@ r"""Write the page's palette schedule (palette/README.md).
     python3 tools/palette_schedule.py set FILE              # the whole schedule: the entries in FILE (a JSON list)
 
 `default` adds to the schedule: it writes the default palette on each of the
-DAYS days from START (DAYS at least 1) and keeps every other entry. `set`
+DAYS days from START (DAYS at least 1), replacing any entry on those days, and
+keeps every other entry. `set`
 replaces the whole schedule with the entries in FILE, as they are.
 
 Either way it rewrites only the text of the page's
 `<script type="application/json" id="palette-schedule">`, one entry per line,
 and writes nothing unless the result passes tools/check_palette.py. It also
-refuses to rewrite what visitors have already seen: the entry for today's UTC
-date can't be changed, added or dropped, and an earlier entry can only be
-dropped (the public log keeps it), not changed or added. Any schedule still
-reaches the site only through a reviewed pull request.
+refuses to rewrite what visitors have already seen: on every UTC date up to
+and including today, the palette shown (the day's entry, or the default
+without one) must stay as the page had it (check_palette.seen_problems). The
+same rule runs in CI against the base branch, which is the live page. Any
+schedule still reaches the site only through a reviewed pull request.
 """
 import datetime
+import functools
 import json
 import math
 import sys
@@ -47,13 +50,21 @@ def _hex(linear):
     return "#" + "".join(f"{min(255, max(0, round(c * 255))):02x}" for c in g)
 
 
+# How far turn() lets an eight-bit colour stray from the luminance and chroma it aims at, to land
+# nearer the hue it aims at: well inside the space's luminance tolerance and chroma bounds.
+LUMINANCE_SLACK = 0.006
+CHROMA_SLACK = 0.004
+
+
+@functools.lru_cache(maxsize=None)
 def turn(hexv, degrees, less_chroma=0.0):
     """The colour turned by `degrees` in OKLCH hue, with its chroma lowered by `less_chroma`,
     at the same WCAG luminance as far as eight-bit channels allow. The lightness with that
     luminance is found by bisection, without regard to the gamut; only if that colour lies
     outside sRGB is the chroma lowered, a little at a time, and the search made again. The
-    eight-bit colour is then chosen among its neighbours, weighing how close its luminance
-    is (first) and how close its hue is (at 0.002 per degree)."""
+    eight-bit colour is then the neighbour (up to three steps in each channel) nearest the hue
+    aimed at, among those within LUMINANCE_SLACK of the luminance and CHROMA_SLACK of the chroma;
+    if none is, the one whose luminance is closest, weighing hue at 0.002 per degree."""
     _L0, C0, H0 = check_palette.oklch(hexv)
     y0 = check_palette.luminance(hexv)
     H, C = (H0 + degrees) % 360, C0 - less_chroma
@@ -73,16 +84,21 @@ def turn(hexv, degrees, less_chroma=0.0):
     if rgb is None:
         raise ValueError(f"no colour in sRGB at {hexv}'s luminance and hue {H:.1f}°")
     base = [int(_hex(rgb)[i:i + 2], 16) for i in (1, 3, 5)]
-    best = None
-    for dr in (-2, -1, 0, 1, 2):
-        for dg in (-1, 0, 1):
-            for db in (-2, -1, 0, 1, 2):
+    near, best = [], None
+    for dr in range(-3, 4):
+        for dg in range(-3, 4):
+            for db in range(-3, 4):
                 ch = [min(255, max(0, v + d)) for v, d in zip(base, (dr, dg, db))]
                 x = "#" + "".join(f"{v:02x}" for v in ch)
-                err = abs(check_palette.luminance(x) - y0) / y0 + 0.002 * check_palette.hue_gap(check_palette.oklch(x)[2], H)
+                dy = abs(check_palette.luminance(x) - y0) / y0
+                _L, Cx, Hx = check_palette.oklch(x)
+                miss = check_palette.hue_gap(Hx, H)
+                if dy <= LUMINANCE_SLACK and abs(Cx - C) <= CHROMA_SLACK:
+                    near.append((miss, dy, x))
+                err = dy + 0.002 * miss
                 if best is None or err < best[0]:
                     best = (err, x)
-    return best[1]
+    return min(near)[2] if near else best[1]
 
 
 def render(entries):
@@ -92,22 +108,6 @@ def render(entries):
 
 def _utc_today():
     return datetime.datetime.now(datetime.timezone.utc).date()
-
-
-def seen_problems(old, new, today):
-    """What a new schedule would change of the palettes visitors have already seen."""
-    out = []
-    old_by = {e.get("date"): e for e in old if isinstance(e, dict)}
-    new_by = {e.get("date"): e for e in new if isinstance(e, dict)}
-    t = today.isoformat()
-    if t in old_by and new_by.get(t) != old_by[t]:
-        out.append(f"today's entry ({t}) would be {'changed' if t in new_by else 'dropped'}; visitors are seeing it")
-    if t in new_by and t not in old_by:
-        out.append(f"today's entry ({t}) would be added; visitors are seeing the default palette today")
-    for d, e in new_by.items():
-        if isinstance(d, str) and d < t and old_by.get(d) != e:
-            out.append(f"the entry for {d} would be {'changed' if d in old_by else 'added'}; that day has passed")
-    return out
 
 
 def write(entries, page_path=check_palette.PAGE, space_path=check_palette.SPACE, today=None):
@@ -120,11 +120,11 @@ def write(entries, page_path=check_palette.PAGE, space_path=check_palette.SPACE,
         old = json.loads(page[text_start:text_end]).get("entries", [])
     except (ValueError, AttributeError):
         old = []
-    seen = seen_problems(old if isinstance(old, list) else [], entries, today or _utc_today())
+    space = json.loads(space_path.read_text(encoding="utf-8"))
+    seen = check_palette.seen_problems(old if isinstance(old, list) else [], entries, today or _utc_today(), space)
     if seen:
         raise SystemExit("not written; it would rewrite what visitors have seen:\n" + "\n".join(seen))
     new = page[:text_start] + render(entries) + page[text_end:]
-    space = json.loads(space_path.read_text(encoding="utf-8"))
     bad = check_palette.problems(new, space)
     if bad:
         raise SystemExit("not written; the schedule fails the check:\n" + "\n".join(bad))

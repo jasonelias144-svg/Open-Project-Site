@@ -85,12 +85,15 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   eye.
 - **The day's palette.** The page may show a different palette each UTC
   day, within the space in `palette/space.json`: seven accent colours turn
-  in hue, each within 1% of its own luminance and keeping its red or blue
-  reading, and the axis rests near the midpoint
+  in hue, each within 1% of its own luminance, gaining no red or blue
+  reading as the axis's filter draws them, and the axis rests near the midpoint
   ([palette/README.md](palette/README.md)). Text colours, the contrast
   floor, the red-and-blue rule and the purple mediator never vary. The
   schedule lives inline in the page's head and changes only through a
-  reviewed pull request that passes `tools/check_palette.py`. Change a
+  reviewed pull request that passes `tools/check_palette.py`, which on a
+  pull request also compares it with the live page's. Because that compares
+  up to today's UTC date, run the checks again on the day a schedule change
+  merges. Change a
   drifting colour's default only in `:root` and `palette/space.json`
   together; anywhere else the page uses it, use its variable, and never
   declare it again (dark mode included).

@@ -262,13 +262,13 @@ section.block{padding:clamp(56px,8vw,96px) 0}
 /* Today's palette (palette/README.md): the schedule's entry for today's UTC date, if there is one, sets the
    drifting colours and where the axis rests. It runs once, before the page is drawn, and never again while the
    page is open. It takes an entry whole or not at all: every drifting colour written #rrggbb and a whole-number
-   axis rest within the band, from the one schedule in the head. Otherwise (no entry, scripts off, or any fault)
-   the page keeps its default palette, as :root sets it. */
+   axis rest within the band, from the one <script type="application/json"> schedule in the head before it.
+   Otherwise (no entry, scripts off, or any fault) the page keeps its default palette, as :root sets it. */
 (function(){
   var drifting=["--amber","--rust","--coral","--rose","--teal","--cyan","--sage"], band=[44,56];
   try{
     var el=document.getElementById("palette-schedule"), root=document.documentElement, e=null;
-    if(!el||el.parentNode!==document.head||document.querySelectorAll('[id="palette-schedule"]').length!==1) return;
+    if(!el||el.tagName!=="SCRIPT"||el.type!=="application/json"||el.parentNode!==document.head||document.querySelectorAll('[id="palette-schedule"]').length!==1) return;
     var s=JSON.parse(el.textContent), today=new Date().toISOString().slice(0,10);
     for(var i=0;i<s.entries.length;i++) if(s.entries[i].date===today){ e=s.entries[i]; break; }
     if(!e||!e.colours) return;

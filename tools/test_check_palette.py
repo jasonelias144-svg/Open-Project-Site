@@ -103,6 +103,14 @@ def dated(walked, name, start="2027-03-01"):
     return [glion((d0 + datetime.timedelta(days=i)).isoformat(), **{name[2:]: c}) | {"axis_rest": a} for i, (c, a) in enumerate(days)]
 
 
+def reader_span(page=PAGE):
+    """Where the page's reader script starts and ends."""
+    i = page.index("var drifting=")
+    start = page.rindex("<script>", 0, i)
+    end = page.index("</script>", i) + len("</script>")
+    return start, end
+
+
 def at_luminance(name, factor):
     """The colour's default at the same OKLCH hue and chroma, at `factor` times its WCAG luminance."""
     _L, C, H = check_palette.oklch(DEFAULTS[name])
@@ -114,8 +122,37 @@ def at_luminance(name, factor):
     base = palette_schedule._hex(palette_schedule._from_oklch(hi, C, H))
     ch = [int(base[i:i + 2], 16) for i in (1, 3, 5)]
     cands = ["#" + "".join(f"{min(255, max(0, v + d)):02x}" for v, d in zip(ch, (dr, dg, db)))
-             for dr in range(-2, 3) for dg in range(-2, 3) for db in range(-2, 3)]
-    return min(cands, key=lambda x: abs(check_palette.luminance(x) - y) / y + 0.002 * check_palette.hue_gap(check_palette.oklch(x)[2], H))
+             for dr in range(-6, 7) for dg in range(-2, 3) for db in range(-6, 7)]
+    close = [x for x in cands if check_palette.hue_gap(check_palette.oklch(x)[2], H) <= 1.0
+             and abs(check_palette.oklch(x)[1] - C) <= 0.006]
+    return min(close, key=lambda x: abs(check_palette.luminance(x) - y))
+
+
+def with_chroma(name, lo, hi):
+    """The colour at its own hue (within 1°) and luminance (within 0.6%), its chroma moved from its
+    default's by an amount in [lo, hi]."""
+    L0, C0, H0 = check_palette.oklch(DEFAULTS[name])
+    y0 = check_palette.luminance(DEFAULTS[name])
+    for k in range(0, 41):
+        C = C0 + lo + (hi - lo) * k / 40
+        a, b = 0.0, 1.0
+        for _ in range(60):
+            mid = (a + b) / 2
+            a, b = (mid, b) if palette_schedule._y(palette_schedule._from_oklch(mid, C, H0, clip=False)) < y0 else (a, mid)
+        rgb = palette_schedule._from_oklch(b, C, H0)
+        if rgb is None:
+            continue
+        base = palette_schedule._hex(rgb)
+        ch = [int(base[i:i + 2], 16) for i in (1, 3, 5)]
+        for dr in range(-2, 3):
+            for dg in range(-1, 2):
+                for db in range(-2, 3):
+                    x = "#" + "".join(f"{min(255, max(0, v + d)):02x}" for v, d in zip(ch, (dr, dg, db)))
+                    _L, Cx, Hx = check_palette.oklch(x)
+                    if (lo <= Cx - C0 <= hi and check_palette.hue_gap(Hx, H0) <= 1.0
+                            and abs(check_palette.luminance(x) / y0 - 1) <= 0.006):
+                        return x
+    raise AssertionError(f"no colour of {name} with its chroma moved by [{lo}, {hi}]")
 
 
 class ThePage(unittest.TestCase):
@@ -270,30 +307,38 @@ class Broken(unittest.TestCase):
 
     # Luminance, pinned on both sides of the tolerance.
     def test_luminance_just_inside(self):
-        for name in ("--teal", "--rose"):
-            for factor in (1.006, 0.994):
-                x = at_luminance(name, factor)
-                self.assertLess(abs(check_palette.luminance(x) / check_palette.luminance(DEFAULTS[name]) - 1), RULES["luminance_tolerance"])
-                self.passes(with_entries([glion("2027-03-01", **{name[2:]: x})]))
-
-    def test_luminance_just_outside(self):
-        for name in ("--teal", "--rose"):
-            for factor, sign in ((1.013, r"\+"), (0.987, "-")):
+        # Rose and sage: their eight-bit neighbours let luminance move in small steps at the same hue.
+        changes = []
+        for name in ("--rose", "--sage"):
+            for factor in (1.009, 0.991):
                 x = at_luminance(name, factor)
                 change = abs(check_palette.luminance(x) / check_palette.luminance(DEFAULTS[name]) - 1)
-                self.assertTrue(RULES["luminance_tolerance"] < change < 1.5 * RULES["luminance_tolerance"], change)
+                self.assertLess(change, RULES["luminance_tolerance"])
+                changes.append(change)
+                self.passes(with_entries([glion("2027-03-01", **{name[2:]: x})]))
+        self.assertGreater(max(changes), 0.8 * RULES["luminance_tolerance"])
+
+    def test_luminance_just_outside(self):
+        changes = []
+        for name in ("--rose", "--sage"):
+            for factor, sign in ((1.011, r"\+"), (0.989, "-")):
+                x = at_luminance(name, factor)
+                change = abs(check_palette.luminance(x) / check_palette.luminance(DEFAULTS[name]) - 1)
+                self.assertGreater(change, RULES["luminance_tolerance"])
+                changes.append(change)
                 self.fails(with_entries([glion("2027-03-01", **{name[2:]: x})]), rf"{name} {x} changes luminance by {sign}1\.[0-9]", only="changes luminance")
+        self.assertLess(min(changes), 1.25 * RULES["luminance_tolerance"])
 
     # Hue, chroma and the red-and-blue bands.
     def test_too_far_a_turn(self):
         # Rose, turned away from red's neighbours, meets no other rule on the way.
-        out, back = walk("--rose", RULES["max_offset_deg"] + 0.9)
-        self.assertTrue(RULES["max_offset_deg"] < max(abs(offset("--rose", x)) for x in out) <= RULES["max_offset_deg"] + 0.9)
+        out, back = walk("--rose", RULES["max_offset_deg"] + 0.4)
+        self.assertTrue(RULES["max_offset_deg"] < max(abs(offset("--rose", x)) for x in out) <= RULES["max_offset_deg"] + 0.4)
         self.fails(with_entries(dated((out, back), "--rose")), r"past max_offset_deg", only="past max_offset_deg")
 
     def test_a_turn_just_inside(self):
-        out, back = walk("--rose", RULES["max_offset_deg"] - 1)
-        self.assertGreater(max(abs(offset("--rose", x)) for x in out), RULES["max_offset_deg"] - 3)
+        out, back = walk("--rose", RULES["max_offset_deg"] - 0.3)
+        self.assertGreater(max(abs(offset("--rose", x)) for x in out), RULES["max_offset_deg"] - 1)
         self.passes(with_entries(dated((out, back), "--rose")))
 
     def test_too_big_a_step(self):
@@ -311,13 +356,13 @@ class Broken(unittest.TestCase):
         self.fails(with_entries(dated([far, near], "--sage")), r"2027-03-01: --sage turns", only="2027-03-01: --sage turns")
 
     def test_step_back_to_default_after_the_last_entry(self):
-        self.passes(with_entries([glion("2027-03-01", cyan=turned("--cyan", 1.5, RULES["max_step_deg"] - 0.3))]))
+        self.passes(with_entries([glion("2027-03-01", sage=turned("--sage", RULES["max_step_deg"] - 0.6, RULES["max_step_deg"] - 0.1))]))
 
     def test_step_into_a_gap(self):
         s = RULES["max_step_deg"]
-        a = turned("--cyan", 1.5, s - 0.1)
-        b = turned("--cyan", s + 0.2, offset("--cyan", a) + s - 0.1)
-        self.fails(with_entries(dated([a, b], "--cyan")), r"2027-03-03: --cyan turns", only="2027-03-03")
+        a = turned("--sage", 1.5, s - 0.1)
+        b = turned("--sage", s + 0.2, offset("--sage", a) + s - 0.1)
+        self.fails(with_entries(dated([a, b], "--sage")), r"2027-03-03: --sage turns", only="2027-03-03")
 
     def test_chroma_raised(self):
         x = palette_schedule.turn(DEFAULTS["--sage"], 0, -(RULES["max_chroma_change"] + 0.006))
@@ -330,28 +375,69 @@ class Broken(unittest.TestCase):
         self.assertFalse(any("luminance" in p or "max_offset_deg" in p for p in self.found(with_entries([glion("2027-03-01", amber=x)]))))
 
     def test_a_chroma_step(self):
-        x = palette_schedule.turn(DEFAULTS["--teal"], 0, RULES["max_chroma_step"] + 0.005)
-        self.fails(with_entries([glion("2027-03-01", teal=x)]), r"--teal's chroma moves -0\.0", only="chroma moves")
+        step = RULES["max_chroma_step"]
+        self.fails(with_entries([glion("2027-03-01", teal=with_chroma("--teal", -step - 0.003, -step - 0.0005))]),
+                   r"--teal's chroma moves -0\.01", only="chroma moves")
+        self.fails(with_entries([glion("2027-03-01", sage=with_chroma("--sage", step + 0.0005, step + 0.003))]),
+                   r"--sage's chroma moves \+0\.01", only="chroma moves")
 
     def test_a_chroma_step_just_inside(self):
-        self.passes(with_entries([glion("2027-03-01", teal=palette_schedule.turn(DEFAULTS["--teal"], 0, RULES["max_chroma_step"] - 0.003))]))
+        step = RULES["max_chroma_step"]
+        self.passes(with_entries([glion("2027-03-01", teal=with_chroma("--teal", -step + 0.0005, -step + 0.003))]))
+        self.passes(with_entries([glion("2027-03-01", sage=with_chroma("--sage", step - 0.003, step - 0.0005))]))
 
-    def test_cyan_turned_into_blue(self):
-        out, back = walk("--cyan", 13)
-        self.assertTrue(any(check_palette.hue_class(x, 0.08) == "blue" for x in out))
-        self.fails(with_entries(dated((out, back), "--cyan")), r"--cyan #[0-9a-f]{6} reads as blue", only="reads as")
+    def test_cyan_turned_into_blue_as_drawn(self):
+        # Cyan 7° towards blue reads as neither as written, but as blue where the axis's filter strengthens it.
+        x = turned("--cyan", 6.5, 7.5)
+        self.assertIsNone(check_palette.hue_class(x, check_palette.MIN_CHROMA))
+        self.fails(with_entries(dated(walk("--cyan", 7), "--cyan")), r"--cyan #[0-9a-f]{6} reads as blue where the axis's filter draws it", only="reads as")
+
+    def test_cyan_turned_into_blue_as_written(self):
+        self.fails(with_entries(dated(walk("--cyan", 13), "--cyan")), r"--cyan #[0-9a-f]{6} reads as blue", only="reads as")
 
     def test_amber_turned_into_red(self):
-        self.fails(with_entries(dated(walk("--amber", -13), "--amber")), r"--amber #[0-9a-f]{6} reads as red", only="reads as")
+        self.fails(with_entries(dated(walk("--amber", -7), "--amber")), r"--amber #[0-9a-f]{6} reads as red", only="reads as")
 
-    def test_both_chroma_floors(self):
-        # With room to lower its chroma, rose keeps its hue but drops below the painted-colour floor:
-        # it would no longer read as red where its default does.
+    def test_cyan_and_amber_just_inside(self):
+        self.passes(with_entries([glion("2027-03-01", cyan=turned("--cyan", 2.5, 3.5), amber=turned("--amber", -2.5, -1.5))]))
+
+    def test_a_colour_may_lose_red(self):
+        # With room to lower its chroma, rose may drop below the floor where it read as red: no new red or blue.
         space = copy.deepcopy(SPACE)
-        space["hue_rules"]["max_chroma_change"] = space["hue_rules"]["max_chroma_step"] = 0.1
-        x = palette_schedule.turn(DEFAULTS["--rose"], 0, 0.07)
-        self.assertEqual((check_palette.hue_class(x, 0.04), check_palette.hue_class(x, 0.08)), ("red", None))
-        self.fails(with_entries([glion("2027-03-01", rose=x)]), r"reads as neither red nor blue at chroma 0\.08", space)
+        space["hue_rules"]["max_chroma_change"] = space["hue_rules"]["max_chroma_step"] = 0.2
+        x = palette_schedule.turn(DEFAULTS["--rose"], 0, 0.11)
+        sats = check_palette.saturations(PAGE)
+        self.assertTrue(any(check_palette.hue_class(check_palette.saturated(x, t), check_palette.MIN_CHROMA) is None
+                            and check_palette.hue_class(check_palette.saturated(DEFAULTS["--rose"], t), check_palette.MIN_CHROMA) == "red" for t in sats))
+        self.assertEqual(check_palette.problems(with_entries([glion("2027-03-01", rose=x)]), space), [])
+
+    def test_a_colour_may_leave_red(self):
+        # Rose turned towards violet leaves the red band: no new red or blue, so it passes.
+        out, back = walk("--rose", -20)
+        self.assertTrue(any(check_palette.band(check_palette.oklch(x)[2]) is None for x in out))
+        self.passes(with_entries(dated((out, back), "--rose")))
+
+    def test_the_default_is_judged_as_drawn_too(self):
+        # Amber 7° towards red reads as red only where the filter strengthens it; so does amber 7.5°.
+        # Against a default that already reads so there, it gains nothing.
+        sats = check_palette.saturations(PAGE)
+        d, x = palette_schedule.turn(DEFAULTS["--amber"], -7), palette_schedule.turn(DEFAULTS["--amber"], -7.5)
+        self.assertIsNone(check_palette.hue_class(d, check_palette.MIN_CHROMA))
+        self.assertIsNotNone(check_palette.new_red_or_blue(d, DEFAULTS["--amber"], sats))
+        self.assertIsNone(check_palette.new_red_or_blue(x, d, sats))
+
+    def test_the_chroma_a_reading_needs(self):
+        blueish = lambda c: palette_schedule._hex(palette_schedule._from_oklch(0.55, c, 250))
+        grey = "#777777"
+        self.assertIsNotNone(check_palette.new_red_or_blue(blueish(check_palette.MIN_CHROMA + 0.01), grey, [1.0]))
+        self.assertIsNone(check_palette.new_red_or_blue(blueish(check_palette.MIN_CHROMA - 0.01), grey, [1.0]))
+
+    def test_the_filter_is_the_pages(self):
+        sats = check_palette.saturations(PAGE)
+        self.assertIn(1.0, sats)
+        self.assertAlmostEqual(min(sats), 0.12)
+        self.assertAlmostEqual(max(sats), 1.67)
+        self.fails(PAGE.replace(".sat{filter:saturate(calc(.12 + var(--t)*1.55))}", ".sat{}"), r"has no \.sat rule")
 
     def test_rust_kept_from_ochre(self):
         gap = next(p["min_deg"] for p in SPACE["keep_apart"] if (p["a"], p["b"]) == ("--rust", "--ochre"))
@@ -377,10 +463,19 @@ class Broken(unittest.TestCase):
         self.fails(PAGE, r"keep_apart names --teal and --nowhere", space)
 
     def test_the_colour_checks_bands(self):
+        b = check_palette.band
+        self.assertEqual([b(39.99), b(40), b(344.99), b(345), b(0)], ["red", None, None, "red", "red"])
+        self.assertEqual([b(219.99), b(220), b(279.99), b(280)], [None, "blue", "blue", None])
         self.assertEqual(check_palette.hue_class(DEFAULTS["--rose"], 0.08), "red")
         self.assertEqual(check_palette.hue_class(DEFAULTS["--cyan"], 0.08), None)
-        self.assertEqual(check_palette.hue_class("#2e3f9a", 0.08), "blue")
-        self.assertEqual(check_palette.hue_class("#2e3f9a", 0.5), None)
+
+    def test_the_bands_are_the_colour_checks(self):
+        src = (check_palette.ROOT / "tools" / "check_colours.cjs").read_text(encoding="utf-8")
+        m = re.search(r"if \(H >= (\d+) \|\| H < (\d+)\) return \"red\";\s*if \(H >= (\d+) && H < (\d+)\) return \"blue\";", src)
+        self.assertIsNotNone(m)
+        self.assertEqual([int(x) for x in m.groups()], [check_palette.RED_FROM, check_palette.RED_TO, check_palette.BLUE_FROM, check_palette.BLUE_TO])
+        floors = {float(x) for x in re.findall(r"\bhue\([^,()]+,\s*(0\.\d+)\)", src)}
+        self.assertEqual(min(floors), check_palette.MIN_CHROMA)
 
     # Defaults and repeats.
     def test_default_must_be_default_axis(self):
@@ -394,6 +489,10 @@ class Broken(unittest.TestCase):
         a = glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))
         c = copy.deepcopy(a); c["date"] = (datetime.date(2027, 3, 1) + datetime.timedelta(days=SPACE["repeats"]["window_days"])).isoformat()
         self.fails(with_entries([a, c]), r"repeats the palette of 2027-03-01")
+
+    def test_a_repeat_of_a_day_with_no_entry(self):
+        # The day before has no entry, so it showed the default palette; a Glion entry may not repeat it.
+        self.fails(with_entries([glion("2027-03-02")]), r"repeats the palette of 2027-03-01 \(the default, shown on a day with no entry\)")
 
     def test_a_repeat_after_the_window(self):
         a = glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))
@@ -414,6 +513,9 @@ class Broken(unittest.TestCase):
     def test_an_rgb_copy(self):
         self.fails(PAGE.replace("</body>", '<i style="background:rgb(13, 138, 112)"></i></body>'), r"--teal's default #0d8a70 is written as rgb\(\)")
 
+    def test_an_rgba_copy(self):
+        self.fails(PAGE.replace("</body>", '<i style="background:rgba(13,138,112,.5)"></i></body>'), r"--teal's default #0d8a70 is written as rgb\(\)")
+
     def test_a_dark_mode_redefinition(self):
         m = re.search(r"@media \(prefers-color-scheme:\s*dark\)\s*\{\s*:root\{", PAGE)
         self.assertIsNotNone(m)
@@ -421,6 +523,51 @@ class Broken(unittest.TestCase):
 
     def test_a_redefinition_in_a_rule(self):
         self.fails(PAGE.replace("</style>", ".vcard{--cyan:#1b7f8d}</style>", 1), r"--cyan is declared 2 times")
+
+    def test_the_schedule_after_the_reader(self):
+        s = span(); r0, r1 = reader_span()
+        page = PAGE[:s[0]] + PAGE[s[3]:]
+        r0, r1 = reader_span(page)
+        self.fails(page[:r1] + element() + page[r1:], r"doesn't end before the palette reader begins")
+
+    def test_the_reader_at_the_end_of_the_body(self):
+        r0, r1 = reader_span()
+        reader = PAGE[r0:r1]
+        self.fails((PAGE[:r0] + PAGE[r1:]).replace("</body>", reader + "</body>"), r"the palette reader isn't in the page's head")
+
+    def test_no_reader(self):
+        r0, r1 = reader_span()
+        self.fails(PAGE[:r0] + "<!-- " + PAGE[r0:r1].replace("<script>", "").replace("</script>", "").replace("--", "- -") + " -->" + PAGE[r1:],
+                   r"has 0 scripts holding `var drifting=`")
+
+    def test_the_schedule_in_a_template(self):
+        s = span()
+        self.fails(PAGE[:s[0]] + "<template>" + element() + "</template>" + PAGE[s[3]:], r"inside a <template> or <noscript>")
+
+    def test_a_schedule_a_browser_reads_on_past(self):
+        self.fails(with_text('{"space": "palette/space.json", "entries": []}</scriptx>'), r"a browser doesn't end it at")
+
+    def test_a_comment_form_read_differently(self):
+        self.fails(PAGE.replace("<head>", "<head><![CDATA[ x ]]>", 1), r"comment form browsers and Python's parser read differently")
+
+    def test_a_style_with_the_id(self):
+        self.fails(PAGE.replace('<script type="application/json" id="palette-schedule">', '<style type="application/json" id="palette-schedule">', 1)
+                   .replace('"chosen_by": "default"}\n]}\n</script>', '"chosen_by": "default"}\n]}\n</style>', 1), r'must be a <script type="application/json">')
+
+    def test_a_repeated_id_attribute(self):
+        # A browser keeps an attribute's first value.
+        tag = '<script type="application/json" id="palette-schedule">'
+        self.passes(PAGE.replace(tag, '<script type="application/json" id="palette-schedule" id="other">', 1))
+        self.fails(PAGE.replace(tag, '<script type="application/json" id="other" id="palette-schedule">', 1), r"has 0 elements with the id palette-schedule")
+
+    def test_two_readers(self):
+        r0, r1 = reader_span()
+        self.fails(PAGE[:r1] + PAGE[r0:r1] + PAGE[r1:], r"has 2 scripts holding `var drifting=`")
+
+    def test_the_readers_own_rules(self):
+        # The band must be the reader's own, not a string elsewhere in the page.
+        page = PAGE.replace(', band=[44,56];', ';', 1).replace("</body>", "<!-- band=[44,56] --></body>")
+        self.fails(page, r"doesn't limit the axis rest")
 
     def test_the_reader_sets_other_names(self):
         self.fails(PAGE.replace('var drifting=["--amber",', 'var drifting=["--ink","--amber",'), r"the page's reader sets")
@@ -430,6 +577,38 @@ class Broken(unittest.TestCase):
 
     def test_the_reader_reads_another_element(self):
         self.fails(PAGE.replace('getElementById("palette-schedule")', 'getElementById("other")'), r"doesn't read the schedule by its id")
+
+
+class Base(unittest.TestCase):
+    TODAY = datetime.date(2027, 3, 5)
+
+    def test_a_base_without_a_schedule(self):
+        s = span()
+        base = PAGE[:s[0]] + PAGE[s[3]:]
+        self.assertEqual(check_palette.base_problems(with_entries([default("2027-03-05"), default("2027-03-06")]), base, self.TODAY, SPACE), [])
+        found = check_palette.base_problems(with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))]), base, self.TODAY, SPACE)
+        self.assertTrue(any("today's entry would be added" in f for f in found), found)
+
+    def test_a_base_with_todays_palette(self):
+        base = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))])
+        self.assertEqual(check_palette.base_problems(base, base, self.TODAY, SPACE), [])
+        found = check_palette.base_problems(with_entries([default("2027-03-05")]), base, self.TODAY, SPACE)
+        self.assertTrue(any("today's entry would be changed" in f for f in found), found)
+        # Tomorrow is free to change.
+        self.assertEqual(check_palette.base_problems(with_entries([base_e for base_e in json.loads(base[span(base)[1]:span(base)[2]])["entries"]] + [default("2027-03-06")]), base, self.TODAY, SPACE), [])
+
+    def test_an_unreadable_base(self):
+        found = check_palette.base_problems(PAGE, with_text("{not json"), self.TODAY, SPACE)
+        self.assertTrue(any("can't be read" in f for f in found), found)
+
+    def test_main_with_a_base(self):
+        with tempfile.TemporaryDirectory() as d:
+            page, base = Path(d) / "page.html", Path(d) / "base.html"
+            base.write_text(with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))]), encoding="utf-8")
+            page.write_text(with_entries([default("2027-03-05")]), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(check_palette.main(["x", str(page), str(check_palette.SPACE), "--base", str(base), "--today", "2027-03-05"]), 1)
+                self.assertEqual(check_palette.main(["x", str(page), str(check_palette.SPACE), "--base", str(base), "--today", "2027-03-04"]), 0)
 
 
 class Writer(unittest.TestCase):
@@ -461,25 +640,42 @@ class Writer(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = self.page_at(d, [t])
             for new, word in (([default("2027-03-05")], "changed"), ([], "dropped")):
-                with self.assertRaisesRegex(SystemExit, f"today's entry \\(2027-03-05\\) would be {word}"):
+                with self.assertRaisesRegex(SystemExit, f"today's entry would be {word}, changing a palette visitors have seen"):
                     palette_schedule.write(new, page_path=p, today=self.TODAY)
 
-    def test_todays_entry_cant_be_added(self):
+    def test_todays_entry_added(self):
         with tempfile.TemporaryDirectory() as d:
             p = self.page_at(d, [])
-            with self.assertRaisesRegex(SystemExit, r"would be added; visitors are seeing the default"):
-                palette_schedule.write([default("2027-03-05")], page_path=p, today=self.TODAY)
+            with self.assertRaisesRegex(SystemExit, r"today's entry would be added, changing a palette visitors have seen"):
+                palette_schedule.write([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))], page_path=p, today=self.TODAY)
+            # The default palette for today changes nothing visitors see.
+            self.assertEqual(palette_schedule.write([default("2027-03-05")], page_path=p, today=self.TODAY), 1)
 
-    def test_a_past_entry_can_be_dropped_not_changed_or_added(self):
-        past = default("2027-03-01")
+    def test_past_entries(self):
+        past = glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))
         with tempfile.TemporaryDirectory() as d:
-            p = self.page_at(d, [past])
+            p = self.page_at(d, [past, default("2027-03-02")])
+            with self.assertRaisesRegex(SystemExit, r"the entry for 2027-03-01 would be dropped"):
+                palette_schedule.write([default("2027-03-02")], page_path=p, today=self.TODAY)
             with self.assertRaisesRegex(SystemExit, r"the entry for 2027-03-01 would be changed"):
-                palette_schedule.write([glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))], page_path=p, today=self.TODAY)
-            with self.assertRaisesRegex(SystemExit, r"the entry for 2027-03-02 would be added"):
-                palette_schedule.write([past, default("2027-03-02")], page_path=p, today=self.TODAY)
-            self.assertEqual(palette_schedule.write([default("2027-03-06")], page_path=p, today=self.TODAY), 1)
-            self.assertEqual([e["date"] for e in self.entries_of(p)], ["2027-03-06"])
+                palette_schedule.write([glion("2027-03-01", teal=turned("--teal", 2.7, 3.5)), default("2027-03-02")], page_path=p, today=self.TODAY)
+            with self.assertRaisesRegex(SystemExit, r"the entry for 2027-03-03 would be added"):
+                palette_schedule.write([past, default("2027-03-02"), glion("2027-03-03", sage=turned("--sage", 1.5, 2.6))], page_path=p, today=self.TODAY)
+            # A past default entry may go: that day showed the default either way.
+            self.assertEqual(palette_schedule.write([past, default("2027-03-06")], page_path=p, today=self.TODAY), 2)
+
+    def test_a_drop_that_would_hide_a_repeat(self):
+        x = glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))
+        again = copy.deepcopy(x); again["date"] = "2027-03-07"
+        with tempfile.TemporaryDirectory() as d:
+            p = self.page_at(d, [x] + [default(f"2027-03-0{i}") for i in (2, 3, 4, 5)])
+            with self.assertRaises(SystemExit):
+                palette_schedule.write([default(f"2027-03-0{i}") for i in (5, 6)] + [again], page_path=p, today=self.TODAY)
+
+    def test_default_overwrites_its_days(self):
+        g = glion("2027-03-07", teal=turned("--teal", 1.5, 2.6))
+        entries = palette_schedule.with_defaults([g], "2027-03-06", 3, SPACE)
+        self.assertEqual(entries[1], default("2027-03-07"))
 
     def test_default_adds_and_keeps_the_rest(self):
         kept = glion("2027-03-09", teal=turned("--teal", 1.5, 2.6))
@@ -499,6 +695,30 @@ class Writer(unittest.TestCase):
     def test_turn_keeps_chroma_where_the_gamut_allows(self):
         x = palette_schedule.turn(DEFAULTS["--teal"], 2)
         self.assertLess(abs(check_palette.oklch(x)[1] - check_palette.oklch(DEFAULTS["--teal"])[1]), 0.003)
+
+    def test_turn_gives_up_only_the_chroma_the_gamut_needs(self):
+        # Where sRGB ends, turn() lowers chroma no more than a fine search says it must (plus its slack).
+        for name, deg in (("--amber", 27), ("--teal", 18)):
+            L0, C0, H0 = check_palette.oklch(DEFAULTS[name]); y0 = check_palette.luminance(DEFAULTS[name]); H = (H0 + deg) % 360
+            C = C0
+            while C > 0:
+                lo, hi = 0.0, 1.0
+                for _ in range(60):
+                    mid = (lo + hi) / 2
+                    lo, hi = (mid, hi) if palette_schedule._y(palette_schedule._from_oklch(mid, C, H, clip=False)) < y0 else (lo, mid)
+                if palette_schedule._from_oklch(hi, C, H) is not None:
+                    break
+                C -= 0.0005
+            got = check_palette.oklch(palette_schedule.turn(DEFAULTS[name], deg))[1]
+            self.assertGreater(got, C - palette_schedule.CHROMA_SLACK - 0.0025, name)
+
+    def test_turn_lands_near_the_hue_it_aims_at(self):
+        for name, d in DEFAULTS.items():
+            H0 = check_palette.oklch(d)[2]
+            for deg in (-20, -7.5, 4, 12.5, 25):
+                x = palette_schedule.turn(d, deg)
+                self.assertLess(check_palette.hue_gap(check_palette.oklch(x)[2], (H0 + deg) % 360), 1.2, (name, deg))
+                self.assertLess(abs(check_palette.luminance(x) / check_palette.luminance(d) - 1), palette_schedule.LUMINANCE_SLACK + 0.0005)
 
     def test_turn_refuses_no_chroma(self):
         with self.assertRaises(ValueError):

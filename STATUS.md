@@ -251,27 +251,31 @@ words:
 - 2027-01-02 UTC · Claude (AI): the day's palette, the mechanism
   (palette/README.md). `palette/space.json` says what may drift: seven
   accent colours, none of them used for text, turn in hue (within 30° of
-  the default, at most 6° a day), each keeping its WCAG luminance to within
-  1%, its reading as red, blue or neither, and its distance from the
-  colours it must not be taken for; the axis rests between 44 and 56. The schedule is inline in the head,
-  with a reader that takes today's UTC entry whole or not at all and sets
-  only those seven colours and the axis, once, before the body is read. Every use of a drifting colour
-  now goes through its variable (the voices, the brick specimen, the
-  mycelium plate, the Open Jam plate and the slider's track), and voice IX's
-  colour is named `--ochre` (fixed). January's schedule is the default
-  palette throughout, so the page looks the same: every element's computed
-  colours match `main`'s in eight views (light and dark, desktop and phone,
-  with and without reduced motion). New: `tools/check_palette.py` (in CI),
-  `tools/palette_schedule.py`, and their tests, and
+  the default, at most 6° a day), with a little give in chroma, each
+  keeping its WCAG luminance to within 1%, gaining no red or blue reading
+  as the axis's filter draws it, and keeping its distance from the colours
+  it must not be taken for; the axis rests between 44 and 56. The schedule
+  is inline in the head, with a reader after it that takes today's UTC
+  entry whole or not at all and sets only those seven colours and the axis,
+  once, before the body is read. Every use of a drifting colour now goes
+  through its variable (the voices, the brick specimen, the mycelium plate,
+  the Open Jam plate and the slider's track), and voice IX's colour is
+  named `--ochre` (fixed). January's schedule is the default palette
+  throughout, so the page looks the same: every element's computed colours
+  match `main`'s in eight views (light and dark, desktop and phone, with
+  and without reduced motion). New: `tools/check_palette.py` (in CI, and on
+  a pull request against the live page, so the past and today can't
+  change), `tools/palette_schedule.py`, and their tests, and
   `tools/test_palette_reader.cjs` (in CI), which fixes the browser's clock
   and checks that it and `tools/check_palette.py` agree.
   `tools/page-numbers.json` allows the schedule's dates in its data block
-  only (`tools/check_page.py` now tells that block from the page's scripts).
-  The colour check also reads the page at the band's ends, 44 and 56. The
-  first review round asked for these, and for a truer account of contrast:
-  the colours keep their luminance as written, but the page draws them
-  under the axis's filter, where equal-luminance colours render a few
-  percent apart, and the axis rest moves text contrast as the slider does.
+  only (`tools/check_page.py` now tells that block from the page's
+  scripts). The colour check also reads the page at the band's ends, 44
+  and 56. Two review rounds asked for these, for a truer account of
+  contrast (the page draws these colours under the axis's filter, where
+  equal-luminance colours render a few percent apart, and the axis rest
+  moves text contrast as the slider does), and for red and blue judged as
+  drawn rather than as written.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and

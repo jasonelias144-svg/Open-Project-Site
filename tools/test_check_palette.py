@@ -125,6 +125,11 @@ def chroma_walk(name, sign, peak):
     return dated((out, [near(v) for v in (0.022, 0.014, 0.006)]), name)
 
 
+SAT = ".sat{filter:saturate(calc(.12 + var(--t)*1.55))}"
+TL = ".tl-bar.sat{filter:saturate(min(1, calc(.12 + var(--t)*1.55)))}"
+SLIDER = re.search(r'<input[^>]*id="axisSlider"[^>]*>', PAGE).group(0)
+
+
 def reader_span(page=PAGE):
     """Where the page's reader script starts and ends."""
     i = page.index("var drifting=")
@@ -339,6 +344,11 @@ class Broken(unittest.TestCase):
                 changes.append(change)
                 self.passes(with_entries([glion("2027-03-01", **{name[2:]: x})]))
         self.assertGreater(max(changes), 0.8 * RULES["luminance_tolerance"])
+        # And within 0.02% of it.
+        for name, x in (("--rust", "#b06633"), ("--rust", "#b46229")):
+            change = abs(check_palette.luminance(x) / check_palette.luminance(DEFAULTS[name]) - 1)
+            self.assertTrue(0.98 * RULES["luminance_tolerance"] < change < RULES["luminance_tolerance"], change)
+            self.passes(with_entries([glion("2027-03-01", **{name[2:]: x})]))
 
     def test_luminance_just_outside(self):
         changes = []
@@ -370,8 +380,8 @@ class Broken(unittest.TestCase):
         self.fails(with_entries(dated((out, back), "--rose")), r"past max_offset_deg", only="past max_offset_deg")
 
     def test_a_turn_just_inside(self):
-        out, back = walk("--rose", RULES["max_offset_deg"] - 0.3)
-        self.assertGreater(max(abs(offset("--rose", x)) for x in out), RULES["max_offset_deg"] - 1)
+        out, back = walk("--rose", RULES["max_offset_deg"] - 0.05)
+        self.assertGreater(max(abs(offset("--rose", x)) for x in out), RULES["max_offset_deg"] - 0.1)
         self.passes(with_entries(dated((out, back), "--rose")))
 
     def test_too_big_a_step(self):
@@ -388,6 +398,10 @@ class Broken(unittest.TestCase):
         x = turned("--sage", RULES["max_step_deg"] - 0.6, RULES["max_step_deg"] - 0.1)
         self.assertGreater(offset("--sage", x), RULES["max_step_deg"] - 0.3)
         self.passes(with_entries([glion("2027-03-01", sage=x)]))
+        # Rust lands closer: within 0.05°.
+        y = turned("--rust", RULES["max_step_deg"] - 0.2, RULES["max_step_deg"])
+        self.assertGreater(offset("--rust", y), RULES["max_step_deg"] - 0.06)
+        self.passes(with_entries([glion("2027-03-01", rust=y)]))
 
     def test_the_step_into_the_first_entry(self):
         # Too far a first day, then a day back within a step: only the step into the first entry fails.
@@ -503,21 +517,50 @@ class Broken(unittest.TestCase):
         self.assertIn(1.0, sats)
         self.assertAlmostEqual(min(sats), 0.12)
         self.assertAlmostEqual(max(sats), 1.67)
-        self.fails(PAGE.replace(".sat{filter:saturate(calc(.12 + var(--t)*1.55))}", ".sat{}"), r"has no \.sat rule")
-        other = PAGE.replace(".sat{filter:saturate(calc(.12 + var(--t)*1.55))}", ".sat{filter:saturate(calc(.2 + var(--t)*1.2))}")
+        self.fails(PAGE.replace(SAT, ".sat{}"), r"can't be read as a browser applies them")
+        other = PAGE.replace(SAT, SAT.replace(".12 + var(--t)*1.55", ".2 + var(--t)*1.2")).replace(TL, TL.replace(".12 + var(--t)*1.55", ".2 + var(--t)*1.2"))
         self.assertAlmostEqual(min(check_palette.saturations(other)), 0.2)
         self.assertAlmostEqual(max(check_palette.saturations(other)), 1.4)
+        # The role bars' rule must be the same filter, capped.
+        self.assertIsNone(check_palette.saturations(PAGE.replace(SAT, SAT.replace("*1.55", "*1.2"))))
+
+    def test_no_other_filter(self):
+        # Any other filter, wherever the CSS holds it, would draw the colours differently from the check's model.
+        dark = "@media (prefers-color-scheme: dark){ .sat{ filter: saturate(calc(.12 + var(--t) * 1.9)) } }"
+        for page in (PAGE.replace("</style>", dark + "</style>", 1),
+                     PAGE.replace(SAT, "/* .sat{filter:saturate(calc(.12 + var(--t)*1.2))} */" + SAT),
+                     PAGE.replace("</style>", ".vcard{f\\69lter:saturate(2)}</style>", 1),
+                     PAGE.replace("</style>", ".vcard{-webkit-filter:saturate(2)}</style>", 1),
+                     PAGE.replace('<article class="vcard" style="--vc:var(--cyan)">', '<article class="vcard" style="--vc:var(--cyan);filter:saturate(2)">', 1)):
+            self.assertIsNone(check_palette.saturations(page))
+            self.fails(page, r"can't be read as a browser applies them")
 
     def test_every_slider_position_is_judged(self):
         # One saturate() for each of the slider's 101 positions, and unfiltered.
         sats = check_palette.saturations(PAGE)
         self.assertEqual(len(sats), 102)
         self.assertEqual(sats, sorted({1.0} | {0.12 + 1.55 * v / 100 for v in range(101)}))
-        slider = check_palette.SLIDER.search(PAGE).group(0)
+        slider = SLIDER
         narrower = PAGE.replace(slider, slider.replace('max="100"', 'max="80"'))
         self.assertAlmostEqual(max(check_palette.saturations(narrower)), 0.12 + 1.55 * 0.8)
-        self.fails(PAGE.replace(slider, slider.replace('step="1"', 'step="any"')), r"no #axisSlider with min, max and step")
-        self.fails(PAGE.replace('id="axisSlider"', 'id="axisSlider2"'), r"no #axisSlider with min, max and step")
+        higher = PAGE.replace(slider, slider.replace('min="0"', 'min="10"'))
+        self.assertAlmostEqual(min(check_palette.saturations(higher)), 0.12 + 1.55 * 0.1)
+        self.assertEqual(len(check_palette.saturations(higher)), 92)
+        for broken in (slider.replace('step="1"', 'step="any"'), slider.replace('step="1"', 'step="0"'),
+                       slider.replace('min="0"', 'min="0.5"'), slider.replace(' max="100"', "")):
+            self.fails(PAGE.replace(slider, broken), r"can't be read as a browser applies them")
+        self.fails(PAGE.replace('id="axisSlider"', 'id="axisSlider2"'), r"can't be read as a browser applies them")
+        self.fails(PAGE.replace(slider, slider + slider.replace("axisSlider", "axisSlider", 1)), r"can't be read as a browser applies them")
+        self.fails(PAGE.replace(slider, "<template>" + slider + "</template>"), r"can't be read as a browser applies them")
+
+    def test_the_slider_as_a_browser_reads_it(self):
+        # Each attribute's first value counts, as in a browser; a comment or data- attribute changes nothing.
+        slider = SLIDER
+        for page in (PAGE.replace(slider, slider.replace('max="100"', 'max="100" max="60"')),
+                     PAGE.replace(slider, slider.replace('max="100"', 'max="100" data-max="60"')),
+                     PAGE.replace(slider, '<!-- was: <input type="range" id="axisSlider" min="40" max="60" step="1"> -->' + slider)):
+            self.assertEqual(check_palette.saturations(page), check_palette.saturations(PAGE))
+            self.fails(with_entries([glion("2027-03-01", cyan="#147f91")], page), r"--cyan #147f91 reads as blue")
 
     def test_colours_between_the_old_samples(self):
         # Round 3's cases: each reads as red or blue at a slider position the check once skipped.
@@ -626,6 +669,18 @@ class Broken(unittest.TestCase):
         self.assertIsNotNone(m)
         self.fails(PAGE[:m.end()] + "--teal:#3fb89c;" + PAGE[m.end():], r"--teal is declared 2 times")
 
+    def test_a_declaration_the_reader_cant_override(self):
+        self.fails(PAGE.replace("--cyan:#1b7f8c", "--cyan:#1b7f8c !important", 1), r"--cyan is declared !important")
+        self.fails(PAGE.replace("</style>", "@property --cyan{syntax:'<color>';inherits:false;initial-value:#1b7f8d}</style>", 1),
+                   r"--cyan is registered with @property")
+        self.fails(PAGE.replace("</style>", "body{--\\63 yan:#1b7f8d}</style>", 1), r"--cyan is declared with a CSS escape in its name")
+
+    def test_the_axis_default_is_the_pages(self):
+        space = copy.deepcopy(SPACE); space["axis_rest"]["default"] = 56
+        self.fails(PAGE, r"the space's axis_rest default \(56\) isn't where the page rests without an entry", space)
+        self.fails(PAGE.replace("--t:.5;", "--t:.56;", 1), r"axis_rest default \(50\) isn't where the page rests without an entry \(its :root --t, 56")
+        self.fails(PAGE.replace('getAttribute("data-axis-rest")||50)', 'getAttribute("data-axis-rest")||56)', 1), r"the axis script's fallback, 56")
+
     def test_a_redefinition_in_a_rule(self):
         self.fails(PAGE.replace("</style>", ".vcard{--cyan:#1b7f8d}</style>", 1), r"--cyan is declared 2 times")
 
@@ -692,7 +747,7 @@ class Broken(unittest.TestCase):
     def test_a_self_closing_raw_text_tag_before_the_reader(self):
         # Python's parser closes <style/> at once; a browser reads on to </style>, past the reader.
         s = span()
-        for tag in ("<style/>", "<title/>", "<noframes/>", "<textarea/>"):
+        for tag in ("<style/>", "<title/>", "<noframes/>", "<textarea/>", "<xmp/>", "<iframe/>", "<noembed/>", "<noscript/>", "<plaintext/>"):
             self.fails(PAGE.replace("<head>", "<head>" + tag, 1), rf"a self-closing <{tag[1:-2]}/> before the palette reader ends")
         self.fails(PAGE[:s[0]] + "<script/>" + PAGE[s[0]:], r"a self-closing <script/> before the palette reader ends")
         # After the reader, it can't stop the reader running.
@@ -713,13 +768,22 @@ class Broken(unittest.TestCase):
             self.fails(PAGE[:r0] + f"<{wrap}>" + PAGE[r0:r1] + f"</{wrap}>" + PAGE[r1:], r"the palette reader isn't in the page's head")
 
     def test_the_schedules_type_as_the_reader_reads_it(self):
-        # The reader compares el.type, which a browser lowers; the check holds it to the reader's own spelling.
+        # The reader compares el.type, which keeps the attribute's spelling, so both refuse every other one.
         self.fails(PAGE.replace('<script type="application/json" id="palette-schedule">', '<script type="Application/JSON" id="palette-schedule">', 1),
                    r'must be a <script type="application/json">')
 
     def test_the_reader_has_another_band_end(self):
         self.fails(PAGE.replace("band=[44,56]", "band=[44,57]"), r"doesn't limit the axis rest")
         self.fails(PAGE.replace("band=[44,56]", "band=[43,56]"), r"doesn't limit the axis rest")
+
+    def test_the_schedules_end_tag_as_a_browser_reads_it(self):
+        # ASCII letters in any case end it, as in the parser and a browser; other letters don't.
+        page = with_entries([glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))])
+        s = span(page)
+        upper = page[:s[2]] + "</SCRIPT>" + page[s[2] + len("</script>"):]
+        self.assertEqual(check_palette.problems(upper, SPACE), [])
+        for odd in ("</ſcript>", "</scrİpt>"):
+            self.fails(page[:s[2]] + odd + page[s[2]:], r"isn't JSON")
 
     def test_a_letter_that_lengthens_when_lowered(self):
         # "İ".lower() is two code points; the schedule must still be found where it is.
@@ -748,6 +812,27 @@ class Base(unittest.TestCase):
         self.assertTrue(any("today's entry would be changed" in f for f in found), found)
         # Tomorrow is free to change.
         self.assertEqual(check_palette.base_problems(with_entries([base_e for base_e in json.loads(base[span(base)[1]:span(base)[2]])["entries"]] + [default("2027-03-06")]), base, self.TODAY, SPACE), [])
+
+    def test_a_change_to_the_default(self):
+        # Neither page has an entry today, but the live page's default isn't the new one: today's palette changes.
+        s = span()
+        base = (PAGE[:s[0]] + PAGE[s[3]:]).replace("--amber:#9c4f16", "--amber:#9a510d", 1)
+        found = check_palette.base_problems(with_entries([]), base, self.TODAY, SPACE)
+        self.assertTrue(any("today's palette would be changed by a change to the default palette" in f for f in found), found)
+        # A default entry for today is that day's palette as the new page draws it: the old default is still gone.
+        found = check_palette.base_problems(with_entries([default("2027-03-05")]), base, self.TODAY, SPACE)
+        self.assertTrue(any("today's entry would be added" in f for f in found), found)
+        self.assertEqual(check_palette.base_problems(with_entries([]), PAGE[:s[0]] + PAGE[s[3]:], self.TODAY, SPACE), [])
+        # So is a change to where the axis rests without an entry.
+        resting = (PAGE[:s[0]] + PAGE[s[3]:]).replace("--t:.5;", "--t:.56;", 1)
+        found = check_palette.base_problems(with_entries([]), resting, self.TODAY, SPACE)
+        self.assertTrue(any("today's palette would be changed by a change to the default palette" in f for f in found), found)
+
+    def test_only_the_axis_rest_changes(self):
+        base = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6)) | {"axis_rest": 52}])
+        moved = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6)) | {"axis_rest": 50}])
+        found = check_palette.base_problems(moved, base, self.TODAY, SPACE)
+        self.assertTrue(any("today's entry would be changed" in f for f in found), found)
 
     def test_an_unreadable_base(self):
         for base in (with_text("{not json"), with_text('{"space": "palette/space.json", "entries": {}}'),
@@ -851,6 +936,20 @@ class Writer(unittest.TestCase):
             p = self.page_at(d, [glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))])
             with redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "today's entry would be changed"):
                 palette_schedule.main(["x", "default", "2027-03-05", "1"], page_path=p, today=self.TODAY)
+
+    def test_the_set_command(self):
+        kept = glion("2027-03-05", teal=turned("--teal", 1.5, 2.6)) | {"axis_rest": 52}
+        with tempfile.TemporaryDirectory() as d:
+            p = self.page_at(d, [kept])
+            f = Path(d) / "entries.json"
+            f.write_text(json.dumps([kept, default("2027-03-06")]), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(palette_schedule.main(["x", "set", str(f)], page_path=p, today=self.TODAY), 0)
+            self.assertEqual(self.entries_of(p), [kept, default("2027-03-06")])
+            # Today's entry with only its axis rest moved is a change visitors would see.
+            f.write_text(json.dumps([kept | {"axis_rest": 50}]), encoding="utf-8")
+            with redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "today's entry would be changed"):
+                palette_schedule.main(["x", "set", str(f)], page_path=p, today=self.TODAY)
 
     def test_default_needs_a_day(self):
         for days in (0, -3):

@@ -40,8 +40,7 @@ rules on every day. What it checks:
   - its OKLCH hue is within max_offset_deg of its default's;
   - its OKLCH chroma is within max_chroma_change of its default's;
   - **no new red or blue:** as the page draws it, under the axis's
-    saturate() filter (read from the page's `.sat` rule) at every position of
-    the slider (read from #axisSlider's min, max and step), and unfiltered,
+    saturate() filter at every position of the slider, and unfiltered,
     it never reads as red or as blue where its default's hue doesn't, both
     as Chromium draws it, in eight bits, and as the rendered colour check
     computes it, unrounded. Red and blue are the rendered colour check's bands
@@ -66,22 +65,34 @@ rules on every day. What it checks:
   declares each drifting colour only there (so no later rule, dark mode
   included, gives it another value), and writes its value only there: not
   as hex in any case, nor as rgb() or rgba(). So a palette reaches every use
-  of the colour. The reader reads the schedule by its id, sets exactly the
-  space's drifting colours (`var drifting=[...]`) and accepts an axis rest
-  only within the space's band (`band=[min,max]`).
+  of the colour. No drifting colour is declared !important, registered with
+  @property, or declared under a name written with a CSS escape. The space's
+  axis default is where the page rests without an entry (its :root --t and
+  the axis script's fallback). The reader reads the schedule by its id, sets
+  exactly the space's drifting colours (`var drifting=[...]`) and accepts an
+  axis rest only within the space's band (`band=[min,max]`).
+- **The filter and the slider are the page's.** They are read as the page is
+  parsed: its CSS (stylesheets and style attributes, escapes read) holds
+  exactly two filter declarations, the `.sat` rule
+  `saturate(calc(A + var(--t)*B))` and the role bars' capped
+  `saturate(min(1, calc(A + var(--t)*B)))` with the same A and B, and the
+  page exactly one #axisSlider, an <input> with whole-number min, max and
+  step, each attribute's first value counting, as in a browser.
 - **What visitors have seen stays** (with --base; in CI on a pull request,
   against main's page, the one live, and on a push to main, against the page
   live until the push): on every UTC date
   up to and including today, the palette the new schedule shows is the one
-  the base showed, a day with no entry showing the default.
+  the base showed, a day with no entry showing its own page's default (so a
+  change to the default palette is seen today even with no entry).
 
 What it can't see: how the palette looks. The rendered colour check
 (tools/check_colours.cjs) reads the page as a browser draws it, with opacity
 and what lies beneath; this check reads numbers, and of the drawing it models
 only the saturate() filter. Luminance is checked on each colour as written:
 the filter and some opacities change rendered luminance by a few percent near
-the midpoint, and at the axis's ends by up to about a tenth for most colours
-and nearly a fifth for --teal at its widest turn (palette/README.md). None of these colours is a text colour. Other ways of
+the midpoint (under 5%), and at the axis's ends by up to about a fifth (22% at
+most, for --teal), as much from the chroma the space allows as from the turn
+(palette/README.md). None of these colours is a text colour. Other ways of
 writing a colour (hsl(), a named colour, a colour a script builds) are left
 to review.
 
@@ -90,6 +101,7 @@ to review.
 It exits 1 and lists each problem. tools/test_check_palette.py runs it on
 the page and on schedules broken on purpose, one rule at a time.
 """
+import copy
 import datetime
 import json
 import math
@@ -114,8 +126,23 @@ BLUE_FROM, BLUE_TO = 220, 280
 MIN_CHROMA = 0.04
 # The axis's filter on the colours it draws (index.html, .sat): saturate(A + t * B), t from 0 to 1.
 SAT_RULE = re.compile(r"\.sat\{filter:saturate\(calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\}")
+# The role bars' form of it, capped at 1 (the same A and B).
+TL_RULE = re.compile(r"\.tl-bar\.sat\{filter:saturate\(min\(1,\s*calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\)\}")
+# Any CSS filter declaration, in a stylesheet or a style attribute.
+FILTER_DECL = re.compile(r"(?<![\w-])(?:-webkit-)?(?:backdrop-)?filter\s*:", re.I)
 # The slider that sets --t (index.html, #axisSlider): --t is its value over 100.
-SLIDER = re.compile(r"<input\b[^>]*\bid=\"axisSlider\"[^>]*>")
+SLIDER_ID = "axisSlider"
+CSS_ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\(.)", re.S)
+
+
+def css_unescape(text):
+    """CSS text with its backslash escapes read as a browser reads them."""
+    def one(m):
+        if m.group(1):
+            n = int(m.group(1), 16)
+            return chr(n) if 0 < n <= 0x10FFFF and not 0xD800 <= n <= 0xDFFF else "\ufffd"
+        return m.group(2)
+    return CSS_ESCAPE.sub(one, text)
 
 
 # Colour: sRGB hex to WCAG relative luminance and to OKLCH (Björn Ottosson's OKLab).
@@ -185,18 +212,29 @@ def saturated(h, s):
     return "#" + "".join(f"{round(c * 255):02x}" for c in saturated_channels(h, s))
 
 
-def saturations(page):
+def saturations(page, finder=None):
     """Every saturate() the axis's filter can set, one for each position of the slider, and unfiltered
-    (1); or None without the filter or the slider."""
-    m, slider = SAT_RULE.search(page), SLIDER.search(page)
-    if not m or not slider:
+    (1); or None when the page's filter and slider can't be read as a browser applies them. Both are
+    read as the page is parsed: its CSS (stylesheets and style attributes, escapes read) must hold
+    exactly two filter declarations, the .sat rule and the role bars' capped form of it with the same
+    A and B, and the page exactly one #axisSlider, an <input> outside any <template> or <noscript>,
+    with whole-number min, max and step (each attribute's first value, as a browser keeps it)."""
+    f = finder or parse(page)
+    css = css_unescape("\n".join(f.styles))
+    sat, tl = SAT_RULE.findall(css), TL_RULE.findall(css)
+    if len(FILTER_DECL.findall(css)) != 2 or len(sat) != 1 or len(tl) != 1 or sat[0] != tl[0]:
         return None
-    attrs = dict(re.findall(r'\b(min|max|step)="(\d+)"', slider.group(0)))
-    if set(attrs) != {"min", "max", "step"} or int(attrs["step"]) < 1:
+    if len(f.sliders) != 1 or f.sliders[0]["tag"] != "input" or f.sliders[0]["hidden"]:
         return None
-    a, b = float(m.group(1)), float(m.group(2))
-    positions = range(int(attrs["min"]), int(attrs["max"]) + 1, int(attrs["step"]))
-    return sorted({1.0} | {a + b * v / 100 for v in positions})
+    attrs = f.sliders[0]["attrs"]
+    try:
+        lo, hi, step = (int(attrs[k]) for k in ("min", "max", "step"))
+    except (KeyError, ValueError):
+        return None
+    if step < 1 or hi < lo:
+        return None
+    a, b = float(sat[0][0]), float(sat[0][1])
+    return sorted({1.0} | {a + b * v / 100 for v in range(lo, hi + 1, step)})
 
 
 def new_red_or_blue(v, default, sats):
@@ -231,7 +269,7 @@ class _Finder(check_page.Reader):
 
     def __init__(self):
         super().__init__()
-        self.found, self.all_scripts, self.self_closed_raw, self.axis_rest_attrs = [], [], [], []
+        self.found, self.all_scripts, self.self_closed_raw, self.axis_rest_attrs, self.sliders = [], [], [], [], []
         self._script = None
 
     def handle_startendtag(self, tag, attrs):
@@ -251,6 +289,8 @@ class _Finder(check_page.Reader):
             self.found.append(rec)
         if "data-axis-rest" in a:
             self.axis_rest_attrs.append(rec)
+        if a.get("id") == SLIDER_ID:
+            self.sliders.append(rec)
         if tag == "script":
             self.all_scripts.append(rec)
             self._script = rec
@@ -259,6 +299,14 @@ class _Finder(check_page.Reader):
         if self.stack and self.stack[-1] == "script" and self._script is not None:
             self._script["text"] += data
         super().handle_data(data)
+
+
+def parse(page):
+    """The page as _Finder reads it."""
+    f = _Finder()
+    f.feed(page)
+    f.close()
+    return f
 
 
 def _offset(page, pos):
@@ -272,9 +320,7 @@ def read_page(page):
     for either when there is no one to read."""
     if check_page.ODD_COMMENTS.search(page):
         return ["the page holds a comment form browsers and Python's parser read differently, so where the schedule is can't be known"], None, None
-    f = _Finder()
-    f.feed(page)
-    f.close()
+    f = parse(page)
     if len(f.found) != 1:
         return [f"the page has {len(f.found)} elements with the id {SCHEDULE_ID}; it needs exactly one, the palette schedule"], None, None
     e = f.found[0]
@@ -285,7 +331,7 @@ def read_page(page):
     out = [] if e["in_head"] else ["the palette schedule isn't in the page's head"]
     start = _offset(page, e["pos"])
     text_start = start + len(e["start_tag"])
-    found_end = re.compile("</script", re.I).search(page, text_start)
+    found_end = re.compile("</script", re.I | re.A).search(page, text_start)
     text_end = found_end.start() if found_end else -1
     if page[start:text_start] != e["start_tag"] or text_end < 0:
         return out + ["the palette schedule couldn't be found where the parser read it"], None, None
@@ -333,6 +379,34 @@ def _reader_problems(reader, hues, axis):
     return out
 
 
+def _css_problems(css, defaults):
+    """What in the page's CSS could keep a drifting colour from showing as the schedule writes it."""
+    out = []
+    plain = css_unescape(css)
+    for k in defaults:
+        name = re.escape(k)
+        if re.search(rf"(?<![\w-]){name}\s*:[^;}}]*!\s*important", plain, re.I):
+            out.append(f"{k} is declared !important, which the reader's inline value can't override")
+        if re.search(rf"@property\s+{name}(?![\w-])", plain, re.I):
+            out.append(f"{k} is registered with @property, which can change how its value reaches its uses")
+        raw_n = len(re.findall(rf"(?<![\w-]){name}\s*:", css))
+        plain_n = len(re.findall(rf"(?<![\w-]){name}\s*:", plain))
+        if plain_n != raw_n:
+            out.append(f"{k} is declared with a CSS escape in its name, which the count of its declarations wouldn't see")
+    return out
+
+
+def page_axis_default(page):
+    """Where the page's axis rests without an entry: 100 times the --t its first :root block sets,
+    or None if it sets none."""
+    m = re.search(r":root\{(.*?)\}", page, re.S)
+    t = re.search(r"(?<![\w-])--t:\s*([\d.]+)\s*;", m.group(1)) if m else None
+    if not t:
+        return None
+    v = float(t.group(1)) * 100
+    return int(round(v)) if abs(v - round(v)) < 1e-9 else v
+
+
 def _copies_problems(outside, defaults):
     out = []
     low = outside.lower()
@@ -368,12 +442,21 @@ def problems(page, space):
         out += _reader_problems(reader, hues, axis)
     if span is None:
         return out
-    sats = saturations(page)
+    parsed = parse(page)
+    sats = saturations(page, parsed)
     if sats is None:
-        out.append("the page has no .sat rule in the form saturate(calc(A + var(--t)*B)), or no #axisSlider with min, max and step, so the colours can't be judged as drawn")
+        out.append("the page's filter and slider can't be read as a browser applies them, so the colours can't be judged as drawn: "
+                   "its CSS needs exactly two filter declarations, the .sat rule saturate(calc(A + var(--t)*B)) and the role bars' "
+                   "saturate(min(1, calc(A + var(--t)*B))), and the page one #axisSlider input with whole-number min, max and step")
         sats = [1.0]
     start, text_start, text_end, end = span
     out += _copies_problems(page[:start] + page[end:], defaults)
+    out += _css_problems("\n".join(parsed.styles), defaults)
+    rest = page_axis_default(page)
+    fallback = re.search(r'getAttribute\("data-axis-rest"\)\|\|(\d+)\)', page)
+    if rest != axis["default"] or not fallback or int(fallback.group(1)) != axis["default"]:
+        out.append(f"the space's axis_rest default ({axis['default']}) isn't where the page rests without an entry "
+                   f"(its :root --t, {rest}, and the axis script's fallback, {fallback.group(1) if fallback else None})")
 
     try:
         schedule = json.loads(page[text_start:text_end])
@@ -484,25 +567,43 @@ def problems(page, space):
     return out
 
 
-def _shown(entry_or_none, space):
-    """What visitors see on a day: its entry without the date, or the default palette."""
+def default_shown(space, page=None):
+    """The palette a page shows on a day without an entry: its own :root colours and axis rest
+    when a page is given (falling back to the space's for any it doesn't set), else the space's."""
+    colours = {k: v["default"] for k, v in space["hues"].items()}
+    axis = space["axis_rest"]["default"]
+    if page is not None:
+        root = root_defaults(page)
+        colours = {k: root.get(k, v) for k, v in colours.items()}
+        a = page_axis_default(page)
+        axis = a if a is not None else axis
+    return {"axis_rest": axis, "colours": colours, "chosen_by": "default"}
+
+
+def _shown(entry_or_none, default):
+    """What visitors see on a day: its entry without the date, or the page's default palette."""
     if entry_or_none is None:
-        return {"axis_rest": space["axis_rest"]["default"],
-                "colours": {k: v["default"] for k, v in space["hues"].items()}, "chosen_by": "default"}
+        return copy.deepcopy(default)
     return {k: v for k, v in entry_or_none.items() if k != "date"}
 
 
-def seen_problems(old_entries, new_entries, today, space):
+def seen_problems(old_entries, new_entries, today, space, old_page=None, new_page=None):
     """What a new schedule would change of what visitors have already seen: on every UTC date up
-    to and including today, the palette shown (its entry, or the default without one) must stay."""
+    to and including today, the palette shown (its entry, or the page's default without one) must
+    stay. Each side's default is its own page's (old_page, new_page), or the space's. Today is
+    always compared, so a change to the default is seen even when neither page has an entry."""
     old = {e.get("date"): e for e in old_entries if isinstance(e, dict)}
     new = {e.get("date"): e for e in new_entries if isinstance(e, dict)}
+    old_default, new_default = default_shown(space, old_page), default_shown(space, new_page)
     t = today.isoformat()
     out = []
-    for d in sorted(k for k in set(old) | set(new) if isinstance(k, str) and k <= t):
-        if _shown(old.get(d), space) != _shown(new.get(d), space):
-            what = "changed" if d in old and d in new else "dropped" if d in old else "added"
+    for d in sorted({k for k in set(old) | set(new) if isinstance(k, str) and k <= t} | {t}):
+        if _shown(old.get(d), old_default) != _shown(new.get(d), new_default):
+            what = ("changed" if d in old and d in new else "dropped" if d in old else "added" if d in new
+                    else "changed by a change to the default palette, with no entry on either page")
             when = "today's entry" if d == t else f"the entry for {d}"
+            if d not in old and d not in new:
+                when = "today's palette"
             out.append(f"{when} would be {what}, changing a palette visitors have seen ({d} UTC)")
     return out
 
@@ -526,7 +627,7 @@ def base_problems(page, base_page, today, space):
         return ["the base page's palette schedule can't be read, so what visitors have seen can't be checked"]
     if new is None:
         return []  # problems() already says why
-    return seen_problems(old, new, today, space)
+    return seen_problems(old, new, today, space, old_page=base_page, new_page=page)
 
 
 def main(argv):

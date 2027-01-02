@@ -5,8 +5,10 @@
  * follows it, the head sets the axis before the body is read, and anything
  * else leaves the default palette. The agreement cases run the same pages
  * through tools/check_palette.py and require the two to agree: a schedule the
- * check passes is shown as written, and the reader shows the default palette
- * for each schedule the check refuses.
+ * check passes is shown as written, the reader shows the default palette for
+ * each schedule the check refuses, and the check refuses each page the reader
+ * can't show as written (or, for an axis rest in the markup, one the reader
+ * now guards against itself).
  *
  *   node tools/test_palette_reader.cjs
  *
@@ -74,6 +76,11 @@ async function read(browser, file, { scheme = "light", at = NOON } = {}) {
       inlineTemp: document.documentElement.style.getPropertyValue("--temp"),
       glionVoice: glion ? glion.style.getPropertyValue("--vc").trim() : null,
       brick: lit ? lit.getAttribute("fill") : null,
+      // Each drifting colour at one of its uses: the first element that sets --vc from it.
+      uses: Object.fromEntries(names.slice(0, 7).map((n) => {
+        const el = document.querySelector(`[style*="--vc:var(${n})"]`);
+        return [n, el ? getComputedStyle(el).getPropertyValue("--vc").trim() : null];
+      })),
     };
   }, [...Object.keys(DEFAULTS), "--violet", "--purple", "--ochre"]);
   await ctx.close();
@@ -103,6 +110,12 @@ function check(name, cond, detail) {
     check("the voices follow today's colours", today1.glionVoice === teal, today1);
     check("the brick specimen follows today's colours", today1.brick === teal, today1);
     check("fixed colours stay fixed", today1.vars["--violet"] === "#6a4fa3" && today1.vars["--ochre"] === "#8a7a52", today1);
+    // All seven colours at once, each read where the page uses it.
+    const seven = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, turn(v, 2)]));
+    const sevenPage = pageWith(schedule([glion(TODAY, seven)]));
+    const all7 = await read(browser, sevenPage);
+    check("today's entry sets all seven colours, and each reaches a use", checkPasses(sevenPage)
+      && Object.entries(seven).every(([k, v]) => v !== DEFAULTS[k] && all7.vars[k] === v && all7.uses[k] === v), { seven, vars: all7.vars, uses: all7.uses });
     const dark = await read(browser, pageWith(schedule([glion(TODAY, { "--teal": teal })])), { scheme: "dark" });
     check("today's entry applies in dark mode too", dark.vars["--teal"] === teal, dark);
 

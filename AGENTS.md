@@ -97,9 +97,9 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   is compared with the page before it, so a late merge is flagged, but only
   after it lands). Change a
   drifting colour's default only in `:root` and `palette/space.json`
-  together, and, once the live page has entries up to today, with a change
-  to the visitors-have-seen rule in `tools/check_palette.py`, which
-  otherwise refuses it; anywhere else the page uses it, use its variable, and never
+  together, and with a change to the visitors-have-seen rule in
+  `tools/check_palette.py`, which otherwise refuses it (a new default
+  changes today's palette); anywhere else the page uses it, use its variable, and never
   declare it again (dark mode included).
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers

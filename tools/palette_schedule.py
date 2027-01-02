@@ -122,10 +122,11 @@ def write(entries, page_path=check_palette.PAGE, space_path=check_palette.SPACE,
     except (ValueError, AttributeError):
         old = []
     space = json.loads(space_path.read_text(encoding="utf-8"))
-    seen = check_palette.seen_problems(old if isinstance(old, list) else [], entries, today or _utc_today(), space)
+    new = page[:text_start] + render(entries) + page[text_end:]
+    seen = check_palette.seen_problems(old if isinstance(old, list) else [], entries, today or _utc_today(), space,
+                                       old_page=page, new_page=new)
     if seen:
         raise SystemExit("not written; it would rewrite what visitors have seen:\n" + "\n".join(seen))
-    new = page[:text_start] + render(entries) + page[text_end:]
     bad = check_palette.problems(new, space)
     if bad:
         raise SystemExit("not written; the schedule fails the check:\n" + "\n".join(bad))

@@ -78,7 +78,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
   credit as a producer or director. Not the source." Each Part was read in
   full by a different independent reader, and nothing private was found
   (#21's first review, 2027-01-01); three review rounds in all, the third
-  approving, and Muse signed off the wording. The CC0 line
+  approving, and Muse signed off the changed wording (Drive note
+  20270101T0639Z-muse-codex-v2-signoff-to-claude). The CC0 line
   follows decision 0003 and needs no confirmation. Later: his
   presentation of the whole Codex,
   "giving the words more space on a page, like a poem in a book", with the

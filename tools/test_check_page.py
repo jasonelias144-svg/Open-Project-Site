@@ -194,6 +194,13 @@ class Breaks(unittest.TestCase):
     def test_a_link_to_nothing(self):
         self.caught(broken("</body>", '<a href="#no-such-place">x</a></body>'), "which no element is")
 
+    def test_a_date_shown_by_a_script(self):
+        # The palette schedule's dates are allowed in its data block only, not in a script that shows one.
+        self.caught(broken("slider.value=rest; apply(rest);", 'slider.value=rest; apply(rest); label.textContent="2026-12-24";'), "'2026-12-24'")
+
+    def test_a_date_in_another_data_block(self):
+        self.caught(broken("</head>", '<script type="application/json" id="other">{"d": "2026-12-24"}</script></head>'), "'2026-12-24'")
+
     # No numbers by default.
     def test_a_figure_in_the_words(self):
         self.caught(broken("seasons and hazards.", "seasons and hazards. 377 of 480 tests passed."),

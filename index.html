@@ -261,18 +261,24 @@ section.block{padding:clamp(56px,8vw,96px) 0}
 <script>
 /* Today's palette (palette/README.md): the schedule's entry for today's UTC date, if there is one, sets the
    drifting colours and where the axis rests. It runs once, before the page is drawn, and never again while the
-   page is open. No entry, scripts off, or any fault: the default palette, as :root sets it. */
+   page is open. It takes an entry whole or not at all: every drifting colour written #rrggbb and a whole-number
+   axis rest within the band, from the one schedule in the head. Otherwise (no entry, scripts off, or any fault)
+   the page keeps its default palette, as :root sets it. */
 (function(){
-  var drifting=["--amber","--rust","--coral","--rose","--teal","--cyan","--sage"];
+  var drifting=["--amber","--rust","--coral","--rose","--teal","--cyan","--sage"], band=[44,56];
   try{
-    var s=JSON.parse(document.getElementById("palette-schedule").textContent),
-        today=new Date().toISOString().slice(0,10), root=document.documentElement;
-    for(var i=0;i<s.entries.length;i++){
-      var e=s.entries[i]; if(e.date!==today) continue;
-      drifting.forEach(function(k){ var v=e.colours[k]; if(/^#[0-9a-f]{6}$/.test(v)) root.style.setProperty(k,v); });
-      if(e.axis_rest===Math.round(e.axis_rest)&&e.axis_rest>=0&&e.axis_rest<=100) root.setAttribute("data-axis-rest",String(e.axis_rest));
-      break;
-    }
+    var el=document.getElementById("palette-schedule"), root=document.documentElement, e=null;
+    if(!el||el.parentNode!==document.head||document.querySelectorAll('[id="palette-schedule"]').length!==1) return;
+    var s=JSON.parse(el.textContent), today=new Date().toISOString().slice(0,10);
+    for(var i=0;i<s.entries.length;i++) if(s.entries[i].date===today){ e=s.entries[i]; break; }
+    if(!e||!e.colours) return;
+    var a=e.axis_rest, whole=drifting.every(function(k){ var v=e.colours[k]; return typeof v==="string"&&/^#[0-9a-f]{6}$/.test(v); });
+    if(!whole||typeof a!=="number"||a!==Math.round(a)||a<band[0]||a>band[1]) return;
+    drifting.forEach(function(k){ root.style.setProperty(k,e.colours[k]); });
+    var t=a/100;
+    root.style.setProperty("--t",t.toFixed(3));
+    root.style.setProperty("--temp",(t*t*t).toFixed(4));
+    root.setAttribute("data-axis-rest",String(a));
   }catch(_e){ /* the default palette stays */ }
 })();
 </script>
@@ -911,7 +917,8 @@ function cssVar(name){ return getComputedStyle(document.documentElement).getProp
       if(p<1) requestAnimationFrame(step);
     })(t0);
   });
-  /* where the axis rests today (palette/README.md); the midpoint when no palette says */
+  /* where the axis rests today (palette/README.md), which the head has already drawn; the midpoint when no palette says.
+     This brings the slider and its label into line. */
   var rest=+(document.documentElement.getAttribute("data-axis-rest")||50);
   if(!(rest>=0&&rest<=100)) rest=50;
   slider.value=rest; apply(rest);

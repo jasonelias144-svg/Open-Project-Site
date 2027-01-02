@@ -1,46 +1,59 @@
 /*
- * Tests for the page's palette reader (palette/README.md), in Chromium:
- * today's entry sets the drifting colours and the axis rest, every use of a
- * colour follows it, and anything else leaves the default palette.
+ * Tests for the page's palette reader (palette/README.md), in Chromium, with
+ * the browser's clock fixed so no run depends on the day it happens: today's
+ * entry sets the drifting colours and the axis rest, every use of a colour
+ * follows it, the head sets the axis before the body is read, and anything
+ * else leaves the default palette. The agreement cases run the same pages
+ * through tools/check_palette.py and require the two to agree: a schedule the
+ * check passes is shown as written, and the reader shows the default palette
+ * for each schedule the check refuses.
  *
  *   node tools/test_palette_reader.cjs
  *
  * Each case writes a copy of index.html with its own schedule into a
- * temporary folder and opens it from there. Written by Claude (AI),
- * technical lead, 2027-01-01.
+ * temporary folder, opens it from there, and the folders are removed at the
+ * end. Written by Claude (AI), technical lead, 2027-01-01.
  */
 "use strict";
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "..");
 const PAGE = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const SPACE = JSON.parse(fs.readFileSync(path.join(ROOT, "palette", "space.json"), "utf8"));
+const OPEN = '<script type="application/json" id="palette-schedule">';
 const TAG = /(<script type="application\/json" id="palette-schedule">)([\s\S]*?)(<\/script>)/;
 const DEFAULTS = Object.fromEntries(Object.entries(SPACE.hues).map(([k, v]) => [k, v.default]));
-const today = new Date().toISOString().slice(0, 10);
-const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+const TODAY = "2027-03-01", TOMORROW = "2027-03-02";
+const NOON = new Date(TODAY + "T12:00:00Z");
 
 // A colour turned at constant luminance, from the schedule writer itself.
 const turn = (hex, deg) => execFileSync("python3", ["-I", "-c",
   "import sys; sys.path.insert(0, sys.argv[1]); import palette_schedule as p; print(p.turn(sys.argv[2], float(sys.argv[3])))",
   path.join(ROOT, "tools"), hex, String(deg)]).toString().trim();
 
-function pageWith(scheduleText) {
+const dirs = [];
+function write(text) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "palette-"));
+  dirs.push(dir);
   const file = path.join(dir, "index.html");
-  fs.writeFileSync(file, PAGE.replace(TAG, (_m, a, _b, c) => a + scheduleText + c));
+  fs.writeFileSync(file, text);
   return file;
 }
+const pageWith = (scheduleText, page = PAGE) => write(page.replace(TAG, (_m, a, _b, c) => a + scheduleText + c));
 const entry = (date, over = {}) => Object.assign({ date, axis_rest: SPACE.axis_rest.default, colours: Object.assign({}, DEFAULTS), chosen_by: "default" }, over);
+const glion = (date, colours, over = {}) => entry(date, Object.assign({ chosen_by: "glion", colours: Object.assign({}, DEFAULTS, colours) }, over));
 const schedule = (entries) => JSON.stringify({ space: "palette/space.json", entries });
+// tools/check_palette.py on a page: true when it passes.
+const checkPasses = (file) => spawnSync("python3", ["-I", path.join(ROOT, "tools", "check_palette.py"), file], { encoding: "utf8" }).status === 0;
 
-async function read(browser, file, scheme = "light") {
+async function read(browser, file, { scheme = "light", at = NOON } = {}) {
   const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(at);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("file://" + file);
@@ -50,12 +63,15 @@ async function read(browser, file, scheme = "light") {
     for (const n of names) v[n] = css.getPropertyValue(n).trim();
     const glion = [...document.querySelectorAll("#voiceList button.voice")][2];
     const lit = document.querySelector("#brickArt rect[fill^='#']");
+    const slider = document.getElementById("axisSlider");
     return {
       vars: v,
       ink: css.getPropertyValue("--ink").trim(),
       rest: document.documentElement.getAttribute("data-axis-rest"),
-      slider: document.getElementById("axisSlider").value,
+      slider: slider ? slider.value : null,
       t: css.getPropertyValue("--t").trim(),
+      inlineT: document.documentElement.style.getPropertyValue("--t"),
+      inlineTemp: document.documentElement.style.getPropertyValue("--temp"),
       glionVoice: glion ? glion.style.getPropertyValue("--vc").trim() : null,
       brick: lit ? lit.getAttribute("fill") : null,
     };
@@ -63,6 +79,7 @@ async function read(browser, file, scheme = "light") {
   await ctx.close();
   return { ...out, errors };
 }
+const isDefault = (r) => Object.entries(DEFAULTS).every(([k, v]) => r.vars[k] === v) && r.rest === null && r.t === "0.500";
 
 let failed = 0, passed = 0;
 function check(name, cond, detail) {
@@ -75,32 +92,63 @@ function check(name, cond, detail) {
   try {
     const teal = turn(DEFAULTS["--teal"], 2);
     const base = await read(browser, pageWith(schedule([])));
-    check("with no entries, the page keeps its :root colours", Object.entries(DEFAULTS).every(([k, v]) => base.vars[k] === v) && base.rest === null, base);
-    check("with no entries, the axis rests at the midpoint", base.slider === "50" && base.t === "0.500", base);
+    check("with no entries, the page keeps its :root colours", isDefault(base), base);
+    check("with no entries, the axis rests at the midpoint", base.slider === "50", base);
     check("the page loads without script errors", base.errors.length === 0, base.errors);
 
-    const today1 = await read(browser, pageWith(schedule([entry(today, { chosen_by: "glion", axis_rest: 53, colours: Object.assign({}, DEFAULTS, { "--teal": teal }) })])));
+    const todayPage = pageWith(schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]));
+    const today1 = await read(browser, todayPage);
     check("today's entry sets its colours", today1.vars["--teal"] === teal, today1);
-    check("today's entry sets where the axis rests", today1.rest === "53" && today1.slider === "53" && today1.t === "0.530", today1);
+    check("today's entry sets where the axis rests", today1.rest === "52" && today1.slider === "52" && today1.t === "0.520", today1);
     check("the voices follow today's colours", today1.glionVoice === teal, today1);
     check("the brick specimen follows today's colours", today1.brick === teal, today1);
     check("fixed colours stay fixed", today1.vars["--violet"] === "#6a4fa3" && today1.vars["--ochre"] === "#8a7a52", today1);
-    const dark = await read(browser, pageWith(schedule([entry(today, { chosen_by: "glion", colours: Object.assign({}, DEFAULTS, { "--teal": teal }) })])), "dark");
+    const dark = await read(browser, pageWith(schedule([glion(TODAY, { "--teal": teal })])), { scheme: "dark" });
     check("today's entry applies in dark mode too", dark.vars["--teal"] === teal, dark);
 
-    const other = await read(browser, pageWith(schedule([entry(tomorrow, { chosen_by: "glion", axis_rest: 53, colours: Object.assign({}, DEFAULTS, { "--teal": teal }) })])));
-    check("another day's entry changes nothing", other.vars["--teal"] === DEFAULTS["--teal"] && other.rest === null, other);
+    // The head alone sets the axis, before the body (and the axis script) is read.
+    const readerEnd = PAGE.indexOf("</script>", PAGE.indexOf("var drifting=")) + "</script>".length;
+    const headOnly = PAGE.slice(0, readerEnd).replace(TAG, (_m, a, _b, c) => a + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + c) + "\n</head><body></body></html>";
+    const head = await read(browser, write(headOnly));
+    check("the head sets the axis before the body is read", head.inlineT === "0.520" && head.inlineTemp === "0.1406" && head.rest === "52", head);
+
+    // Dates, by the fixed UTC clock.
+    const two = pageWith(schedule([glion(TODAY, { "--teal": teal }), glion(TOMORROW, { "--teal": turn(DEFAULTS["--teal"], 4) })]));
+    const late = await read(browser, two, { at: new Date(TODAY + "T23:59:59.500Z") });
+    const early = await read(browser, two, { at: new Date(TOMORROW + "T00:00:00Z") });
+    check("the last moment of a UTC day still shows that day's entry", late.vars["--teal"] === teal, late);
+    check("the first moment of the next UTC day shows the next entry", early.vars["--teal"] !== teal && early.vars["--teal"] !== DEFAULTS["--teal"], early);
+    const other = await read(browser, pageWith(schedule([glion(TOMORROW, { "--teal": teal }, { axis_rest: 52 })])));
+    check("another day's entry changes nothing", isDefault(other), other);
 
     const broken = await read(browser, pageWith("{not json"));
-    check("a schedule that isn't JSON leaves the default palette", broken.vars["--teal"] === DEFAULTS["--teal"] && broken.errors.length === 0, broken);
+    check("a schedule that isn't JSON leaves the default palette", isDefault(broken) && broken.errors.length === 0, broken);
+    const ink = await read(browser, pageWith(schedule([glion(TODAY, { "--teal": teal, "--ink": "#ff0000" })])));
+    check("the reader sets only the drifting colours", ink.ink !== "#ff0000" && ink.vars["--teal"] === teal, ink);
 
-    const ink = await read(browser, pageWith(schedule([entry(today, { chosen_by: "glion", colours: Object.assign({}, DEFAULTS, { "--ink": "#ff0000" }) })])));
-    check("the reader sets only the drifting colours", ink.ink !== "#ff0000", ink);
-
-    const odd = await read(browser, pageWith(schedule([entry(today, { chosen_by: "glion", axis_rest: 52.5, colours: Object.assign({}, DEFAULTS, { "--teal": "red" }) })])));
-    check("a colour not written #rrggbb, or an axis rest that isn't whole, is ignored", odd.vars["--teal"] === DEFAULTS["--teal"] && odd.rest === null, odd);
+    // Agreement with tools/check_palette.py: what it passes is shown as written; what it refuses shows the default.
+    check("agreement: the check passes today's entry, and the page shows it", checkPasses(todayPage) && today1.vars["--teal"] === teal, today1);
+    const refused = {
+      "a colour with a trailing newline": pageWith(schedule([glion(TODAY, { "--teal": teal + "\n" }, { axis_rest: 52 })])),
+      "a colour in upper case": pageWith(schedule([glion(TODAY, { "--teal": teal.toUpperCase() }, { axis_rest: 52 })])),
+      "a missing colour": pageWith(schedule([(() => { const e = glion(TODAY, { "--teal": teal }, { axis_rest: 52 }); delete e.colours["--sage"]; return e; })()])),
+      "an axis rest outside the band": pageWith(schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 80 })])),
+      "an axis rest that isn't whole": pageWith(schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52.5 })])),
+      "a second schedule, written another way, before the first": write(PAGE.replace(OPEN,
+        '<script id="palette-schedule" type="application/json">' + schedule([glion(TODAY, { "--cyan": "#0000ff", "--teal": "#ffff00" }, { axis_rest: 50 })]) + "</script>\n" + OPEN)),
+      "the schedule outside the head": (() => {
+        const m = PAGE.match(TAG);
+        const text = m[1] + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + m[3];
+        return write(PAGE.replace(TAG, "").replace("</body>", text + "\n</body>"));
+      })(),
+    };
+    for (const [name, file] of Object.entries(refused)) {
+      const r = await read(browser, file);
+      check(`agreement: ${name} is refused by the check, and the page shows the default palette`, !checkPasses(file) && isDefault(r) && r.errors.length === 0, r);
+    }
   } finally {
     await browser.close();
+    for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
   }
   console.log(`${passed} palette-reader tests passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

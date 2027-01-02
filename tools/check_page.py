@@ -50,7 +50,10 @@ ways a page could reach elsewhere or show a figure. What it checks:
   may appear. A script string with a letter and a space is words; any other
   script string with a digit must be a code value (a colour, a CSS value, a
   small number, a canvas or SVG name), or it is read as words too. An entry
-  may hold only inside one element (`"in": "sup"`). A number that matches
+  may hold only inside one element (`"in": "sup"`); the strings of the
+  palette schedule's data block (`<script type="application/json"
+  id="palette-schedule">`, palette/README.md) count as inside
+  `palette-schedule`, not `script`. A number that matches
   none fails the check, so a new figure needs a reasoned entry, and a
   reviewed change, before it can appear.
 
@@ -154,6 +157,8 @@ class Reader(HTMLParser):
         self.handlers = []  # (tag, attribute) for every on... attribute
         self.animations = []
         self.scripts, self.styles = [], []  # their text, style attributes included
+        self.script_kinds = []  # for each script text: "palette-schedule" for that data block, else "script"
+        self._script_kind = "script"
         self.ids = set()
         self.head_open = True
 
@@ -199,6 +204,9 @@ class Reader(HTMLParser):
             self.attrs.append((tag, a.get("start", a.get("value", ""))))
         if tag in ("input", "button", "option", "data", "meter", "progress", "output") and a.get("value"):
             self.attrs.append((tag, a["value"]))
+        if tag == "script":
+            self._script_kind = ("palette-schedule" if a.get("type", "").lower() == "application/json"
+                                 and a.get("id") == "palette-schedule" else "script")
         if tag not in self.VOID:
             self.stack.append(tag)
 
@@ -213,6 +221,7 @@ class Reader(HTMLParser):
         top = self.stack[-1] if self.stack else ""
         if top == "script":
             self.scripts.append(data)
+            self.script_kinds.append(self._script_kind)
             return
         if top == "style":
             self.styles.append(data)
@@ -356,12 +365,12 @@ def words_shown(text):
         for m in re.finditer(r"/\*.*?(?:\*/|$)|\"((?:[^\"\\\n]|\\.)*)\"?|'((?:[^'\\\n]|\\.)*)'?", unescaped_lines(css), flags=re.S):
             if m.group(1) is not None or m.group(2) is not None:
                 shown.append(("css", unescaped(m.group(1) if m.group(1) is not None else m.group(2))))
-    for code in r.scripts:
+    for code, kind in zip(r.scripts, r.script_kinds):
         for s in strings(code):
             if re.search(r"[A-Za-z]", s) and " " in s:
-                shown.append(("script", html.unescape(re.sub(r"<[^>]+>", " ", s)).strip()))
+                shown.append((kind, html.unescape(re.sub(r"<[^>]+>", " ", s)).strip()))
             elif re.search(r"\d", s) and s != SVG_NS and not CODE_VALUE.fullmatch(s.strip()):
-                shown.append(("script", s.strip()))
+                shown.append((kind, s.strip()))
     return [(t, w) for t, w in shown if w]
 
 

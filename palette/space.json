@@ -1,5 +1,5 @@
 {
-  "about": "The space of palettes the page may show, one per UTC day. Within it, every palette keeps the page's text readable and the founder's palette rules: each drifting colour turns only in hue, at the same WCAG luminance as its default, so every contrast ratio on the page stays as it is. The axis may rest a little either side of the midpoint, so the ground stays near-neutral. Shaped with Muse and confirmed by the founder, 2027-01-01. tools/check_palette.py checks the page's schedule against this file.",
+  "about": "The space of palettes the page may show, one per UTC day. Within it, every palette keeps the page's text readable and the founder's palette rules. Seven accent colours turn only in hue, each keeping its own WCAG luminance to within 1% of its default's; none of them is a text colour. The axis may rest a little either side of the midpoint, so the ground stays near-neutral; where it rests changes text contrast as moving the slider does, and the colour check reads the page at both ends of the band. Shaped with Muse and confirmed by the founder, 2027-01-01. tools/check_palette.py checks the page's schedule against this file; palette/README.md says what that does and does not cover.",
   "never_varies": [
     "text colours: --ink, --ink2, --grey and --faint, in light and dark mode",
     "the WCAG AA contrast floor (4.5:1 for body text)",
@@ -22,7 +22,8 @@
     "max_offset_deg": 15,
     "max_step_deg": 3,
     "luminance_tolerance": 0.01,
-    "max_chroma_change": 0.03
+    "max_chroma_change": 0.03,
+    "max_chroma_step": 0.01
   },
   "repeats": {"window_days": 7}
 }

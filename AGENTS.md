@@ -84,14 +84,16 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   header says what that reading is. "Purple mediates" needs a designer's
   eye.
 - **The day's palette.** The page may show a different palette each UTC
-  day, within the space in `palette/space.json`: seven colours turn in hue
-  at their own luminance, and the axis rests near the midpoint
+  day, within the space in `palette/space.json`: seven accent colours turn
+  in hue, each within 1% of its own luminance and keeping its red or blue
+  reading, and the axis rests near the midpoint
   ([palette/README.md](palette/README.md)). Text colours, the contrast
   floor, the red-and-blue rule and the purple mediator never vary. The
   schedule lives inline in the page's head and changes only through a
   reviewed pull request that passes `tools/check_palette.py`. Change a
   drifting colour's default only in `:root` and `palette/space.json`
-  together; anywhere else the page uses it, use its variable.
+  together; anywhere else the page uses it, use its variable, and never
+  declare it again (dark mode included).
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

@@ -69,11 +69,16 @@ rules on every day. What it checks:
   declares each drifting colour only there (so no later rule, dark mode
   included, gives it another value), and writes its value only there: not
   as hex in any case, in the page's text or in its CSS as read (escapes
-  read), nor as rgb() or rgba() with its channels in any CSS notation
-  (decimals, leading zeros, exponents, percentages). So a palette reaches
-  every use of the colour. No drifting colour is declared !important,
-  registered with @property, or declared again under a name written with a
-  CSS escape or behind a comment, or in a script. The space's axis default
+  read), nor as rgb() or rgba() with its channels written as plain CSS
+  numbers (decimals, leading zeros, exponents, percentages). So a palette
+  reaches every use of the colour. Other notations (relative colours,
+  calc() in a channel, hsl(), hwb(), named colours, color(), lab(), lch(),
+  oklab(), oklch(), color-mix() and light-dark()) this check doesn't read;
+  the reader test's CSSOM check reads every value, in any notation, as the
+  sRGB colour Chromium draws for it. No drifting colour is declared
+  !important, registered with @property, or declared again under a name
+  written with a CSS escape or behind a comment, or in a script. The
+  space's axis default
   is where the page rests without an entry (its :root --t and the axis
   script's fallback). Each drifting colour, --t and --temp is declared
   exactly once, and in the first :root block. The reader reads the schedule
@@ -87,15 +92,17 @@ rules on every day. What it checks:
   rule `.tl-bar.sat{...}`, capped at `saturate(min(1, calc(A + var(--t)*B)))`
   with the same A and B (a selector list that merely ends in .sat, such as
   `.x:hover,.sat`, is not the rule). No stylesheet or style attribute ends
-  inside a comment, and the CSS holds no url() but a plain url(#id), since a
-  browser reads a url's contents as one token, comments and quotes
-  included, where this reading can't. No <style> sits inside <svg> or
-  <math>. The grain's <filter> is the only element with the id gr (url(#gr)
-  draws through the first), and its rect the only element with a filter
-  attribute. The page has exactly one #axisSlider, an <input type=range>
-  whose min, max and step are plain whole numbers, each attribute's first
-  value counting, as in a browser. No script before the reader ends holds
-  "<!--".
+  inside a comment, and the CSS holds no url() but a plain url(#id), written
+  without escapes, since a browser reads a url's contents as one token,
+  escapes, comments and quotes included, where this reading can't. No
+  <style> sits inside <svg> or <math>. The grain is written exactly as the
+  check models it (GRAIN): its <filter> is the only element with the id gr
+  (url(#gr) draws through the first), and its rect the only element with a
+  filter attribute. The page holds no <use> or <marker>, which draw content
+  away from where it sits in the document. The page has exactly one
+  #axisSlider, an <input type=range> whose min, max and step are plain whole
+  numbers, each attribute's first value counting, as in a browser. No
+  script before the reader ends holds "<!--".
 - **What visitors have seen stays** (with --base; in CI on a pull request,
   against main's page, the one live, and on a push to main, against the page
   live until the push): on every UTC date
@@ -105,13 +112,14 @@ rules on every day. What it checks:
 
 This is a reading of the page as text, kept narrow enough to refuse what it
 can't read as a browser does. The authority on the page's CSS is Chromium's
-own reading of it: tools/test_palette_reader.cjs walks the CSSOM (every
-stylesheet, into @media, @supports, @layer, @container, nested rules and
-@keyframes, and every style attribute), as markup and after the scripts run,
-and what every element and its ::before and ::after draw, in four views, at
-rest and at the slider's ends. It reads only the states it visits: hover,
-focus, an open menu and the slider's middle positions, and a script that
-changes styles only there, are left to review.
+own reading of it: tools/test_palette_reader.cjs walks the CSSOM, as markup
+and after the scripts run, and what every element and its ::before and
+::after draw, in four views, at rest and at the slider's two ends;
+palette/README.md says what it reads, and which states it doesn't visit.
+These checks are built to catch mistakes in the page's CSS, markup and
+scripts, and to refuse what they can't read. They aren't a sandbox: a script
+written to deceive them (one that replaces the browser functions they read
+with, say) can, and review is the guard against that.
 
 What it can't see: how the palette looks. The rendered colour check
 (tools/check_colours.cjs) reads the page as a browser draws it, with opacity
@@ -121,9 +129,8 @@ the filter and some opacities change rendered luminance by a few percent near
 the midpoint (under 5% for the filter alone at the midpoint, up to about 9%
 across the band with opacity), and towards the axis's ends by up to about a
 fifth (about 23% at most, for --teal near 0), as much from the chroma the
-space allows as from the turn (palette/README.md). None of these colours is a text colour. Other ways of
-writing a colour (hsl(), a named colour, a colour a script builds) are left
-to review.
+space allows as from the turn (palette/README.md). None of these colours is
+a text colour. A colour a script builds is left to review.
 
     python3 tools/check_palette.py [page] [space] [--base PAGE] [--today YYYY-MM-DD]
 
@@ -232,24 +239,36 @@ def css_open_comment(text):
     return _scan_comments(text)[1]
 
 
+# The grain, as the page writes it: the check models it as drawing no colour of the palette, so any
+# change to it is for review, with this copy changed in the same pull request.
+GRAIN = ('<div class="grain" aria-hidden="true"><svg><filter id="gr"><feTurbulence type="fractalNoise" '
+         'baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/>'
+         '</filter><rect width="100%" height="100%" filter="url(#gr)" opacity="0.05"/></svg></div>')
+# SVG that draws a copy of other content (<use>) or a shape at another's points (<marker>): what it
+# draws isn't in the document tree that the checks read.
+SVG_COPIES = re.compile(r"<(use|marker)(?![\w-])", re.I)
+
 URL_FUNCTION = re.compile(r"url\(", re.I)
 URL_TO_ID = re.compile(r"url\(\s*#[A-Za-z][\w-]*\s*\)", re.I)
 
 
 def _sheet_problems(sheets):
     """What in the page's CSS this reading can't follow as a browser does, so it refuses: a sheet or
-    style attribute that ends inside a comment, and url() other than url(#id), whose contents a
-    browser reads as a url, not as comments or strings."""
+    style attribute that ends inside a comment, and any url() but a plain url(#id) written without
+    escapes. A browser reads a url's contents as one token, escapes included, where this reading
+    would take a comment or a string to start inside it; so every url( in the CSS as read (escapes
+    read) must be a plain url(#id) in the text as written."""
     out = []
     for s in sheets:
         if css_open_comment(s):
             out.append("a stylesheet or style attribute ends inside a comment, which this check can't read as a browser does")
         u = css_unescape(s)
-        for m in URL_FUNCTION.finditer(u):
-            if not URL_TO_ID.match(u, m.start()):
-                out.append(f"the page's CSS uses url() ({u[m.start():m.start() + 24]!r}), which this check can't read as a browser does; "
-                           "only url(#id) may appear")
-                break
+        if len(URL_FUNCTION.findall(u)) != len(URL_TO_ID.findall(s)):
+            # The first url( that isn't url(#id) as read, or else the first (its escape is in the text as written).
+            m = next((m for m in URL_FUNCTION.finditer(u) if not URL_TO_ID.match(u, m.start())), None) or URL_FUNCTION.search(u)
+            at = u[m.start():m.start() + 24]
+            out.append(f"the page's CSS uses url() ({at!r}), which this check can't read as a browser does; "
+                       "only url(#id), written without escapes, may appear")
     return out
 
 
@@ -628,6 +647,12 @@ def problems(page, space):
     if grains != ["filter"]:
         out.append(f"the page needs exactly one element with the id gr, the grain's <filter>; it has {grains}, "
                    "and url(#gr) draws through the first")
+    if page.count(GRAIN) != 1:
+        out.append("the grain isn't written exactly as the check models it (check_palette.GRAIN); a change to it "
+                   "is for review, with that copy changed in the same pull request")
+    for m in SVG_COPIES.finditer(page):
+        out.append(f"the page holds <{m.group(1)}>, which draws content the checks can't read where it is drawn")
+        break
     if parsed.filter_attrs.count(("rect", "url(#gr)")) > 1:
         out.append("more than one element draws through the grain's filter; only the grain's rect may")
     for tag, value in parsed.filter_attrs:

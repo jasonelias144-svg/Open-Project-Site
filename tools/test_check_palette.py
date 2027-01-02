@@ -588,6 +588,12 @@ class Broken(unittest.TestCase):
                   "@media (min-width:1400px){.x{background:url(/*)} :root{--cyan:#000000} .y{background:url(*/)}}"):
             self.fails(PAGE.replace("</style>", x + "</style>", 1), r"uses url\(\)")
         self.fails(PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="background:url(x.png)">', 1), r"uses url\(\)")
+        # An escape inside a url: a browser reads it as part of the url, where this reading would start a comment
+        # inside it, hiding the filter that follows. Every url( as read must be a plain url(#id) as written.
+        for x in (".x{mask:url(#a\\)/*)} .role::before{filter:saturate(3)} .y{mask:url(#b\\)*/)}",
+                  ".x{mask:url(#a\\29/*)} .role::before{filter:saturate(3)} .y{mask:url(#b\\29*/)}",
+                  ".x{mask:url(#a/*)}", ".x{mask:url(#g\\72)}", ".x{mask:url(x.png)} .y{mask:url(#gr)}", ".x{mask:url(gr)}"):
+            self.fails(PAGE.replace("</style>", x + "</style>", 1), r"uses url\(\)")
         for x in (".x{mask:url(#gr)}", ".x{mask:url( #gr )}"):
             self.assertEqual([p for p in self.found(PAGE.replace("</style>", x + "</style>", 1)) if "url()" in p], [])
 
@@ -612,7 +618,14 @@ class Broken(unittest.TestCase):
         for x in ("rgb(27.0 127 140)", "rgb(027,127,140)", "rgb(27,/**/127,140)", "\\72gb(27,127,140)", "r\\67 b(27 127 140)",
                   "rgb(10.59% 49.8% 54.9%)", "rgba(27 127 140 / .5)", "rgb(27 127 140/.5)", "rgb(2.7e1,127,140)"):
             self.fails(PAGE.replace("</style>", ".x{color:" + x + "}</style>", 1), r"--cyan's default #1b7f8c is written as rgb\(\)")
+        for x in ("rgb(+27 127 140)", "rgb(.27e2 127 140)", "rgb(27 127 140 / 1)"):
+            self.fails(PAGE.replace("</style>", ".x{color:" + x + "}</style>", 1), r"--cyan's default #1b7f8c is written as rgb\(\)")
         self.fails(PAGE.replace("</body>", '<i style="color:rgb(27.0 127 140)"></i></body>', 1), r"--cyan's default #1b7f8c is written as rgb\(\)")
+        # Hex outside the CSS: in an SVG colour attribute and in a script's string, read in the page's raw text.
+        self.fails(PAGE.replace("</body>", '<svg width="1" height="1"><rect width="1" height="1" fill="#1b7f8c"/></svg></body>', 1),
+                   r"--cyan's default #1b7f8c appears 2 times outside the schedule")
+        self.fails(PAGE.replace("</body>", '<script>document.body.dataset.x="#1B7F8C"</script></body>', 1),
+                   r"--cyan's default #1b7f8c appears 2 times outside the schedule")
         # And in a script, which isn't CSS: the page's text is read for rgb() too.
         self.fails(PAGE.replace("</body>", '<script>document.body.style.background="rgb(27.0, 127, 140)"</script></body>', 1),
                    r"--cyan's default #1b7f8c is written as rgb\(\)")
@@ -624,6 +637,27 @@ class Broken(unittest.TestCase):
         self.fails(PAGE.replace("</body>", '<svg width="0" height="0"><filter id="gr"></filter></svg></body>', 1), r"exactly one element with the id gr")
         self.fails(PAGE.replace("</body>", '<div id="gr"></div></body>', 1), r"exactly one element with the id gr")
         self.fails(PAGE.replace("</body>", '<svg><rect width="9" height="9" filter="url(#gr)"/></svg></body>', 1), r"more than one element draws through the grain's filter")
+
+    def test_the_grain_is_as_modelled(self):
+        # The grain draws no colour of the palette; any change to it, its filter included, is for review.
+        self.assertEqual([p for p in self.found(PAGE) if "grain" in p], [])
+        self.assertEqual(PAGE.count(check_palette.GRAIN), 1)
+        self.fails(PAGE.replace('<feColorMatrix type="saturate" values="0"/>', '<feColorMatrix type="saturate" values="3"/>', 1),
+                   r"the grain isn't written exactly as the check models it")
+        self.fails(PAGE.replace('filter="url(#gr)" opacity="0.05"', 'filter="url(#gr)" opacity="0.05" style="fill:var(--cyan)"', 1),
+                   r"the grain isn't written exactly as the check models it")
+        # The grain's filter renamed, and the id given to another element: refused by both rules.
+        page = PAGE.replace('<filter id="gr">', '<filter id="gr2">', 1).replace("</body>", '<div id="gr"></div></body>', 1)
+        self.fails(page, r"exactly one element with the id gr")
+        self.fails(page, r"the grain isn't written exactly as the check models it")
+
+    def test_no_use_or_marker(self):
+        # <use> draws a copy of other content, and <marker> draws at another shape's points: neither is read where it is drawn.
+        for x in ('<svg width="9" height="9"><use href="#gr"/></svg>', '<svg><defs><marker id="m"></marker></defs></svg>',
+                  '<svg><USE href="#x"/></svg>'):
+            self.fails(PAGE.replace("</body>", x + "</body>", 1), r"the page holds <(use|marker|USE)>")
+        # Only those elements: a custom element whose name starts the same way is not one of them.
+        self.assertEqual([p for p in self.found(PAGE.replace("</body>", "<use-note></use-note><markers></markers></body>", 1)) if "holds <" in p], [])
 
     def test_strict_json(self):
         # JSON.parse refuses NaN and Infinity, and keeps the last of a repeated key; the check refuses both.

@@ -1,5 +1,5 @@
 {
-  "about": "The space of palettes the page may show, one per UTC day. Within it, every palette keeps the page's text readable and the founder's palette rules. Seven accent colours turn only in hue, each keeping its own WCAG luminance to within 1% of its default's; none of them is a text colour. The axis may rest a little either side of the midpoint, so the ground stays near-neutral; where it rests changes text contrast as moving the slider does, and the colour check reads the page at both ends of the band. Shaped with Muse and confirmed by the founder, 2027-01-01. tools/check_palette.py checks the page's schedule against this file; palette/README.md says what that does and does not cover.",
+  "about": "The space of palettes the page may show, one per UTC day. Within it, every palette keeps the page's text readable and the founder's palette rules. Seven accent colours turn only in hue, each keeping its own WCAG luminance to within 1% of its default's and keeping apart from the colours it must not be taken for; none of them is a text colour. The bounds are the pace Muse chose on 1 January: about 4 to 5 degrees a day, direction held, within 30. The axis may rest a little either side of the midpoint, so the ground stays near-neutral; where it rests changes text contrast as moving the slider does, and the colour check reads the page at both ends of the band. Shaped with Muse and confirmed by the founder, 2027-01-01. tools/check_palette.py checks the page's schedule against this file; palette/README.md says what that does and does not cover.",
   "never_varies": [
     "text colours: --ink, --ink2, --grey and --faint, in light and dark mode",
     "the WCAG AA contrast floor (4.5:1 for body text)",
@@ -19,11 +19,24 @@
     "--sage": {"family": "cool", "default": "#75924f"}
   },
   "hue_rules": {
-    "max_offset_deg": 15,
-    "max_step_deg": 3,
+    "max_offset_deg": 30,
+    "max_step_deg": 6,
     "luminance_tolerance": 0.01,
     "max_chroma_change": 0.03,
     "max_chroma_step": 0.01
   },
+  "keep_apart": [
+    {"a": "--amber", "b": "--ochre", "min_deg": 20},
+    {"a": "--rust", "b": "--ochre", "min_deg": 20},
+    {"a": "--sage", "b": "--ochre", "min_deg": 20},
+    {"a": "--coral", "b": "--violet", "min_deg": 20},
+    {"a": "--rose", "b": "--violet", "min_deg": 20},
+    {"a": "--teal", "b": "--cyan", "min_deg": 15},
+    {"a": "--teal", "b": "--sage", "min_deg": 15},
+    {"a": "--amber", "b": "--coral", "min_deg": 15},
+    {"a": "--amber", "b": "--rose", "min_deg": 15},
+    {"a": "--rust", "b": "--coral", "min_deg": 15},
+    {"a": "--rust", "b": "--rose", "min_deg": 15}
+  ],
   "repeats": {"window_days": 7}
 }

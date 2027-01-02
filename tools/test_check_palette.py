@@ -83,7 +83,10 @@ def walk(name, target):
     out, back, at = [], [], 0.0
     while at < t - 0.6:
         lo, hi = at + 0.3, min(at + 2.9, t)
-        x = turned(name, *sorted((sign * lo, sign * hi)), prefer=max if sign > 0 else min)
+        try:
+            x = turned(name, *sorted((sign * lo, sign * hi)), prefer=max if sign > 0 else min)
+        except AssertionError:
+            break  # no eight-bit colour lands in the last stretch; stop short
         out.append(x); at = abs(offset(name, x))
     while at > 2.9:
         lo, hi = at - 2.9, at - 0.3
@@ -283,14 +286,15 @@ class Broken(unittest.TestCase):
 
     # Hue, chroma and the red-and-blue bands.
     def test_too_far_a_turn(self):
-        out, back = walk("--teal", RULES["max_offset_deg"] + 0.9)
-        self.assertTrue(RULES["max_offset_deg"] < max(abs(offset("--teal", x)) for x in out) <= RULES["max_offset_deg"] + 0.9)
-        self.fails(with_entries(dated((out, back), "--teal")), r"past max_offset_deg", only="past max_offset_deg")
+        # Rose, turned away from red's neighbours, meets no other rule on the way.
+        out, back = walk("--rose", RULES["max_offset_deg"] + 0.9)
+        self.assertTrue(RULES["max_offset_deg"] < max(abs(offset("--rose", x)) for x in out) <= RULES["max_offset_deg"] + 0.9)
+        self.fails(with_entries(dated((out, back), "--rose")), r"past max_offset_deg", only="past max_offset_deg")
 
     def test_a_turn_just_inside(self):
-        out, back = walk("--teal", -(RULES["max_offset_deg"] - 1))
-        self.assertGreater(max(abs(offset("--teal", x)) for x in out), RULES["max_offset_deg"] - 3)
-        self.passes(with_entries(dated((out, back), "--teal")))
+        out, back = walk("--rose", RULES["max_offset_deg"] - 1)
+        self.assertGreater(max(abs(offset("--rose", x)) for x in out), RULES["max_offset_deg"] - 3)
+        self.passes(with_entries(dated((out, back), "--rose")))
 
     def test_too_big_a_step(self):
         x = turned("--sage", RULES["max_step_deg"] + 0.3, RULES["max_step_deg"] + 0.9)
@@ -302,7 +306,7 @@ class Broken(unittest.TestCase):
     def test_the_step_into_the_first_entry(self):
         # Too far a first day, then a day back within a step: only the step into the first entry fails.
         s = RULES["max_step_deg"]
-        far = turned("--sage", s + 0.3, 2 * s - 0.2)
+        far = turned("--sage", s + 0.3, 2 * s - 0.2, prefer=min)
         near = turned("--sage", offset("--sage", far) - s + 0.2, s - 0.1)
         self.fails(with_entries(dated([far, near], "--sage")), r"2027-03-01: --sage turns", only="2027-03-01: --sage turns")
 
@@ -348,6 +352,29 @@ class Broken(unittest.TestCase):
         x = palette_schedule.turn(DEFAULTS["--rose"], 0, 0.07)
         self.assertEqual((check_palette.hue_class(x, 0.04), check_palette.hue_class(x, 0.08)), ("red", None))
         self.fails(with_entries([glion("2027-03-01", rose=x)]), r"reads as neither red nor blue at chroma 0\.08", space)
+
+    def test_rust_kept_from_ochre(self):
+        gap = next(p["min_deg"] for p in SPACE["keep_apart"] if (p["a"], p["b"]) == ("--rust", "--ochre"))
+        ochre = check_palette.oklch(check_palette.root_defaults(PAGE)["--ochre"])[2]
+        room = ochre - check_palette.oklch(DEFAULTS["--rust"])[2] - gap
+        out, back = walk("--rust", room + 2)
+        self.assertGreater(max(offset("--rust", x) for x in out), room)
+        self.fails(with_entries(dated((out, back), "--rust")), r"--rust and --ochre are [0-9.]+° apart in hue, closer than", only="apart in hue")
+        out, back = walk("--rust", room - 1.5)
+        self.passes(with_entries(dated((out, back), "--rust")))
+
+    def test_teal_and_cyan_never_trade_places(self):
+        gap = next(p["min_deg"] for p in SPACE["keep_apart"] if (p["a"], p["b"]) == ("--teal", "--cyan"))
+        room = check_palette.hue_gap(check_palette.oklch(DEFAULTS["--teal"])[2], check_palette.oklch(DEFAULTS["--cyan"])[2]) - gap
+        out, back = walk("--teal", room + 2)
+        self.assertGreater(max(offset("--teal", x) for x in out), room)
+        self.fails(with_entries(dated((out, back), "--teal")), r"--teal and --cyan are [0-9.]+° apart in hue", only="apart in hue")
+        out, back = walk("--teal", room - 1.5)
+        self.passes(with_entries(dated((out, back), "--teal")))
+
+    def test_keep_apart_names_real_colours(self):
+        space = copy.deepcopy(SPACE); space["keep_apart"].append({"a": "--teal", "b": "--nowhere", "min_deg": 10})
+        self.fails(PAGE, r"keep_apart names --teal and --nowhere", space)
 
     def test_the_colour_checks_bands(self):
         self.assertEqual(check_palette.hue_class(DEFAULTS["--rose"], 0.08), "red")

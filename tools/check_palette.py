@@ -35,6 +35,11 @@ rules on every day. What it checks:
   max_step, each hue by at most max_step_deg, and each chroma by at most
   max_chroma_step. A day with no entry shows the default palette, so the
   step into and out of such a day is measured from the default.
+- **Colours keep apart.** On every day, each pair in the space's keep_apart
+  list stays at least its min_deg apart in OKLCH hue: a drifting colour and
+  a fixed accent (--ochre, voice IX's colour, and --violet, the mediator,
+  read from the page's :root), or two drifting colours that are told apart
+  by hue, so no colour is taken for another or trades places with it.
 - **Defaults are defaults.** An entry chosen by "default" is exactly the
   default palette.
 - **No recent repeats.** No palette chosen by Glion repeats one shown in the
@@ -309,6 +314,18 @@ def problems(page, space):
                 out.append(f"{day}: {k} turns {hue_gap(Ha, Hb):.1f}° from the day before, past max_step_deg")
             if abs(Ca - Cb) > rules["max_chroma_step"] + 1e-9:
                 out.append(f"{day}: {k}'s chroma moves {Ca - Cb:+.3f} from the day before, past max_chroma_step")
+
+    # Pairs that keep apart, on every day with an entry and on the default palette itself.
+    for pair in space.get("keep_apart", []):
+        a, b, least = pair["a"], pair["b"], pair["min_deg"]
+        if not all(n in hues or n in root for n in (a, b)):
+            out.append(f"keep_apart names {a} and {b}, which aren't both drifting colours or :root colours")
+            continue
+        for day in [None] + days:
+            colours = by_date[day]["colours"] if day else defaults
+            ha, hb = (oklch(colours[n] if n in hues else root[n])[2] for n in (a, b))
+            if hue_gap(ha, hb) < least:
+                out.append(f"{day or 'the default palette'}: {a} and {b} are {hue_gap(ha, hb):.1f}° apart in hue, closer than {least}°")
 
     # No recent repeats among Glion's choices.
     window = datetime.timedelta(days=space["repeats"]["window_days"])

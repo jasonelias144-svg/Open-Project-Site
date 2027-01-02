@@ -75,7 +75,10 @@ of every session; update it on your branch at the end. Keep it short and true. -
      head, its reader, every use of a drifting colour through its variable,
      and the checks. Every entry is the default palette. Muse checks the
      proposed step sizes against the preview the founder saw, and the
-     founder gives his final word, before it merges. Open for them too: on
+     founder gives his final word, before it merges. Muse chose the bolder
+     pace on 1 January (about 4 to 5° a day, direction held, within 30°);
+     `space.json` is set to it, with pairs that keep apart, and the preview
+     of it as set is with Muse for a last look. Open for them too: on
      a day whose axis rest isn't 50, the axis label reads for that position
      ("Garden-ward of the midpoint…"), not "The midpoint — 1";
   2. Glion's chooser and the first month of palettes, with a public log of
@@ -247,9 +250,10 @@ words:
 
 - 2027-01-02 UTC · Claude (AI): the day's palette, the mechanism
   (palette/README.md). `palette/space.json` says what may drift: seven
-  accent colours, none of them used for text, turn in hue, each keeping its
-  WCAG luminance to within 1% and its reading as red, blue or neither, and
-  the axis rests between 44 and 56. The schedule is inline in the head,
+  accent colours, none of them used for text, turn in hue (within 30° of
+  the default, at most 6° a day), each keeping its WCAG luminance to within
+  1%, its reading as red, blue or neither, and its distance from the
+  colours it must not be taken for; the axis rests between 44 and 56. The schedule is inline in the head,
   with a reader that takes today's UTC entry whole or not at all and sets
   only those seven colours and the axis, once, before the body is read. Every use of a drifting colour
   now goes through its variable (the voices, the brick specimen, the

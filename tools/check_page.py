@@ -18,7 +18,9 @@ ways a page could reach elsewhere or show a figure. What it checks:
   URL_ATTRS (href, xlink:href, src, srcset, action, poster, data and the
   rest, on any element, as the parser decodes it) is an anchor on the page,
   the empty icon, or, on `<a href>` only, an address in
-  tools/page-links.json, each listed with why the page links it; no other
+  tools/page-links.json, each listed with why the page links it (another
+  site's under "links"; a page of this site, a relative path to a file in
+  the repository, under "pages"); no other
   attribute's value, decoded, holds an address of another site. No element
   has an inline handler (on...), and there are no SVG animation elements,
   which can set an address as the page runs. Elsewhere in the page, in its
@@ -365,7 +367,7 @@ def words_shown(text):
     return [(t, w) for t, w in shown if w]
 
 
-def policy_problems(metas):
+def policy_problems(metas, policy=POLICY):
     out = []
     csp = [m for m in metas if m.get("http-equiv", "").lower() == "content-security-policy"]
     if not csp:
@@ -387,13 +389,13 @@ def policy_problems(metas):
             out.append(f"CSP: {name} appears twice; a browser uses only the first")
             continue
         rules[name] = [t.lower() if t.startswith("'") else t for t in tokens[1:]]
-    for name, sources in POLICY.items():
+    for name, sources in policy.items():
         if name not in rules:
             out.append(f"CSP: no {name}")
         elif rules[name] != sources:
             out.append(f"CSP: {name} is {' '.join(rules[name]) or 'empty'}, not {' '.join(sources)}")
     for name in rules:
-        if name not in POLICY:
+        if name not in policy:
             out.append(f"CSP: {name} is not in the site's policy")
     refs = [m.get("content", "").lower() for m in metas if m.get("name", "").lower() == "referrer" and m["(in head)"]]
     if refs != ["no-referrer"]:
@@ -419,10 +421,28 @@ def unescaped(text):
     return re.sub(r"\\([^0-9a-fA-F\n])", r"\1", text)
 
 
-def problems(text, allowed, links=()):
+PAGE_PATH = re.compile(r"^(?![./\\])[A-Za-z0-9._/-]+$")
+
+
+def page_problems(pages, root=ROOT):
+    """Each listed page of this site is a relative path to a file that exists."""
+    out = []
+    for e in pages:
+        href = e.get("href", "")
+        if not PAGE_PATH.match(href) or ".." in href.split("/") or "//" in href:
+            out.append(f"a listed page that isn't a plain relative path: {href!r}")
+            continue
+        if not (root / href).is_file():
+            out.append(f"a listed page that doesn't exist: {href}")
+    return out
+
+
+def problems(text, allowed, links=(), pages=(), policy=POLICY):
     r = read(text)
-    out = policy_problems(r.metas)
+    out = policy_problems(r.metas, policy)
     listed = {e["href"] for e in links}
+    listed_pages = {e["href"] for e in pages}
+    out += page_problems(pages)
     # The SVG namespace names and loads nothing; it is allowed only as a
     # quoted string, as the page's scripts write it.
     quoted_ns = '"' + SVG_NS + '"'
@@ -433,7 +453,7 @@ def problems(text, allowed, links=()):
             continue
         if tag == "link" and attr == "href" and value == "data:,":
             continue
-        if tag == "a" and attr == "href" and value in listed:
+        if tag == "a" and attr == "href" and (value in listed or value in listed_pages):
             continue
         out.append(f"<{tag} {attr}> to somewhere not an anchor or a listed link: {value}")
     for tag, attr in r.handlers:
@@ -498,8 +518,8 @@ def problems(text, allowed, links=()):
 def main(argv):
     page = Path(argv[1]) if len(argv) > 1 else PAGE
     allowed = json.loads(NUMBERS.read_text(encoding="utf-8"))["allowed"]
-    links = json.loads(LINKS.read_text(encoding="utf-8"))["links"]
-    found = problems(page.read_text(encoding="utf-8"), allowed, links)
+    listing = json.loads(LINKS.read_text(encoding="utf-8"))
+    found = problems(page.read_text(encoding="utf-8"), allowed, listing["links"], listing.get("pages", []))
     for p in found:
         print(p)
     print(f"checked {page.name}: {len(found)} problem(s)")

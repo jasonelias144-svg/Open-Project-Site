@@ -483,6 +483,16 @@ async function enter(page, state) {
       return m.hasAttribute("open");
     });
     if (!opened) return "the menu didn't open";
+  } else if (state.enter === "details") {
+    // Every closed <details> the state's scope names, opened as a visitor
+    // opens it (another page's contents lists); leave() closes them again.
+    const n = await page.evaluate((sel) => {
+      const d = [...document.querySelectorAll(sel)].filter((e) => e.tagName === "DETAILS");
+      d.forEach((e) => { if (!e.open) { e.dataset.colourOpened = "1"; e.open = true; } });
+      return d.filter((e) => e.open).length === d.length ? d.length : -1;
+    }, state.scope);
+    if (n === 0) return `the page has no ${state.scope}`;
+    if (n < 0) return `a ${state.scope} didn't open`;
   }
   return null;
 }
@@ -491,6 +501,7 @@ async function leave(page) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     document.querySelectorAll("button.voice.sounding").forEach((b) => b.classList.remove("sounding"));
     const m = document.getElementById("siteMenu"); if (m) m.removeAttribute("open");
+    document.querySelectorAll("details[data-colour-opened]").forEach((d) => { d.open = false; delete d.dataset.colourOpened; });
     document.querySelectorAll("#staff > g[data-was-opacity]").forEach((g) => { g.setAttribute("opacity", g.dataset.wasOpacity); delete g.dataset.wasOpacity; });
   });
 }

@@ -15,14 +15,15 @@ of every session; update it on your branch at the end. Keep it short and true. -
   github.io address until #17 named the domain; that address now redirects
   to it. The founder's go for the launch: "Consider this on official GO for
   the midnight PST launch."
-- Version: `main` at 4458353 (#19, merged 2027-01-01 03:16 UTC). Its Pages
-  deploy failed first with a server error from GitHub (502, "Please re-run
-  the deployment at a later time"); the one re-run deployed it, and at
-  03:29 UTC the page served at the domain was byte-identical to `main`'s.
+- Version: `main` at 6a9e2a3 (#20, the menu, merged 2027-01-01 05:00 UTC).
   The domain has been served over HTTPS since 20:57 UTC on 2026-12-31 (#17).
-- Last check of #19's deploy: 2027-01-01 03:29 UTC, the page served at the
-  domain compared with `main`'s (byte-identical) and the lab page loaded
-  (200); the console and the outside links weren't checked then.
+- Last check of #20's deploy: 2027-01-01 05:02 UTC. The page served at the
+  domain matched `main`'s; it loaded in Chromium on desktop (light mode) and
+  phone (dark mode) with no console errors or failed requests; the menu
+  opened with its seven entries; and all 20 outside links returned 200.
+- #19's deploy (4458353) failed first with a server error from GitHub (502,
+  "Please re-run the deployment at a later time"); the one re-run deployed
+  it, and at 03:29 UTC the page served was byte-identical to `main`'s.
 - Last full check: 2026-12-31 21:00 UTC, the release check in AGENTS.md
   ("Release"), passed. The domain loads over HTTPS (a certificate check from
   outside this session too). The homepage and the lab page served are
@@ -56,15 +57,34 @@ of every session; update it on your branch at the end. Keep it short and true. -
   conversation records. He asked for it by midnight Pacific that night (08:00 UTC on 1 January).
   The outputs are The Living Codex, Art of Peace and the Strategist, The
   Formless Way, A Mathematical Theory of Opposites and Open Invention; the
-  records are the public catalogue and the page about its search. Neither
-  The Living Codex (in preparation) nor The Formless Way (not yet public)
-  has a public edition yet, and Open Invention has just started, with no
-  designs yet; the menu says so beside each. Next
-  for the Living Codex is his presentation: "giving the words more space on
-  a page, like a poem in a book", with the original's indentation, italics,
-  bold, dashes and lines, which wait on the formatted original (being split
-  into parts small enough to read) and his word on its credit line; The
-  Formless Way waits on his word on a public edition.
+  records are the public catalogue and the page about its search. The
+  Formless Way (not yet public) has no public edition yet, and Open
+  Invention has just started, with no designs yet; the menu says so beside
+  each. The Formless Way waits on his word on a public edition.
+- **The Living Codex excerpt** (this branch; the founder's direction,
+  relayed by Muse on 2026-12-31, Pacific time: "I want, at least this,
+  accessible day one."): Parts LIX, Identity, and LX, Communion, in
+  `codex/` (record `002-The_Living_Codex-full`, lines 97,828 to 102,533;
+  `codex/source/README.md`), with a contents page, and the menu's entry now
+  opens it as an excerpt. The words are unchanged from the record; only the
+  layout is the site's. Every page says who wrote the text, as the
+  handbook's writing standard and decision 0008 require, and the build
+  refuses to run without that line. The founder confirmed the text as it
+  stands and gave the credit line on 2 January 2027: "Written by ChatGPT in
+  August 2026, based on a small original version from DeepSeek. Produced by
+  Jason Skophammer." In his words: "ChatGPT wrote it. Based on an original
+  small version from DeepSeek. Both resulted from numerous hours or days of
+  conversations, but neither were written by me." And: "I feel ok taking
+  credit as a producer or director. Not the source." Each Part was read in
+  full by a different independent reader, and nothing private was found
+  (#21's first review, 2027-01-01); three review rounds in all, the third
+  approving, and Muse signed off the changed wording (Drive note
+  20270101T0639Z-muse-codex-v2-signoff-to-claude). The CC0 line
+  follows decision 0003 and needs no confirmation. Later: his
+  presentation of the whole Codex,
+  "giving the words more space on a page, like a poem in a book", with the
+  original's indentation, italics, bold, dashes and lines, which waits on
+  the formatted original (being split into parts small enough to read).
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -113,7 +133,9 @@ words:
    contrast (WCAG 2.1 AA) and the founder's palette rules in light and dark
    mode, on desktop and phone, with and without reduced motion, at three
    axis positions and in four states (the fourth, with the menu open, since
-   2027-01-01).
+   2027-01-01). `tools/check_codex_colours.cjs` reads the Living Codex
+   pages with the same rules, at rest and with their contents open, and
+   `tools/build_codex.py --check` checks they match their source.
    Each header states its limits.
 4. Done (2026-12-31): GitHub Pages with the founder's domain, from his own
    account (his decision, 2026-12-30). The release check is in "Live".
@@ -167,8 +189,17 @@ words:
   0023 doesn't name them among the numbers allowed, so the page puts them
   into words until he says, and its labels name versions (Glion's v9.5.0)
   rather than counts.
+
 ## Noticed
 
+- For a follow-up, once #21 merges: Open Inquiry's records catalogue lists
+  `002-The_Living_Codex-full` with no public edition and no collaborator
+  (`"with": null`); its entry can point to these Parts and take the
+  collaborators and date the founder confirms. And the release check
+  should confirm that Pages serves
+  `codex/source/the-living-codex-parts-lix-lx.txt` as UTF-8 (GitHub Pages
+  sends `charset=utf-8` for text files; `python3 -m http.server` sends no
+  charset, so a browser may show its dashes and quotes garbled locally).
 - The lab page's browser check (`lab/living-society/tests/browser_check.cjs`)
   runs locally only; CI covers its forget behaviour through checks on the
   script's text. The colours job already installs Chromium, so CI could
@@ -182,11 +213,12 @@ words:
   second review; it was already so on main. For a follow-up.
 - With the retry in a fresh browser (#11), the page stopped answering and a
   view was retried in 10 of the 48 check runs after `3b74ba1`, up to
-  `4458353` (15 views in all; counted from the colour job's notes). Each passed on its retry except one view at `642bd81` in #19 (dark
-  mode, reduced motion, 390×844, axis 0), which hung again and failed that
-  run; the next commit's run passed.
-- The colour check has hung in CI three times, in the nine real runs from
-  `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
+  `4458353` (15 views in all; counted from the colour job's notes). Each
+  passed on its retry except one view at `642bd81` in #19 (dark mode,
+  reduced motion, 390×844, axis 0), which hung again and failed that run;
+  the next commit's run passed.
+- Before the retry (#11), the colour check hung in CI three times, in the
+  nine real runs from `c029450` to `3b74ba1`, and never here: twice in the scroll-through; at
   `c029450` nothing shows where. There the whole step hung for about 20
   minutes, with no progress lines and no time limit. At `cdb04c2` one view (light mode, reduced
   motion, 390×844, axis at ∞) didn't finish in 120 s, while the other 23
@@ -228,6 +260,29 @@ words:
 
 ## Log
 
+- 2027-01-02 UTC · Claude (AI): the founder confirmed the Living Codex
+  excerpt's text as it stands and gave its credit line, "Written by ChatGPT
+  in August 2026, based on a small original version from DeepSeek. Produced
+  by Jason Skophammer.", ruling out both earlier proposals, since each named
+  him as a writer. `CREDIT` in `tools/build_codex.py` carries it, the pages
+  are rebuilt (the contents page, both Parts and every footer), and the
+  source README's "Who wrote it" quotes his words. A test holds the line to
+  his wording.
+- 2027-01-01 UTC · Claude (AI): the Living Codex excerpt (Parts LIX and LX)
+  in `codex/`, built from its verbatim source by `tools/build_codex.py`
+  (tested, and checked in CI), with its own colour check; the menu's entry
+  opens it, and the menu's note says it opens on this site. The builder's
+  tests check the pages against the source in order, line by line, pin the
+  pages' own policy, run `tools/check_page.py`'s checks on them (all but its
+  number rule), and fail on any other file in `codex/`.
+  `tools/check_page.py` now also allows links to pages of this site listed
+  in `tools/page-links.json`, and checks each exists.
+- 2027-01-01 UTC · Claude (AI): #20 merged (the menu) at 05:00 UTC, before
+  midnight Pacific as the founder asked. Two independent reviews asked for
+  changes (the open panel covered the links under it on narrow screens; the
+  wording of the search entry, The Formless Way and Open Invention); a short
+  independent check approved the fixes, and Muse signed off on the final
+  wording.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and
@@ -269,7 +324,9 @@ words:
   description, footer, colophon and NeuroMod passages brought up to date,
   the top comment removed, a privacy line in the footer and in README and
   AGENTS, `.nojekyll`, and `tools/check_cname.py` in CI.
-- 2026-12-29 UTC · Claude (AI): merged #3, the Living Society lab page, after Gemini's sign-off (`gemini-0115`); Muse's and Codex's were already in. The page isn't linked from the homepage.
+- 2026-12-29 UTC · Claude (AI): merged #3, the Living Society lab page,
+  after Gemini's sign-off (`gemini-0115`); Muse's and Codex's were already
+  in. The page isn't linked from the homepage.
 - 2026-12-27 UTC · Claude (AI): `AGENTS.md`'s Run line no longer says there is
   no site, and its Release line now says how a release is checked and recorded,
   as P6 asks. Nothing about launch day is decided here.

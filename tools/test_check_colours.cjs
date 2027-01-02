@@ -582,6 +582,22 @@ test("a scroll-through that runs out of time while the page still answers isn't 
   assert.ok(out.problems.some((p) => p.detail === "the scroll-through didn't finish in 2 s (the page still answered)"), JSON.stringify(out.problems));
 });
 
+test("a closed <details> is read opened, in a state that opens it, and closed again after", async () => {
+  // Faint text inside a closed contents list: hidden at rest, so no problem;
+  // opened by the state, its contrast is a problem; closed again after, so
+  // the next state reads the page as a visitor left it.
+  const f = page(`<details class="toc"><summary>Contents</summary><ol><li style="color:#999">Too faint.</li></ol></details>
+    <style>details.toc:not([open])>ol{display:none}</style>`);
+  const opened = { name: "with the contents open", scope: "details.toc", enter: "details" };
+  const rest = await checkPage(f, { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(rest), []);
+  const out = await checkPage(f, { views: VIEWS, states: [opened, STATES[0]] });
+  assert.ok(out.problems.some((p) => p.rule === "contrast" && p.label.endsWith("with the contents open")), JSON.stringify(out.problems));
+  assert.ok(!out.problems.some((p) => p.label.endsWith("at rest")), JSON.stringify(out.problems));
+  const none = await checkPage(page(`<p>No contents here.</p>`), { views: VIEWS, states: [opened] });
+  assert.ok(none.problems.some((p) => p.rule === "unread" && p.detail === "the page has no details.toc"), JSON.stringify(none.problems));
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = (ROOT / "index.html").read_text(encoding="utf-8")
 ALLOWED = json.loads((ROOT / "tools" / "page-numbers.json").read_text(encoding="utf-8"))["allowed"]
 LINKS = json.loads((ROOT / "tools" / "page-links.json").read_text(encoding="utf-8"))["links"]
+PAGES = json.loads((ROOT / "tools" / "page-links.json").read_text(encoding="utf-8")).get("pages", [])
 POLICY = "default-src 'none'; script-src 'unsafe-inline'"
 LINK = LINKS[0]["href"]
 
@@ -20,13 +21,16 @@ def broken(old, new, count=1):
 
 class Page(unittest.TestCase):
     def test_the_page_passes(self):
-        self.assertEqual(check_page.problems(PAGE, ALLOWED, LINKS), [])
+        self.assertEqual(check_page.problems(PAGE, ALLOWED, LINKS, PAGES), [])
 
     def test_every_entry_says_what_it_is_and_why(self):
         for e in ALLOWED:
             self.assertTrue(e.get("pattern") and e.get("kind") and e.get("why"), e)
         for e in LINKS:
             self.assertTrue(e.get("href", "").startswith("https://") and e.get("why"), e)
+        for e in PAGES:
+            self.assertTrue(e.get("href") and e.get("why"), e)
+        self.assertEqual(check_page.page_problems(PAGES), [])
 
     def test_the_policy_is_the_sites(self):
         self.assertEqual(check_page.policy_problems(check_page.read(PAGE).metas), [])
@@ -36,8 +40,20 @@ class Breaks(unittest.TestCase):
     """Each break is caught, by the problem it names."""
 
     def caught(self, page, words):
-        found = check_page.problems(page, ALLOWED, LINKS)
+        found = check_page.problems(page, ALLOWED, LINKS, PAGES)
         self.assertTrue(any(words in p for p in found), f"{words!r} not in {found}")
+
+    # Pages of this site: listed, relative, and there.
+    def test_a_link_to_an_unlisted_page_of_this_site(self):
+        self.caught(broken('href="codex/index.html"', 'href="codex/part-59.html"'),
+                    "not an anchor or a listed link: codex/part-59.html")
+
+    def test_a_listed_page_that_is_missing_or_not_relative(self):
+        for href, words in (("codex/missing.html", "doesn't exist"), ("/codex/index.html", "isn't a plain relative path"),
+                            ("../index.html", "isn't a plain relative path"), ("codex/../index.html", "isn't a plain relative path"),
+                            ("https://example.org/", "isn't a plain relative path"), ("codex//index.html", "isn't a plain relative path")):
+            found = check_page.page_problems([{"href": href, "why": "test"}])
+            self.assertTrue(any(words in p for p in found), f"{href}: {found}")
 
     # The policy, read as a browser reads it.
     def test_no_policy(self):
@@ -121,7 +137,7 @@ class Breaks(unittest.TestCase):
         for markup in ('<area href="\\\\example.invalid/">', '<svg><a xlink:href="https:&#47;&#47;example.invalid/">x</a></svg>',
                        '<img src="https&#58;&#47;&#47;example.invalid/x.png">', '<img src="\\/host/x.png">',
                        '<video poster="//example.invalid/x.png"></video>', '<img srcset="a.png 1x, //example.invalid/b.png 2x">'):
-            found = check_page.problems(broken("</body>", markup + "</body>"), ALLOWED, LINKS)
+            found = check_page.problems(broken("</body>", markup + "</body>"), ALLOWED, LINKS, PAGES)
             self.assertTrue(any("not an anchor or a listed link" in p for p in found), (markup, found))
 
     def test_escaped_addresses_in_scripts_and_styles(self):
@@ -219,7 +235,7 @@ class Breaks(unittest.TestCase):
         self.caught(broken("</body>", '<div class="n">7</div></body>'), "'7'")
 
     def test_a_footnote_marker_passes_only_as_a_footnote(self):
-        self.assertEqual(check_page.problems(broken("</body>", "<p>text<sup>8</sup></p></body>"), ALLOWED, LINKS), [])
+        self.assertEqual(check_page.problems(broken("</body>", "<p>text<sup>8</sup></p></body>"), ALLOWED, LINKS, PAGES), [])
 
     def test_a_figure_in_an_attribute(self):
         self.caught(broken("</body>", '<span aria-label="345 bricks built">x</span></body>'), "'345'")
@@ -272,14 +288,14 @@ class Breaks(unittest.TestCase):
     def test_more_ways_to_send_or_leave(self):
         for code in ("location  ='/x'", "location\t='/x'", "location['href']='/x'", "loc\\u0061tion.href='/x'",
                      "\\u006cocalStorage.setItem('k','v')", "self.open('/x')", "fetch ('/x')"):
-            found = check_page.problems(broken("</script>", code + ";</script>"), ALLOWED, LINKS)
+            found = check_page.problems(broken("</script>", code + ";</script>"), ALLOWED, LINKS, PAGES)
             self.assertTrue(any("a way to send, keep or leave" in p for p in found), (code, found))
         self.caught(broken("</style>", "@\\69mport url(x.css);</style>"), "@import")
 
     def test_every_aria_attribute_but_id_references(self):
         for attr in ("aria-placeholder", "aria-braillelabel", "aria-rowindextext", "aria-setsize", "aria-level", "aria-rowcount"):
             self.caught(broken("</body>", f'<span {attr}="345 bricks">x</span></body>'), "'345'")
-        self.assertEqual([p for p in check_page.problems(broken("</body>", '<span aria-labelledby="a345">x</span></body>'), ALLOWED, LINKS) if "345" in p], [])
+        self.assertEqual([p for p in check_page.problems(broken("</body>", '<span aria-labelledby="a345">x</span></body>'), ALLOWED, LINKS, PAGES) if "345" in p], [])
 
     def test_metas_by_name_property_or_itemprop(self):
         self.caught(broken('<meta name="referrer"', '<meta name="x" property="og:description" content="345 bricks"><meta name="referrer"'), "'345'")
@@ -346,16 +362,16 @@ class Breaks(unittest.TestCase):
         for page in (broken("</body>", '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></body>'),
                      broken("</script>", "var n='http://www.w3.org/2000/svg';</script>"),
                      broken("seasons and hazards.", "seasons and hazards. File: the record.")):
-            self.assertEqual(check_page.problems(page, ALLOWED, LINKS), [])
+            self.assertEqual(check_page.problems(page, ALLOWED, LINKS, PAGES), [])
         # Prose may name what the page must not do, in its text and in the
         # attributes shown as words.
         for words in ("Plain HTML, CSS and JavaScript: nothing else.", "Each record has a location.",
                       "Each worker (human or AI) signs.", "Nothing to import (or fetch (later)).",
                       "Ask the navigator.", "No form, no iframe, no websocket."):
             self.assertEqual(check_page.problems(broken("seasons and hazards.", "seasons and hazards. " + words),
-                                                 ALLOWED, LINKS), [], words)
+                                                 ALLOWED, LINKS, PAGES), [], words)
             self.assertEqual(check_page.problems(broken("</body>", f'<span title="{words}"></span></body>'),
-                                                 ALLOWED, LINKS), [], words)
+                                                 ALLOWED, LINKS, PAGES), [], words)
         # Words a script or style shows, and an input's value, are still matched.
         for page in (broken("</script>", 'var w = "Each record has a location.";</script>'),
                      broken("</style>", '.x::after{content:"Each record has a location."}</style>'),

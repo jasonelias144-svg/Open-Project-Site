@@ -20,11 +20,31 @@ in the head; no address in an attribute but anchors, the empty icon and links
 to listed project addresses ([`tools/page-links.json`](tools/page-links.json));
 no inline handlers; none of the plain ways to reach another site; anchors
 that land; and no number without a listed reason
-([`tools/page-numbers.json`](tools/page-numbers.json)). It reads the page as
+([`tools/page-numbers.json`](tools/page-numbers.json)). Other pages of this
+site that the homepage links to are listed in `tools/page-links.json` under
+`"pages"`, and must exist. The check reads the page as
 Python's HTML parser does; what it can't see (markup a browser reads
 differently, numbers the browser or a script makes, an address a script
 builds) is in its first lines, and is left to review and to the policy,
 as is a page written to get round the check.
+
+## The Living Codex
+
+[`codex/`](codex/index.html) publishes two Parts of *The Living Codex*, the
+founding text of the project's official records (stage 002): Part LIX,
+Identity, and Part LX, Communion, with a contents page. Their words are
+unchanged from the record; only the layout is the site's. Every page says
+who wrote the text and which record lines it shows. The rest of *The Living
+Codex* is not published yet.
+
+The pages are written by `tools/build_codex.py` from the plain text in
+`codex/source/`: lines 97,828 to 102,533 of the record
+`002-The_Living_Codex-full`. [`codex/source/README.md`](codex/source/README.md)
+gives the record's size and SHA-256, and says that each Part was read in
+full by a different independent reader, and nothing private was found. The
+builder pins the text's SHA-256. Its `--check` rebuilds the pages in CI and
+fails on any difference, and on any other file, or any symbolic link, in
+`codex/`.
 
 ## What it will be
 

@@ -3,7 +3,7 @@ r"""Check the page's palette schedule against the palette space.
 The page may show a different palette each UTC day (palette/README.md). The
 schedule is inline in index.html, in one
 `<script type="application/json" id="palette-schedule">` in the head, because
-the page's policy allows no requests. The space of allowed palettes is
+the page's policy lets it fetch nothing. The space of allowed palettes is
 palette/space.json. This check makes sure every scheduled palette lies inside
 that space, so that the page stays readable and keeps the founder's palette
 rules on every day. What it checks:
@@ -19,8 +19,15 @@ rules on every day. What it checks:
   comes before it. Its text holds neither "<!--" nor "<script", and it ends
   at a `</script` that a browser also ends it at. The text is a JSON object
   with exactly "space" (the path of the space file) and "entries" (a list).
-  In these ways the check is stricter than the reader: whatever it passes,
-  the reader shows as written.
+  The reader's start tag is a bare <script>, so it runs at once as a classic
+  script; no self-closing start tag of a raw-text element (<script/>,
+  <style/>, <title/> and the like, which a browser reads on past where this
+  parser stops) comes before the reader ends; and no data-axis-rest
+  attribute is written in the markup, since only the reader may set where
+  the axis rests. In these ways the check is stricter than the reader.
+  Together with tools/test_palette_reader.cjs, which runs the same pages in
+  Chromium, this is meant to make sure that whatever the check passes, the
+  reader shows as written.
 - **Each entry** has exactly "date", "axis_rest", "colours" and "chosen_by":
   - "date" is a real date, written YYYY-MM-DD, and the dates rise strictly;
   - "chosen_by" is "default" or "glion";
@@ -34,8 +41,10 @@ rules on every day. What it checks:
   - its OKLCH chroma is within max_chroma_change of its default's;
   - **no new red or blue:** as the page draws it, under the axis's
     saturate() filter (read from the page's `.sat` rule) at every position of
-    the slider, and unfiltered, it never reads as red or as blue where its
-    default's hue doesn't. Red and blue are the rendered colour check's bands
+    the slider (read from #axisSlider's min, max and step), and unfiltered,
+    it never reads as red or as blue where its default's hue doesn't, both
+    as Chromium draws it, in eight bits, and as the rendered colour check
+    computes it, unrounded. Red and blue are the rendered colour check's bands
     (tools/check_colours.cjs, hue()); a colour counts once it is strong enough
     for that check to read it (OKLCH chroma 0.04, the lower of its floors). A
     colour may lose a red reading; it may not gain one, nor a blue one.
@@ -60,8 +69,9 @@ rules on every day. What it checks:
   of the colour. The reader reads the schedule by its id, sets exactly the
   space's drifting colours (`var drifting=[...]`) and accepts an axis rest
   only within the space's band (`band=[min,max]`).
-- **What visitors have seen stays** (with --base, in CI on a pull request,
-  against the base branch's page, which is the one live): on every UTC date
+- **What visitors have seen stays** (with --base; in CI on a pull request,
+  against main's page, the one live, and on a push to main, against the page
+  live until the push): on every UTC date
   up to and including today, the palette the new schedule shows is the one
   the base showed, a day with no entry showing the default.
 
@@ -70,8 +80,8 @@ What it can't see: how the palette looks. The rendered colour check
 and what lies beneath; this check reads numbers, and of the drawing it models
 only the saturate() filter. Luminance is checked on each colour as written:
 the filter and some opacities change rendered luminance by a few percent near
-the midpoint and by up to about a tenth at the axis's ends
-(palette/README.md). None of these colours is a text colour. Other ways of
+the midpoint, and at the axis's ends by up to about a tenth for most colours
+and nearly a fifth for --teal at its widest turn (palette/README.md). None of these colours is a text colour. Other ways of
 writing a colour (hsl(), a named colour, a colour a script builds) are left
 to review.
 
@@ -104,7 +114,8 @@ BLUE_FROM, BLUE_TO = 220, 280
 MIN_CHROMA = 0.04
 # The axis's filter on the colours it draws (index.html, .sat): saturate(A + t * B), t from 0 to 1.
 SAT_RULE = re.compile(r"\.sat\{filter:saturate\(calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\}")
-AXIS_SAMPLES = 40
+# The slider that sets --t (index.html, #axisSlider): --t is its value over 100.
+SLIDER = re.compile(r"<input\b[^>]*\bid=\"axisSlider\"[^>]*>")
 
 
 # Colour: sRGB hex to WCAG relative luminance and to OKLCH (Björn Ottosson's OKLab).
@@ -122,7 +133,12 @@ def luminance(h):
 
 
 def oklch(h):
-    r, g, b = (_linear(c) for c in _channels(h))
+    return oklch_rgb(*_channels(h))
+
+
+def oklch_rgb(r, g, b):
+    """OKLCH of gamma-encoded sRGB channels in [0, 1], rounded or not."""
+    r, g, b = (_linear(c) for c in (r, g, b))
     l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
     m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
     s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
@@ -153,32 +169,45 @@ def hue_class(h, min_chroma):
     return band(H) if C >= min_chroma else None
 
 
-def saturated(h, s):
-    """The colour drawn under CSS filter: saturate(s), on eight-bit sRGB as browsers apply it."""
+def saturated_channels(h, s):
+    """The colour drawn under CSS filter: saturate(s), as the Filter Effects specification defines it
+    on sRGB channels, clamped but not rounded: what tools/colour_probe.js reads."""
     r, g, b = _channels(h)
     m = [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s,
          0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s,
          0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
     out = (m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b)
-    return "#" + "".join(f"{round(min(1, max(0, c)) * 255):02x}" for c in out)
+    return tuple(min(1, max(0, c)) for c in out)
+
+
+def saturated(h, s):
+    """The colour Chromium draws under saturate(s): the same, rounded to eight bits."""
+    return "#" + "".join(f"{round(c * 255):02x}" for c in saturated_channels(h, s))
 
 
 def saturations(page):
-    """Every saturate() the axis's filter can set, and unfiltered (1), or None without the filter."""
-    m = SAT_RULE.search(page)
-    if not m:
+    """Every saturate() the axis's filter can set, one for each position of the slider, and unfiltered
+    (1); or None without the filter or the slider."""
+    m, slider = SAT_RULE.search(page), SLIDER.search(page)
+    if not m or not slider:
+        return None
+    attrs = dict(re.findall(r'\b(min|max|step)="(\d+)"', slider.group(0)))
+    if set(attrs) != {"min", "max", "step"} or int(attrs["step"]) < 1:
         return None
     a, b = float(m.group(1)), float(m.group(2))
-    return sorted({1.0} | {a + b * i / AXIS_SAMPLES for i in range(AXIS_SAMPLES + 1)})
+    positions = range(int(attrs["min"]), int(attrs["max"]) + 1, int(attrs["step"]))
+    return sorted({1.0} | {a + b * v / 100 for v in positions})
 
 
 def new_red_or_blue(v, default, sats):
-    """(saturate, reading, default's reading) where v reads as red or blue and its default's hue doesn't, or None."""
+    """(saturate, reading, default's reading) where v reads as red or blue and its default's hue doesn't,
+    as Chromium draws it (eight-bit) or as the rendered colour check reads it (unrounded), or None."""
     for sat in sats:
-        _L, C, H = oklch(saturated(v, sat))
-        now, was = band(H), band(oklch(saturated(default, sat))[2])
-        if C >= MIN_CHROMA and now is not None and now != was:
-            return sat, now, was
+        for drawn in (lambda h: oklch(saturated(h, sat)), lambda h: oklch_rgb(*saturated_channels(h, sat))):
+            _L, C, H = drawn(v)
+            now, was = band(H), band(drawn(default)[2])
+            if C >= MIN_CHROMA and now is not None and now != was:
+                return sat, now, was
     return None
 
 
@@ -196,10 +225,19 @@ class _Finder(check_page.Reader):
     start tag is read: where it starts, whether the head is still open, what
     it is inside, and (for a script) its text."""
 
+    # Elements whose text a browser reads raw up to their end tag, even when their start tag is
+    # written self-closing; Python's parser closes them at once.
+    RAW_TEXT = {"script", "style", "title", "textarea", "noframes", "noscript", "xmp", "iframe", "noembed", "plaintext"}
+
     def __init__(self):
         super().__init__()
-        self.found, self.all_scripts = [], []
+        self.found, self.all_scripts, self.self_closed_raw, self.axis_rest_attrs = [], [], [], []
         self._script = None
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in self.RAW_TEXT:
+            self.self_closed_raw.append((tag, self.getpos()))
+        super().handle_startendtag(tag, attrs)
 
     def handle_starttag(self, tag, attrs):
         inside = set(self.stack)
@@ -211,6 +249,8 @@ class _Finder(check_page.Reader):
                "in_head": self.head_open, "hidden": bool(inside & {"template", "noscript"}), "text": ""}
         if a.get("id") == SCHEDULE_ID:
             self.found.append(rec)
+        if "data-axis-rest" in a:
+            self.axis_rest_attrs.append(rec)
         if tag == "script":
             self.all_scripts.append(rec)
             self._script = rec
@@ -245,7 +285,8 @@ def read_page(page):
     out = [] if e["in_head"] else ["the palette schedule isn't in the page's head"]
     start = _offset(page, e["pos"])
     text_start = start + len(e["start_tag"])
-    text_end = page.lower().find("</script", text_start)
+    found_end = re.compile("</script", re.I).search(page, text_start)
+    text_end = found_end.start() if found_end else -1
     if page[start:text_start] != e["start_tag"] or text_end < 0:
         return out + ["the palette schedule couldn't be found where the parser read it"], None, None
     if page[text_end + len("</script"):text_end + len("</script") + 1] not in ("\t", "\n", "\f", "\r", " ", "/", ">"):
@@ -261,6 +302,14 @@ def read_page(page):
         out.append("the palette reader isn't in the page's head, so the page would be drawn before it runs")
     if _offset(page, r["pos"]) < end:
         out.append("the palette schedule doesn't end before the palette reader begins, so the reader can't see it")
+    if r["start_tag"] != "<script>":
+        out.append(f"the palette reader's start tag is {r['start_tag']}; it must be a bare <script>, which a browser runs at once as a classic script")
+    reader_end = _offset(page, r["pos"]) + len(r["start_tag"]) + len(r["text"])
+    for tag, pos in f.self_closed_raw:
+        if _offset(page, pos) < reader_end:
+            out.append(f"the page has a self-closing <{tag}/> before the palette reader ends; a browser reads on past it to its end tag, so the reader might never run")
+    for rec in f.axis_rest_attrs:
+        out.append(f"the page's markup sets data-axis-rest on <{rec['tag']}>; only the palette reader may set where the axis rests")
     return out, (start, text_start, text_end, end), r["text"]
 
 
@@ -321,7 +370,7 @@ def problems(page, space):
         return out
     sats = saturations(page)
     if sats is None:
-        out.append("the page has no .sat rule in the form saturate(calc(A + var(--t)*B)), so the colours can't be judged as drawn")
+        out.append("the page has no .sat rule in the form saturate(calc(A + var(--t)*B)), or no #axisSlider with min, max and step, so the colours can't be judged as drawn")
         sats = [1.0]
     start, text_start, text_end, end = span
     out += _copies_problems(page[:start] + page[end:], defaults)

@@ -157,9 +157,27 @@ function check(name, cond, detail) {
       const r = await read(browser, file);
       check(`agreement: ${name} is refused by the check, and the page shows the default palette`, !checkPasses(file) && isDefault(r) && r.errors.length === 0, r);
     }
+    // Pages the reader can't show as written, whatever their schedule: the check refuses each.
+    const readerStart = PAGE.lastIndexOf("<script>", PAGE.indexOf("var drifting="));
+    const withToday = (page) => page.replace(TAG, (_m, a, _b, c) => a + schedule([glion(TODAY, { "--teal": teal }, { axis_rest: 52 })]) + c);
+    const around = (before, after) => withToday(PAGE.slice(0, readerStart) + before + PAGE.slice(readerStart, readerEnd) + after + PAGE.slice(readerEnd));
+    const notAsWritten = {
+      // A module runs after the page's main script: the colours change, the slider doesn't follow.
+      "a reader marked type=module": { file: write(withToday(PAGE.slice(0, readerStart) + '<script type="module">' + PAGE.slice(readerStart + "<script>".length))), shown: (r) => r.slider === "50" },
+      "a reader marked type=text/plain": { file: write(withToday(PAGE.slice(0, readerStart) + '<script type="text/plain">' + PAGE.slice(readerStart + "<script>".length))), shown: isDefault },
+      // Python's parser closes <style/> at once; Chromium reads on to </style>, so the reader never runs.
+      "a self-closing <style/> before the reader": { file: write(around("<style/>", "</style>")), shown: isDefault },
+      "a self-closing <script/> before the schedule": { file: write(withToday(PAGE.replace(OPEN, "<script/>" + OPEN))), shown: isDefault, errors: true },
+      // The page's main script reads the attribute; the reader clears it, so the axis rests at the midpoint.
+      "an axis rest written in the markup, with no entry today": { file: write(PAGE.replace("<html ", '<html data-axis-rest="100" ')), shown: (r) => isDefault(r) && r.slider === "50" },
+    };
+    for (const [name, c] of Object.entries(notAsWritten)) {
+      const r = await read(browser, c.file);
+      check(`agreement: ${name} is refused by the check (the page doesn't show an entry as written)`, !checkPasses(c.file) && c.shown(r) && (c.errors || r.errors.length === 0), r);
+    }
     // tools/check_palette.py models the axis's filter as CSS's saturate matrix on eight-bit sRGB; Chromium draws the same.
-    const samples = ["#1b7f8c", "#217e93", "#9c4f16", "#9f4c2c", "#bf5478", "#75924f"];
-    const sats = [0.12, 0.5, 1.0, 1.4762, 1.67];
+    const samples = ["#1b7f8c", "#217e93", "#9c4f16", "#9f4c2c", "#bf5478", "#75924f", "#147f91", "#3b7c8c", "#a9674e", "#985031"];
+    const sats = [0.12, 0.4765, 0.5, 1.0, 1.4762, 1.6235, 1.6545, 1.67];
     const predicted = JSON.parse(execFileSync("python3", ["-I", "-c",
       "import sys, json; sys.path.insert(0, sys.argv[1]); import check_palette as c; " +
       "print(json.dumps({h + '@' + s: c.saturated(h, float(s)) for h in sys.argv[2].split(',') for s in sys.argv[3].split(',')}))",
@@ -180,7 +198,7 @@ function check(name, cond, detail) {
       worst = Math.max(worst, ...px.map((v, i) => Math.abs(v - wantRgb[i])));
     }
     await ctx.close();
-    check("the check's model of the axis's filter matches what Chromium draws, within one step per channel", worst <= 1, { worst });
+    check("the check's model of the axis's filter matches what Chromium draws, exactly", worst === 0, { worst });
   } finally {
     await browser.close();
     for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });

@@ -16,9 +16,18 @@ jobs:
       - run: python3 -I tools/check_page.py
       - run: python3 -I tools/check_palette.py
       - name: The schedule keeps what visitors have seen (palette/README.md)
-        if: github.event_name == 'pull_request'
+        # On a pull request, against main, the live page; on a push to main, against the page
+        # that was live until the push, so a merge made on a later day than its checks is flagged.
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --no-tags --depth=1 origin main
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+          else
+            echo "no earlier page to compare with"; exit 0
+          fi
           git show FETCH_HEAD:index.html > "$RUNNER_TEMP/base.html"
           python3 -I tools/check_palette.py index.html palette/space.json --base "$RUNNER_TEMP/base.html"
       - run: python3 -I tools/check_cname.py

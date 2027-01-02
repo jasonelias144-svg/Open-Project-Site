@@ -14,8 +14,9 @@ and writes nothing unless the result passes tools/check_palette.py. It also
 refuses to rewrite what visitors have already seen: on every UTC date up to
 and including today, the palette shown (the day's entry, or the default
 without one) must stay as the page had it (check_palette.seen_problems). The
-same rule runs in CI against the base branch, which is the live page. Any
-schedule still reaches the site only through a reviewed pull request.
+same rule runs in CI: on a pull request against main's page, the live one,
+and on a push to main against the page before it. Any schedule still
+reaches the site only through a reviewed pull request.
 """
 import datetime
 import functools
@@ -156,12 +157,12 @@ def with_defaults(existing, start, days, space):
     return sorted([e for e in existing if e.get("date") not in dates] + added, key=lambda e: e["date"])
 
 
-def main(argv):
+def main(argv, page_path=check_palette.PAGE, today=None):
     space = json.loads(check_palette.SPACE.read_text(encoding="utf-8"))
     if len(argv) == 4 and argv[1] == "default":
-        n = write(with_defaults(current_entries(), argv[2], int(argv[3]), space))
+        n = write(with_defaults(current_entries(page_path), argv[2], int(argv[3]), space), page_path, today=today)
     elif len(argv) == 3 and argv[1] == "set":
-        n = write(json.loads(Path(argv[2]).read_text(encoding="utf-8")))
+        n = write(json.loads(Path(argv[2]).read_text(encoding="utf-8")), page_path, today=today)
     else:
         print(__doc__)
         return 2

@@ -92,10 +92,14 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   schedule lives inline in the page's head and changes only through a
   reviewed pull request that passes `tools/check_palette.py`, which on a
   pull request also compares it with the live page's. Because that compares
-  up to today's UTC date, run the checks again on the day a schedule change
-  merges. Change a
+  up to today's UTC date, re-run the checks by hand before merging a
+  schedule change on a later UTC day than their last run (a push to `main`
+  is compared with the page before it, so a late merge is flagged, but only
+  after it lands). Change a
   drifting colour's default only in `:root` and `palette/space.json`
-  together; anywhere else the page uses it, use its variable, and never
+  together, and, once the live page has entries up to today, with a change
+  to the visitors-have-seen rule in `tools/check_palette.py`, which
+  otherwise refuses it; anywhere else the page uses it, use its variable, and never
   declare it again (dark mode included).
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers

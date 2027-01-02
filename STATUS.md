@@ -263,19 +263,24 @@ words:
   named `--ochre` (fixed). January's schedule is the default palette
   throughout, so the page looks the same: every element's computed colours
   match `main`'s in eight views (light and dark, desktop and phone, with
-  and without reduced motion). New: `tools/check_palette.py` (in CI, and on
-  a pull request against the live page, so the past and today can't
-  change), `tools/palette_schedule.py`, and their tests, and
+  and without reduced motion). New: `tools/check_palette.py` (in CI; on a
+  pull request against the live page, so the past and today can't change
+  if the checks are re-run on the merge day, and on a push to `main`
+  against the page before it, so a late merge is flagged),
+  `tools/palette_schedule.py`, and their tests, and
   `tools/test_palette_reader.cjs` (in CI), which fixes the browser's clock
   and checks that it and `tools/check_palette.py` agree.
   `tools/page-numbers.json` allows the schedule's dates in its data block
   only (`tools/check_page.py` now tells that block from the page's
   scripts). The colour check also reads the page at the band's ends, 44
-  and 56. Two review rounds asked for these, for a truer account of
+  and 56. Three review rounds asked for these, for a truer account of
   contrast (the page draws these colours under the axis's filter, where
-  equal-luminance colours render a few percent apart, and the axis rest
-  moves text contrast as the slider does), and for red and blue judged as
-  drawn rather than as written.
+  equal-luminance colours render a few percent apart near the midpoint and
+  up to nearly a fifth apart at the axis's ends, and the axis rest
+  moves text contrast as the slider does), for red and blue judged as
+  drawn rather than as written, at every position of the slider, both as
+  Chromium draws a colour and as the colour check computes it, and for a
+  stricter reading of the page around the reader.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and

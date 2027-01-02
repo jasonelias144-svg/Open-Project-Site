@@ -270,6 +270,9 @@ class Pages(unittest.TestCase):
 
     def test_every_page_says_who_wrote_it(self):
         self.assertTrue(build_codex.CREDIT and "ChatGPT" in build_codex.CREDIT)
+        # The founder's wording: ChatGPT wrote it, from DeepSeek's small original, and he produced it.
+        self.assertTrue(build_codex.CREDIT.startswith("Written by ChatGPT") and "DeepSeek" in build_codex.CREDIT
+                        and build_codex.CREDIT.endswith("Produced by Jason Skophammer."))
         credit = html.escape(build_codex.CREDIT, quote=True)
         for name in PAGES:
             page = (CODEX / name).read_text(encoding="utf-8")

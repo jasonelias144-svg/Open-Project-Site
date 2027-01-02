@@ -19,10 +19,11 @@ heading).
   `tools/build_codex.py` pins.
 - **The subtitle** on the contents page, "A Practical Handbook for SEEING,
   ACCEPTING, and LOVING All as It Is", is line 3 of the same record.
-- **Who wrote it:** Written by Jason Skophammer with ChatGPT in August 2026,
-  from an earlier version made with DeepSeek. (This is the technical lead's
-  proposed credit line; it waits for the founder's confirmation before the
-  pages merge, and this note is rewritten then.) Claude (AI), the technical
+- **Who wrote it:** Written by ChatGPT in August 2026, based on a small
+  original version from DeepSeek. Produced by Jason Skophammer. (The
+  founder's wording, 2 January 2027: "ChatGPT wrote it. Based on an original
+  small version from DeepSeek. Both resulted from numerous hours or days of
+  conversations, but neither were written by me.") Claude (AI), the technical
   lead, copied the lines unchanged and wrote this README, the pages' builder
   and its tests.
 - **Its review as a public edition:** this excerpt is the public edition of

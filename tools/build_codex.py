@@ -47,10 +47,12 @@ COUNT_WORDS = {1: "One", 2: "Two", 3: "Three"}
 
 # Who wrote the text (the handbook's writing standard and decision 0008: say
 # who wrote what, and name AI contributors). Every page carries it, and the
-# build refuses to run without it. Its facts and wording are the founder's
-# to confirm; this is the technical lead's proposal (claude-0263), waiting
-# for his confirmation before the pages merge.
-CREDIT = "Written by Jason Skophammer with ChatGPT in August 2026, from an earlier version made with DeepSeek."
+# build refuses to run without it. The founder's wording, 2 January 2027: ChatGPT
+# wrote the text, from a small original version by DeepSeek, and he produced it
+# ("ChatGPT wrote it. Based on an original small version from DeepSeek. Both
+# resulted from numerous hours or days of conversations, but neither were written
+# by me"; "I feel ok taking credit as a producer or director. Not the source.").
+CREDIT = "Written by ChatGPT in August 2026, based on a small original version from DeepSeek. Produced by Jason Skophammer."
 
 # The site's palette (index.html): black text on a light ground, white or
 # light grey on a dark one; links in the text colour, underlined in purple.

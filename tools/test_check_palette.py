@@ -650,14 +650,51 @@ class Broken(unittest.TestCase):
         page = PAGE.replace('<filter id="gr">', '<filter id="gr2">', 1).replace("</body>", '<div id="gr"></div></body>', 1)
         self.fails(page, r"exactly one element with the id gr")
         self.fails(page, r"the grain isn't written exactly as the check models it")
+        # The grain is read where the parser finds it: a copy of GRAIN kept in a comment, a script string or a
+        # <template> beside a changed grain is not the grain.
+        changed = PAGE.replace('<feColorMatrix type="saturate" values="0"/>', '<feColorMatrix type="saturate" values="3"/>', 1)
+        i = changed.index('<div class="grain"')
+        for keep in ("<!-- " + check_palette.GRAIN + " -->", "<script>var g='" + check_palette.GRAIN + "';</script>",
+                     "<template>" + check_palette.GRAIN + "</template>"):
+            self.fails(changed[:i] + keep + changed[i:], r"the grain isn't written exactly as the check models it")
+        # The grain inside a <template> isn't drawn, so it isn't the grain.
+        self.fails(PAGE.replace(check_palette.GRAIN, "<template>" + check_palette.GRAIN + "</template>", 1), r"the grain isn't written exactly as the check models it")
+        # Only one element is the grain: a second <div class="grain">, in a <template> or not, is refused.
+        for second in ('<div class="grain x"></div>', '<template><div class="grain"></div></template>'):
+            self.fails(PAGE.replace("</body>", second + "</body>", 1), r"the grain isn't written exactly as the check models it")
 
-    def test_no_use_or_marker(self):
-        # <use> draws a copy of other content, and <marker> draws at another shape's points: neither is read where it is drawn.
+    def test_nothing_drawn_elsewhere(self):
+        # <use> draws a copy of other content, <marker> draws at another shape's points and <pattern> tiles into another
+        # shape; pictures hold colours that aren't the page's CSS; SVG's animation elements run unseen by the walk.
         for x in ('<svg width="9" height="9"><use href="#gr"/></svg>', '<svg><defs><marker id="m"></marker></defs></svg>',
-                  '<svg><USE href="#x"/></svg>'):
-            self.fails(PAGE.replace("</body>", x + "</body>", 1), r"the page holds <(use|marker|USE)>")
+                  '<svg><USE href="#x"/></svg>', '<svg><defs><pattern id="pp"></pattern></defs></svg>', '<img alt="" src="">',
+                  '<picture></picture>', '<svg><image href=""/></svg>', '<video></video>'):
+            self.fails(PAGE.replace("</body>", x + "</body>", 1), r"the page holds <(use|marker|USE|pattern|img|picture|image|video)>, which draws")
+        self.fails(PAGE.replace("</body>", '<input type="Image" alt=""></body>', 1), r"an <input type=image>")
+        self.assertEqual([p for p in self.found(PAGE.replace("</body>", '<input type="text" value="image"></body>', 1)) if "type=image" in p], [])
+        for x in ('<svg><rect><animate attributeName="opacity" values="0;1" dur="1s"/></rect></svg>', '<svg><rect><set attributeName="x" to="1"/></rect></svg>',
+                  '<svg><rect><animateMotion path="M0 0"/></rect></svg>', '<svg><rect><animateTransform attributeName="transform"/></rect></svg>'):
+            self.fails(PAGE.replace("</body>", x + "</body>", 1), r"the page holds <(animate|set|animateMotion|animateTransform)>, an SVG animation")
         # Only those elements: a custom element whose name starts the same way is not one of them.
-        self.assertEqual([p for p in self.found(PAGE.replace("</body>", "<use-note></use-note><markers></markers></body>", 1)) if "holds <" in p], [])
+        self.assertEqual([p for p in self.found(PAGE.replace("</body>", "<use-note></use-note><markers></markers><image-card></image-card><set-list></set-list></body>", 1))
+                          if "holds <" in p], [])
+
+    def test_no_legacy_colour_attributes(self):
+        # HTML's legacy colour attributes take a colour without its "#", so a default written there is neither hex nor CSS.
+        for x in ('<table bgcolor="1b7f8c"><tr><td></td></tr></table>', '<font color="1b7f8c">x</font>', '<hr color="9c4f16">',
+                  '<table bordercolor="1b7f8c"></table>'):
+            self.fails(PAGE.replace("</body>", x + "</body>", 1), r"a legacy colour attribute")
+        self.fails(PAGE.replace("<body", '<body text="1b7f8c"', 1), r"<body> has text='1b7f8c', a legacy colour attribute")
+        # SVG's color is a presentation attribute, read as CSS, not a legacy one.
+        self.assertEqual([p for p in self.found(PAGE.replace("</body>", '<svg><rect color="red"/></svg></body>', 1)) if "legacy" in p], [])
+
+    def test_no_property_rules_or_attr(self):
+        # A registered property's initial value, and attr()'s value, are colours the checks don't read.
+        self.fails(PAGE.replace("</style>", "@property --zz{syntax:'<color>';inherits:true;initial-value:#000}</style>", 1), r"registers a property with @property")
+        self.fails(PAGE.replace("</style>", "@\\70 roperty --zz{syntax:'<color>';inherits:true;initial-value:#000}</style>", 1), r"registers a property with @property")
+        self.fails(PAGE.replace("</style>", ".roles{outline-color:attr(data-c type(<color>))}</style>", 1), r"uses attr\(\)")
+        self.fails(PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="outline-color:attr(data-c type(&lt;color&gt;))">', 1), r"uses attr\(\)")
+        self.assertEqual([p for p in self.found(PAGE.replace("</style>", "/* @property attr( */</style>", 1)) if "@property" in p or "attr()" in p], [])
 
     def test_strict_json(self):
         # JSON.parse refuses NaN and Infinity, and keeps the last of a repeated key; the check refuses both.
@@ -1252,6 +1289,21 @@ class Writer(unittest.TestCase):
                 x = palette_schedule.turn(d, deg)
                 self.assertLess(check_palette.hue_gap(check_palette.oklch(x)[2], (H0 + deg) % 360), 1.2, (name, deg))
                 self.assertLess(abs(check_palette.luminance(x) / check_palette.luminance(d) - 1), palette_schedule.LUMINANCE_SLACK + 0.0005)
+
+    def test_turn_lands_within_the_bound_the_readme_gives(self):
+        # palette/README.md: turn() lands up to about 1.9 degrees from the hue it aims at (--cyan with its chroma
+        # raised), about 1.4 for --teal and about 1 for the others, and within 0.6% of the luminance. Sampled
+        # across the space (every degree within 30, and chroma moved by up to 0.03 either way, in steps of
+        # 0.005), with the worst case a finer search found for --cyan.
+        bound = {"--cyan": 1.9, "--teal": 1.4}
+        samples = [(name, deg, j * 0.005) for name in DEFAULTS for deg in range(-30, 31) for j in range(-6, 7)]
+        samples.append(("--cyan", -18.2855, -0.02455))
+        for name, deg, less in samples:
+            d = DEFAULTS[name]
+            x = palette_schedule.turn(d, deg, less)
+            miss = check_palette.hue_gap(check_palette.oklch(x)[2], (check_palette.oklch(d)[2] + deg) % 360)
+            self.assertLess(miss, bound.get(name, 1.0), (name, deg, less, x))
+            self.assertLessEqual(abs(check_palette.luminance(x) / check_palette.luminance(d) - 1), palette_schedule.LUMINANCE_SLACK, (name, deg, less, x))
 
     def test_turn_lands_near_its_hue_at_the_gamuts_edge(self):
         # Where sRGB makes it lower chroma, turn() still picks by hue among the colours at the chroma it keeps.

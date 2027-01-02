@@ -276,7 +276,7 @@ words:
   `tools/page-numbers.json` allows the schedule's dates in its data block
   only (`tools/check_page.py` now tells that block from the page's
   scripts). The colour check also reads the page at the band's ends, 44
-  and 56. Seven review rounds asked for these, for a truer account of
+  and 56. Eight review rounds asked for these, for a truer account of
   contrast (the page draws these colours under the axis's filter, where
   equal-luminance colours render a few percent apart near the midpoint and
   up to about a fifth apart towards the axis's ends, and the axis rest
@@ -289,10 +289,16 @@ words:
   reading of the page's CSS (the CSSOM), the authority on it, and checks
   that every element draws each drifting colour, the axis and the filter as
   the check models them, with the root holding today's entry in every state
-  it visits; it reads a default written in any colour notation, and refuses
-  closed shadow roots, frames, `<use>`, animations and a slider whose range a
-  script changes. What the checks don't visit is listed in palette/README.md;
-  they catch mistakes, and a script written to deceive them is for review.
+  it visits. In each state it also reads every colour Chromium computes for
+  every element, and for the pseudo-elements the page's CSS names, and
+  refuses a drifting colour's default there, however it was written
+  (through custom properties, in a shorthand, by a script or in a legacy
+  attribute), and reads the CSSOM again. It refuses closed shadow roots,
+  frames, `<use>`, `<marker>`, `<pattern>`, pictures, animations, SVG
+  animation elements and a slider whose range a script changes, and
+  `tools/check_palette.py` finds the grain by parsing the page. What the
+  checks don't visit is listed in palette/README.md; they catch mistakes,
+  and a script written to deceive them is for review.
   The default palette can't change without a change to the
   visitors-have-seen rule.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's

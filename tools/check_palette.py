@@ -73,9 +73,9 @@ rules on every day. What it checks:
   numbers (decimals, leading zeros, exponents, percentages). So a palette
   reaches every use of the colour. Other notations (relative colours,
   calc() in a channel, hsl(), hwb(), named colours, color(), lab(), lch(),
-  oklab(), oklch(), color-mix() and light-dark()) this check doesn't read;
-  the reader test's CSSOM check reads every value, in any notation, as the
-  sRGB colour Chromium draws for it. No drifting colour is declared
+  oklab(), oklch(), color-mix() and light-dark()), and colours built from
+  custom properties, this check doesn't read; the reader test does
+  (palette/README.md says how far). No drifting colour is declared
   !important, registered with @property, or declared again under a name
   written with a CSS escape or behind a comment, or in a script. The
   space's axis default
@@ -95,11 +95,18 @@ rules on every day. What it checks:
   inside a comment, and the CSS holds no url() but a plain url(#id), written
   without escapes, since a browser reads a url's contents as one token,
   escapes, comments and quotes included, where this reading can't. No
-  <style> sits inside <svg> or <math>. The grain is written exactly as the
-  check models it (GRAIN): its <filter> is the only element with the id gr
+  <style> sits inside <svg> or <math>. The grain, the one
+  <div class="grain"> the parser finds, is written exactly as the check
+  models it (GRAIN): its <filter> is the only element with the id gr
   (url(#gr) draws through the first), and its rect the only element with a
-  filter attribute. The page holds no <use> or <marker>, which draw content
-  away from where it sits in the document. The page has exactly one
+  filter attribute. The page holds no <use>, <marker> or <pattern>, which
+  draw content away from where it sits in the document; no picture (<img>,
+  <picture>, SVG's <image>, <video> or <input type=image>); no SVG
+  animation element; and no legacy
+  colour attribute (bgcolor, text, link, vlink, alink, bordercolor, or color
+  outside SVG), which takes a colour without its "#". Its CSS holds no
+  @property and no attr(), whose values this check doesn't read as colours.
+  The page has exactly one
   #axisSlider, an <input type=range> whose min, max and step are plain whole
   numbers, each attribute's first value counting, as in a browser. No
   script before the reader ends holds "<!--".
@@ -113,9 +120,10 @@ rules on every day. What it checks:
 This is a reading of the page as text, kept narrow enough to refuse what it
 can't read as a browser does. The authority on the page's CSS is Chromium's
 own reading of it: tools/test_palette_reader.cjs walks the CSSOM, as markup
-and after the scripts run, and what every element and its ::before and
-::after draw, in four views, at rest and at the slider's two ends;
-palette/README.md says what it reads, and which states it doesn't visit.
+and after the scripts run, and what every element and its pseudo-elements
+draw, as Chromium computes it, in four views, at rest and at the slider's
+two ends; palette/README.md says what it reads, and which states it doesn't
+visit.
 These checks are built to catch mistakes in the page's CSS, markup and
 scripts, and to refuse what they can't read. They aren't a sandbox: a script
 written to deceive them (one that replaces the browser functions they read
@@ -244,9 +252,18 @@ def css_open_comment(text):
 GRAIN = ('<div class="grain" aria-hidden="true"><svg><filter id="gr"><feTurbulence type="fractalNoise" '
          'baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/>'
          '</filter><rect width="100%" height="100%" filter="url(#gr)" opacity="0.05"/></svg></div>')
-# SVG that draws a copy of other content (<use>) or a shape at another's points (<marker>): what it
-# draws isn't in the document tree that the checks read.
-SVG_COPIES = re.compile(r"<(use|marker)(?![\w-])", re.I)
+# What draws content away from where it sits in the document tree that the checks read: SVG's <use>
+# (a copy of other content), <marker> (a shape at another's points) and <pattern> (a tile painted
+# into another shape); and pictures (<img>, <picture>, SVG's <image>, <video>), whose colours aren't
+# the page's CSS. Matched in the page's whole text, scripts included, as tags are written; an
+# <input type=image> is found as the page is parsed.
+SVG_COPIES = re.compile(r"<(use|marker|pattern|img|picture|image|video)(?![\w-])", re.I)
+# SVG's animation elements, whose runs document.getAnimations() doesn't list, so the reader test's
+# walk can't see them.
+SVG_ANIMATIONS = re.compile(r"<(animate|animateMotion|animateTransform|animateColor|set)(?![\w-])", re.I)
+# HTML's legacy colour attributes, which take a colour without its "#" and which the checks don't
+# read; `color` counts on any element outside <svg>, where it is SVG's presentation attribute.
+LEGACY_COLOUR_ATTRS = ("bgcolor", "text", "link", "vlink", "alink", "bordercolor")
 
 URL_FUNCTION = re.compile(r"url\(", re.I)
 URL_TO_ID = re.compile(r"url\(\s*#[A-Za-z][\w-]*\s*\)", re.I)
@@ -420,7 +437,7 @@ class _Finder(check_page.Reader):
     def __init__(self):
         super().__init__()
         self.found, self.all_scripts, self.self_closed_raw, self.axis_rest_attrs, self.sliders = [], [], [], [], []
-        self.foreign_styles, self.filter_attrs, self.id_tags = [], [], []
+        self.foreign_styles, self.filter_attrs, self.id_tags, self.grains, self.legacy_attrs, self.image_inputs = [], [], [], [], [], []
         self._script = None
 
     def handle_startendtag(self, tag, attrs):
@@ -446,6 +463,13 @@ class _Finder(check_page.Reader):
             self.foreign_styles.append(rec)
         if "filter" in a:
             self.filter_attrs.append((tag, a["filter"].strip()))
+        if tag == "div" and "grain" in a.get("class", "").split():
+            self.grains.append(rec)
+        if tag == "input" and a.get("type", "").strip().lower() == "image":
+            self.image_inputs.append(rec)
+        for x in LEGACY_COLOUR_ATTRS + (() if "svg" in inside or tag == "svg" else ("color",)):
+            if x in a:
+                self.legacy_attrs.append((tag, x, a[x]))
         if "id" in a:
             self.id_tags.append((a["id"], tag))
         if tag == "script":
@@ -647,12 +671,27 @@ def problems(page, space):
     if grains != ["filter"]:
         out.append(f"the page needs exactly one element with the id gr, the grain's <filter>; it has {grains}, "
                    "and url(#gr) draws through the first")
-    if page.count(GRAIN) != 1:
-        out.append("the grain isn't written exactly as the check models it (check_palette.GRAIN); a change to it "
-                   "is for review, with that copy changed in the same pull request")
+    # The grain as parsed: one element <div class="grain">, not in a <template> or <noscript>, and the
+    # page's text from its start tag on is exactly GRAIN.
+    g = parsed.grains
+    if len(g) != 1 or g[0]["hidden"] or not page.startswith(GRAIN, _offset(page, g[0]["pos"])):
+        out.append("the grain isn't written exactly as the check models it (check_palette.GRAIN), as the one "
+                   '<div class="grain">; a change to it is for review, with that copy changed in the same pull request')
     for m in SVG_COPIES.finditer(page):
         out.append(f"the page holds <{m.group(1)}>, which draws content the checks can't read where it is drawn")
         break
+    if parsed.image_inputs:
+        out.append("the page holds an <input type=image>, which draws a picture the checks can't read")
+    for m in SVG_ANIMATIONS.finditer(page):
+        out.append(f"the page holds <{m.group(1)}>, an SVG animation, which the checks can't see run")
+        break
+    for tag, x, value in parsed.legacy_attrs:
+        out.append(f"<{tag}> has {x}={value!r}, a legacy colour attribute, which the checks don't read")
+    plain = read_styles(parsed.styles)
+    if re.search(r"@property(?![\w-])", plain, re.I):
+        out.append("the page's CSS registers a property with @property, whose initial value the checks don't read as a colour")
+    if re.search(r"(?<![\w-])attr\(", plain, re.I):
+        out.append("the page's CSS uses attr(), whose value the checks can't read as a colour")
     if parsed.filter_attrs.count(("rect", "url(#gr)")) > 1:
         out.append("more than one element draws through the grain's filter; only the grain's rect may")
     for tag, value in parsed.filter_attrs:

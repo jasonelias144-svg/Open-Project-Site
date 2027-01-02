@@ -9,7 +9,10 @@
  * window, with and without a reduced-motion setting (the page switches its
  * animations off for those who ask), with the 0 · ∞ = 1 axis at 0, the
  * midpoint and ∞ (the page's own slider, moved as a visitor moves it), and
- * in four states: at rest, with the timeline's card open (a stage
+ * in four states. With reduced motion, in the desktop window, it is also
+ * read at 44 and 56, the two ends of the band where the day's palette may
+ * rest the axis (palette/README.md), since where it rests changes the
+ * grounds under the text. The states are: at rest, with the timeline's card open (a stage
  * focused), with every voice sounding (every voice's row and its entry
  * in the diagram at full strength at once), and with the menu open. First, each view is scrolled
  * through a window at a time, letting the page draw frames as a visitor
@@ -154,7 +157,7 @@
  *   error as the page loads; a slider that doesn't move.
  *
  * What it can't see: states other than those four (hover outlines,
- * selected text, the axis between its three positions); colours partway
+ * selected text, the axis between the positions it reads); colours partway
  * through an animation, or where a paused one would stop if a script played
  * it partway; lines of text after the first; the page's grain overlay (a
  * faint noise at half opacity, multiplied); anti-aliasing, text shadows and
@@ -212,6 +215,11 @@ for (const motion of ["no-preference", "reduce"])
   for (const scheme of ["light", "dark"])
     for (const viewport of [[1280, 900], [390, 844]])
       for (const axis of [0, 50, 100]) VIEWS.push({ scheme, viewport, axis, motion });
+// The ends of the band where the day's palette may rest the axis (palette/space.json).
+const BAND = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "palette", "space.json"), "utf8")).axis_rest;
+for (const scheme of ["light", "dark"])
+  for (const axis of [BAND.min, BAND.max]) VIEWS.push({ scheme, viewport: [1280, 900], axis, motion: "reduce" });
+const axisWords = (a) => a === 0 ? "0" : a === 50 ? "at the midpoint" : a === 100 ? "at ∞" : "at " + a;
 const STATES = [
   { name: "at rest", scope: null, enter: null },
   { name: "with the timeline's card open", scope: "#tlPop", enter: "card" },
@@ -593,7 +601,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
       if (!opened) continue;
       let { ctx, page } = opened;
       {
-        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + ", scrolled through";
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${axisWords(v.axis)}`) + ", scrolled through";
         progress(label);
         let seen = null;
         for (let attempt = 1; ; attempt++) {
@@ -637,7 +645,7 @@ async function checkPage(file, { views = VIEWS, states = STATES, chromium, keep 
           out.problems.push({ rule: "unread", where, label, detail: `a script changes ${what} as the page scrolls` });
       }
       for (const s of states) {
-        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${v.axis === 0 ? "0" : v.axis === 50 ? "at the midpoint" : "at ∞"}`) + `, ${s.name}`;
+        const label = `${v.scheme} mode${v.motion === "reduce" ? " with reduced motion" : ""}, ${v.viewport.join("×")}` + (v.axis === null || v.axis === undefined ? "" : `, axis ${axisWords(v.axis)}`) + `, ${s.name}`;
         progress(label);
         const why = await enter(page, s);
         if (why) { out.problems.push({ rule: "unread", where: s.scope || "the page", label, detail: why }); continue; }

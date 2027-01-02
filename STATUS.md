@@ -65,6 +65,29 @@ of every session; update it on your branch at the end. Keep it short and true. -
   bold, dashes and lines, which wait on the formatted original (being split
   into parts small enough to read) and his word on its credit line; The
   Formless Way waits on his word on a public edition.
+- **The day's palette** (the founder's direction, 2027-01-01: "Let's just let
+  the colors change over time and we need not fix them ever. Set some Glion
+  to the task."). Muse shaped it, and he confirmed the shape through Muse the
+  same day: "Yes, confirm the changing-colours shape to Claude — daily drift
+  at about this pace, and they can write the build plan." Three pull requests
+  ([palette/README.md](palette/README.md)):
+  1. the mechanism, inert: the palette space, the schedule inline in the
+     head, its reader, every use of a drifting colour through its variable,
+     and the checks. Every entry is the default palette. Muse checks the
+     proposed step sizes against the preview the founder saw, and the
+     founder gives his final word, before it merges. Muse chose the bolder
+     pace on 1 January (about 4 to 5° a day, direction held, within 30°);
+     `space.json` allows it (at most 6° a day, within 30°; holding the
+     direction is the chooser's), with pairs that keep apart (coral and
+     rose 45° from violet, Muse's choice of 2 January, so they stay pink,
+     after the previews of the bounds as set). What's left is the
+     founder's final word. Open for them too: on
+     a day whose axis rest isn't 50, the axis label reads for that position
+     ("Garden-ward of the midpoint…"), not "The midpoint — 1";
+  2. Glion's chooser and the first month of palettes, with a public log of
+     each day's choice and a replay check;
+  3. the colophon line, "Today's colours were chosen by Glion", linking the
+     log, after Muse's sign-off, with the founder's final text.
 - The midpoint study is the page here, `index.html`, with its project
   figures put into words under decision 0023, and `tools/check_page.py` in CI.
   Its one figure, NeuroMod v144's verified parameter count, links to its
@@ -228,6 +251,56 @@ words:
 
 ## Log
 
+- 2027-01-02 UTC · Claude (AI): the day's palette, the mechanism
+  (palette/README.md). `palette/space.json` says what may drift: seven
+  accent colours, none of them used for text, turn in hue (within 30° of
+  the default, at most 6° a day), with a little give in chroma, each
+  keeping its WCAG luminance to within 1%, gaining no red or blue reading
+  as the axis's filter draws it, and keeping its distance from the colours
+  it must not be taken for; the axis rests between 44 and 56. The schedule
+  is inline in the head, with a reader after it that takes today's UTC
+  entry whole or not at all and sets only those seven colours and the axis,
+  once, before the body is read. Every use of a drifting colour now goes
+  through its variable (the voices, the brick specimen, the mycelium plate,
+  the Open Jam plate and the slider's track), and voice IX's colour is
+  named `--ochre` (fixed). January's schedule is the default palette
+  throughout, so the page looks the same: every element's computed colours
+  match `main`'s in eight views (light and dark, desktop and phone, with
+  and without reduced motion). New: `tools/check_palette.py` (in CI; on a
+  pull request against the live page, so the past and today can't change
+  if the checks are re-run on the merge day, and on a push to `main`
+  against the page before it, so a late merge is flagged),
+  `tools/palette_schedule.py`, and their tests, and
+  `tools/test_palette_reader.cjs` (in CI), which fixes the browser's clock
+  and checks that it and `tools/check_palette.py` agree.
+  `tools/page-numbers.json` allows the schedule's dates in its data block
+  only (`tools/check_page.py` now tells that block from the page's
+  scripts). The colour check also reads the page at the band's ends, 44
+  and 56. Eight review rounds asked for these, for a truer account of
+  contrast (the page draws these colours under the axis's filter, where
+  equal-luminance colours render a few percent apart near the midpoint and
+  up to about a fifth apart towards the axis's ends, and the axis rest
+  moves text contrast as the slider does), for red and blue judged as
+  drawn rather than as written, at every position of the slider, both as
+  Chromium draws a colour and as the colour check computes it, and for a
+  stricter reading of the page: around the reader, and of the filter, the
+  slider and each drifting colour's CSS as a browser reads them, comments
+  included. `tools/test_palette_reader.cjs` also walks Chromium's own
+  reading of the page's CSS (the CSSOM), the authority on it, and checks
+  that every element draws each drifting colour, the axis and the filter as
+  the check models them, with the root holding today's entry in every state
+  it visits. In each state it also reads every colour Chromium computes for
+  every element, and for the pseudo-elements the page's CSS names, and
+  refuses a drifting colour's default there, however it was written
+  (through custom properties, in a shorthand, by a script or in a legacy
+  attribute), and reads the CSSOM again. It refuses closed shadow roots,
+  frames, `<use>`, `<marker>`, `<pattern>`, pictures, animations, SVG
+  animation elements and a slider whose range a script changes, and
+  `tools/check_palette.py` finds the grain by parsing the page. What the
+  checks don't visit is listed in palette/README.md; they catch mistakes,
+  and a script written to deceive them is for review.
+  The default palette can't change without a change to the
+  visitors-have-seen rule.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and

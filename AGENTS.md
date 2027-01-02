@@ -25,8 +25,10 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
 - **Run:** serve the repository root with any static server, for example
   `python3 -m http.server`, and open `http://localhost:8000/`.
 - **Test:** `python3 tools/check_links.py`, `python3 -I tools/check_page.py`,
+  `python3 -I tools/check_palette.py`,
   `python3 -B -m unittest discover -s tools`, and, with Playwright's
-  Chromium, `node tools/test_check_colours.cjs` and
+  Chromium, `node tools/test_check_colours.cjs`,
+  `node tools/test_palette_reader.cjs` and
   `node tools/check_colours.cjs` (all must pass before a pull request is
   marked ready). The lab page also has
   `node lab/living-society/tests/run_gemini_test.mjs` (in CI) and a local
@@ -81,6 +83,25 @@ every pull request before it merges (P4). Intent questions go to the founder (P5
   ground; red and blue near each other otherwise are notes for the eye. Its
   header says what that reading is. "Purple mediates" needs a designer's
   eye.
+- **The day's palette.** The page may show a different palette each UTC
+  day, within the space in `palette/space.json`: seven accent colours turn
+  in hue, each within 1% of its own luminance, gaining no red or blue
+  reading as the axis's filter draws them, and the axis rests near the midpoint
+  ([palette/README.md](palette/README.md)). Text colours, the contrast
+  floor, the red-and-blue rule and the purple mediator never vary. The
+  schedule lives inline in the page's head and changes only through a
+  reviewed pull request that passes `tools/check_palette.py`, which on a
+  pull request also compares it with the live page's. Because that compares
+  up to today's UTC date, re-run the checks by hand before merging a
+  schedule change on a later UTC day than their last run (a push to `main`
+  is compared with the page before it, so a late merge is flagged, but only
+  after it lands). Change a
+  drifting colour's default only in `:root` and `palette/space.json`
+  together, and with a change to the visitors-have-seen rule in
+  `tools/check_palette.py`, which otherwise refuses any change to the
+  default outright (a new default changes what every past day without an
+  entry showed); anywhere else the page uses it, use its variable, and never
+  declare it again (dark mode included).
 - **No numbers by default** ([decision 0023](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0023-numbers-on-the-public-site.md)).
   The site describes what the project is doing objectively, in words. Numbers
   are saved for the project files and the daily reports. Any number the site

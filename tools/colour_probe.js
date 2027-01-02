@@ -420,6 +420,8 @@
       if (!ps.content || ps.content === "none" || ps.content === "normal") continue;
       if (ps.content !== '""') out.unread.push({ where: name(el) + pseudo, why: "text in a pseudo-element: " + ps.content.slice(0, 40) });
       if (num(ps.opacity) === 0) continue;
+      // A pseudo-element's own filter applies to its paint on top of its host's; this check models only the host's.
+      if (ps.filter && ps.filter !== "none") { out.unread.push({ where: name(el) + pseudo, why: "a pseudo-element under its own filter " + ps.filter }); continue; }
       const p = parse(ps.backgroundColor);
       if (p && p.unparsed) out.unread.push({ where: name(el) + pseudo, why: "background colour " + p.unparsed });
       else if (p && p[3] > 0) { const r = shown(el, [p[0], p[1], p[2], p[3] * num(ps.opacity)]); if (r) add("background", r); }

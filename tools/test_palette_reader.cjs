@@ -86,9 +86,12 @@ async function read(browser, file, { scheme = "light", at = NOON } = {}) {
   await ctx.close();
   return { ...out, errors };
 }
-// What every element on the page draws with: each drifting colour and --t as the root has them, and
-// no filter but the axis's one .sat filter (at the value the check models) or the grain's. Read at rest
-// and with the slider moved to each given position.
+// What every element on the page draws with: each drifting colour and --t as the root has them, --t the
+// slider's value over 100, and no filter but the axis's one .sat filter (at the value the check models for
+// the slider's position) or the grain's; no ::before or ::after under any filter. Read at rest and with the
+// slider moved to each given position. It reads what is drawn in the states it visits: hover, focus, an
+// open menu and positions between those given are not visited.
+const SAT_RULE = ".sat{filter:saturate(calc(.12 + var(--t)*1.55))}";
 const SAT_AB = (() => { const m = PAGE.match(/\.sat\{filter:saturate\(calc\(([\d.]+) \+ var\(--t\)\*([\d.]+)\)\)\}/); return m ? [+m[1], +m[2]] : null; })();
 async function invariants(browser, file, { scheme = "light", positions = [100], viewport = { width: 1280, height: 900 } } = {}) {
   const ctx = await browser.newContext({ colorScheme: scheme, viewport });
@@ -99,13 +102,23 @@ async function invariants(browser, file, { scheme = "light", positions = [100], 
   const look = (names, ab, label) => page.evaluate(({ names, ab, label }) => {
     const out = [], root = getComputedStyle(document.documentElement);
     const want = Object.fromEntries(names.concat(["--t"]).map((n) => [n, root.getPropertyValue(n).trim()]));
-    const t = parseFloat(want["--t"]);
+    // The check models the filter at each position of the slider, so --t must be the slider's value over 100.
+    const slider = document.getElementById("axisSlider");
+    const t = slider ? Number(slider.value) / 100 : NaN;
+    const grain = document.querySelector("body > div.grain > svg > rect");
+    if (!(Math.abs(parseFloat(want["--t"]) - t) < 1e-6)) out.push(`${label}: the root's --t is ${want["--t"]}, but the slider is at ${slider ? slider.value : "nothing"}`);
     for (const el of document.querySelectorAll("*")) {
+      // Pseudo-elements draw too; none may carry a filter.
+      for (const pe of ["::before", "::after"]) {
+        const pf = getComputedStyle(el, pe).filter;
+        if (pf !== "none") out.push(`${label}: ${el.tagName}${el.id ? "#" + el.id : ""}${pe} draws under filter ${pf}`);
+      }
       const cs = getComputedStyle(el);
       for (const n of names.concat(["--t"])) if (cs.getPropertyValue(n).trim() !== want[n]) { out.push(`${label}: ${el.tagName}${el.id ? "#" + el.id : ""} has ${n} ${cs.getPropertyValue(n).trim()}, not ${want[n]}`); break; }
+      if (cs.backdropFilter && cs.backdropFilter !== "none") out.push(`${label}: ${el.tagName}${el.id ? "#" + el.id : ""} draws under backdrop filter ${cs.backdropFilter}`);
       const f = cs.filter;
       if (f === "none") continue;
-      if (el.tagName === "rect" && f === 'url("#gr")') continue;
+      if (el === grain && f === 'url("#gr")') continue;
       const m = /^saturate\(([\d.]+)\)$/.exec(f);
       const sat = el.classList && el.classList.contains("sat");
       const expect = el.classList.contains("tl-bar") ? Math.min(1, ab[0] + t * ab[1]) : ab[0] + t * ab[1];
@@ -122,6 +135,114 @@ async function invariants(browser, file, { scheme = "light", positions = [100], 
   }
   await ctx.close();
   return bad;
+}
+// Chromium's own reading of the page's CSS (the CSSOM), the authority on what the check reads as text:
+// every stylesheet, into @media, @supports, @layer, @container, nested rules and @keyframes, and every
+// style attribute. The drifting colours, --t and --temp are declared once each, in the first top-level
+// :root rule, and never !important or registered; only the top-level .sat and .tl-bar.sat rules set a
+// filter, at the page's values; no declaration writes a drifting colour's default; no @import, adopted
+// sheet or shadow root; one element with the id gr, the grain's <filter>, and one filter attribute, on
+// its rect. With js false it reads the markup; with js true, the page after its scripts have run, when
+// only the root's style may hold the drifting names (the reader's) and --t and --temp, and a style
+// attribute's copy of a default counts only where the root's colour has drifted from it.
+const FILTER_RAW = (sel) => { const m = PAGE.match(new RegExp("(?:^|[{};])\\s*" + sel.replace(/\./g, "\\.") + "\\{filter:([^;}]*)\\}", "m")); return m ? m[1] : null; };
+const SAT_RAW = FILTER_RAW(".sat"), TL_RAW = FILTER_RAW(".tl-bar.sat");
+async function cssom(browser, file, { js = true, scheme = "light", viewport = { width: 1280, height: 900 } } = {}) {
+  const ctx = await browser.newContext({ colorScheme: scheme, viewport, javaScriptEnabled: js });
+  const page = await ctx.newPage();
+  if (js) await page.clock.setFixedTime(NOON);
+  await page.goto("file://" + file);
+  const out = await page.evaluate(({ names, defaults, satRaw, tlRaw, js }) => {
+    const out = [];
+    const counted = new Set(names.concat(["--t", "--temp"]));
+    const FILTERS = new Set(["filter", "-webkit-filter", "backdrop-filter"]);
+    const squash = (x) => x.replace(/\s+/g, "");
+    const probe = document.createElement("i");
+    const rgbOf = (v) => { probe.style.color = ""; probe.style.color = v; return probe.style.color; };
+    const triple = (x) => { const m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)/.exec(x); return m ? m.slice(1, 4).map(Number) : null; };
+    const defaultTriples = Object.entries(defaults).map(([k, hex]) => [k, triple(rgbOf(hex))]);
+    // A drifting colour's default written in a value, in any notation a browser reads as that colour.
+    const copies = (value, only = null) => {
+      const cands = [value, ...[...value.matchAll(/[a-z-]*\([^()]*\)/gi)].map((m) => m[0]),
+        ...[...value.matchAll(/(?:\\[0-9a-fA-F]{1,6}\s?|\\.|[^\s,()\/])+/g)].map((m) => m[0])];
+      const hit = new Set();
+      for (const c of cands) {
+        const t = triple(rgbOf(c));
+        if (t) for (const [k, d] of defaultTriples) if ((!only || only.has(k)) && d.every((x, i) => Math.abs(x - t[i]) < 0.5)) hit.add(k);
+      }
+      return [...hit];
+    };
+    let firstRoot = null;
+    const seen = Object.fromEntries([...counted].map((n) => [n, []]));
+    const filterRules = { ".sat": 0, ".tl-bar.sat": 0 };
+    const inspect = (style, rule, top, label) => {
+      for (let i = 0; i < style.length; i++) {
+        const p = style.item(i), v = style.getPropertyValue(p), imp = style.getPropertyPriority(p);
+        if (counted.has(p)) seen[p].push({ rule, imp, label });
+        if (FILTERS.has(p)) {
+          const sel = top && rule instanceof CSSStyleRule ? rule.selectorText : null;
+          if (p === "filter" && !imp && ((sel === ".sat" && squash(v) === squash(satRaw)) || (sel === ".tl-bar.sat" && squash(v) === squash(tlRaw)))) filterRules[sel]++;
+          else out.push(`${label} sets ${p}: ${v}${imp ? " !" + imp : ""}; only the top-level .sat and .tl-bar.sat rules may set a filter, at the page's values`);
+        }
+        if (!(rule && rule === firstRoot && counted.has(p))) for (const k of copies(v)) out.push(`${label} writes ${k}'s default (${p}: ${v})`);
+      }
+    };
+    const walk = (rules, top, label) => {
+      for (const r of rules) {
+        const name = r.selectorText || r.keyText || r.conditionText || r.name || r.constructor.name;
+        if (r instanceof CSSImportRule) { out.push(`${label}: an @import, which this check can't follow`); continue; }
+        if (typeof CSSPropertyRule !== "undefined" && r instanceof CSSPropertyRule) {
+          if (counted.has(r.name)) out.push(`${label}: @property ${r.name}, which changes how it inherits and what it falls back to`);
+          continue;
+        }
+        if (top && r instanceof CSSStyleRule && firstRoot === null && r.selectorText === ":root") firstRoot = r;
+        if (r.style) inspect(r.style, r, top, `${label} ${name}`);
+        if (r.cssRules && r.cssRules.length) walk(r.cssRules, false, `${label} ${name} >`);
+      }
+    };
+    if (document.adoptedStyleSheets && document.adoptedStyleSheets.length) out.push("the document has adopted stylesheets");
+    [...document.styleSheets].forEach((sh, i) => {
+      let rules;
+      try { rules = sh.cssRules; } catch (e) { out.push(`stylesheet ${i} can't be read (${e.name})`); return; }
+      walk(rules, true, `stylesheet ${i}${sh.ownerNode ? " <" + sh.ownerNode.tagName.toLowerCase() + ">" : ""}`);
+    });
+    if (firstRoot === null) out.push("no top-level :root rule");
+    else if (firstRoot.parentStyleSheet.disabled || firstRoot.parentStyleSheet.media.mediaText) out.push("the first :root rule's stylesheet is disabled or applies only to some media");
+    else for (const n of names) {
+      const v = firstRoot.style.getPropertyValue(n).trim().toLowerCase();
+      if (v !== defaults[n]) out.push(`the first :root rule sets ${n} to ${v || "nothing"}, not its default ${defaults[n]}`);
+    }
+    for (const n of counted) {
+      const list = seen[n], inRoot = list.filter((d) => d.rule === firstRoot);
+      if (list.length !== 1 || inRoot.length !== 1) out.push(`${n} is declared ${list.length} time(s), ${inRoot.length} in the first top-level :root rule (${list.map((d) => d.label).join("; ")}); it must be declared once, there`);
+      else if (inRoot[0].imp) out.push(`${n} is declared !important`);
+    }
+    if (filterRules[".sat"] !== 1 || filterRules[".tl-bar.sat"] !== 1) out.push(`the .sat and .tl-bar.sat filter rules are found ${filterRules[".sat"]} and ${filterRules[".tl-bar.sat"]} times, not once each`);
+    // After the scripts run, the page's own scripts copy each colour's current value into style attributes
+    // (the voices' --vc); a copy of a default is stale only where the root's colour has drifted from it.
+    const rootNow = getComputedStyle(document.documentElement);
+    const drifted = new Set(names.filter((n) => rootNow.getPropertyValue(n).trim().toLowerCase() !== defaults[n]));
+    for (const el of document.querySelectorAll("*")) {
+      const label = `<${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}> style`;
+      if (el.shadowRoot) out.push(`<${el.tagName.toLowerCase()}> has a shadow root`);
+      const st = el.style;
+      if (!st || !st.length) continue;
+      const mine = js && el === document.documentElement;
+      for (let i = 0; i < st.length; i++) {
+        const p = st.item(i), v = st.getPropertyValue(p);
+        if (counted.has(p) && !mine) out.push(`${label} sets ${p}; ${js ? "only the reader, on the root, may" : "no style attribute may"}`);
+        if (FILTERS.has(p)) out.push(`${label} sets ${p}: ${v}; no style attribute may set a filter`);
+        if (!(mine && counted.has(p))) for (const k of copies(v, js ? drifted : null)) out.push(`${label} writes ${k}'s default (${p}: ${v})`);
+      }
+    }
+    const grs = document.querySelectorAll('[id="gr"]');
+    if (grs.length !== 1 || grs[0].tagName.toLowerCase() !== "filter") out.push(`${grs.length} elements have the id gr; url(#gr) draws through the first, which must be the grain's <filter> and the only one`);
+    const fa = [...document.querySelectorAll("[filter]")];
+    if (fa.length !== 1 || fa[0].tagName.toLowerCase() !== "rect" || fa[0].getAttribute("filter").trim() !== "url(#gr)") out.push(`${fa.length} elements have a filter attribute (${fa.map((e) => e.tagName.toLowerCase() + "=" + e.getAttribute("filter")).join(", ")}); only the grain's rect may`);
+    return out;
+  }, { names: Object.keys(DEFAULTS), defaults: DEFAULTS, satRaw: SAT_RAW, tlRaw: TL_RAW, js });
+  await ctx.close();
+  return out;
 }
 const isDefault = (r) => Object.entries(DEFAULTS).every(([k, v]) => r.vars[k] === v) && r.rest === null && r.t === "0.500";
 
@@ -155,9 +276,85 @@ function check(name, cond, detail) {
       && Object.entries(seven).every(([k, v]) => v !== DEFAULTS[k] && all7.vars[k] === v && all7.uses[k] === v), { seven, vars: all7.vars, uses: all7.uses });
     // Every element draws with the entry's colours, the root's --t and only the filter the check models.
     check("a browser finds the page's filter and axis parsed: the .sat filter the check reads", SAT_AB !== null, SAT_AB);
-    for (const [scheme, viewport] of [["light", { width: 1280, height: 900 }], ["dark", { width: 1280, height: 900 }], ["light", { width: 390, height: 844 }]]) {
+    const VIEWS = [["light", { width: 1280, height: 900 }], ["dark", { width: 1280, height: 900 }], ["light", { width: 390, height: 844 }], ["light", { width: 1920, height: 1080 }]];
+    const walkAll = async (file) => { const bad = []; for (const [scheme, viewport] of VIEWS) bad.push(...await invariants(browser, file, { scheme, viewport, positions: [0, 100] })); return bad; };
+    for (const [scheme, viewport] of VIEWS) {
       const bad = await invariants(browser, sevenPage, { scheme, viewport, positions: [0, 100] });
       check(`every element draws each colour, --t and its filter as the check models them (${scheme}, ${viewport.width}×${viewport.height}, at rest, 0 and ∞)`, bad.length === 0, bad.slice(0, 8));
+    }
+    // Chromium's reading of the CSS agrees with the check's, as markup and after the scripts run, in each view.
+    check("a browser finds the page's .sat and .tl-bar.sat filters", SAT_RAW !== null && TL_RAW !== null, [SAT_RAW, TL_RAW]);
+    const noEntry = pageWith(schedule([]));
+    for (const [file, what] of [[sevenPage, "today's entry"], [noEntry, "no entry"]]) {
+      check(`the CSSOM holds what the check reads, as markup (${what})`, (await cssom(browser, file, { js: false })).length === 0, await cssom(browser, file, { js: false }));
+      for (const [scheme, viewport] of VIEWS) {
+        const bad = await cssom(browser, file, { scheme, viewport });
+        check(`the CSSOM holds what the check reads, after the scripts run (${what}, ${scheme}, ${viewport.width}×${viewport.height})`, bad.length === 0, bad.slice(0, 8));
+      }
+    }
+    // Edits written to get past a reading of the CSS as text: Chromium's reading of them is refused.
+    const withSeven = (text) => write(text.replace(TAG, (_m, a, _b, c) => a + schedule([glion(TODAY, seven)]) + c));
+    const cssEdits = {
+      "a selector list ending in .sat": PAGE.replace(SAT_RULE, ".role::before," + SAT_RULE),
+      "a hover selector listed with .sat": PAGE.replace(SAT_RULE, ".role:hover," + SAT_RULE),
+      "a default changed inside @media, hidden between url()s": PAGE.replace("</style>", "@media (min-width:1400px){.x{background:url(/*)} :root{--cyan:#000000} .y{background:url(*/)}}</style>"),
+      "a comment left open in one sheet and a filter in the next": PAGE.replace("</head>", "<style>.x{} /* open</style><style>.vcard{filter:saturate(2)}</style></head>"),
+      "an escaped copy of a default": PAGE.replace("</style>", ".x{color:#1b7f8\\63}</style>"),
+      "a copy in rgb() percentages": PAGE.replace("</style>", ".x{color:rgb(10.59% 49.8% 54.9%)}</style>"),
+      "a copy in a custom property": PAGE.replace("</style>", ".x{--y:1px solid #\\31 b7f8c}</style>"),
+      "--temp declared in body": PAGE.replace("--temp:.125;", "").replace("</style>", "body{--temp:.125}</style>"),
+      "a second <filter id=gr>": PAGE.replace("</body>", '<svg width="0" height="0"><filter id="gr"></filter></svg></body>'),
+      "@keyframes that set a drifting colour": PAGE.replace("</style>", "@keyframes k{to{--cyan:#000000}}</style>"),
+      "@keyframes that set a filter": PAGE.replace("</style>", "@keyframes k{to{filter:saturate(3)}}</style>"),
+      "@property on a drifting colour": PAGE.replace("</style>", "@property --cyan{syntax:'<color>';inherits:false;initial-value:#1b7f8d}</style>"),
+      "a drifting colour in @layer": PAGE.replace("</style>", "@layer x{:root{--cyan:#1b7f8d}}</style>"),
+      "a filter in a nested rule": PAGE.replace("</style>", ".roles{& .role{filter:saturate(2)}}</style>"),
+      "a filter in a style attribute": PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="filter:saturate(2)">'),
+      "a drifting colour in a style attribute": PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="--sage:#000000">'),
+      "a -webkit-filter": PAGE.replace("</style>", ".vcard{-webkit-filter:saturate(2)}</style>"),
+      "a backdrop filter": PAGE.replace("</style>", ".vcard{backdrop-filter:saturate(2)}</style>"),
+      "the .sat rule moved inside @media": PAGE.replace(SAT_RULE, "@media (min-width:1400px){" + SAT_RULE + "}"),
+      "a copy inside a box shadow": PAGE.replace("</style>", ".x{box-shadow:0 0 2px rgb(27 127 140)}</style>"),
+      "a second value for a drifting colour in the first :root rule": PAGE.replace("--cyan:#1b7f8c;", "--cyan:#1b7f8c;--cyan:#1b7f8d;"),
+    };
+    for (const [name, text] of Object.entries(cssEdits)) {
+      check(`the edit applies: ${name}`, text !== PAGE);
+      const f = withSeven(text);
+      const off = await cssom(browser, f, { js: false }), on = await cssom(browser, f);
+      check(`the CSSOM check refuses ${name}, as markup and after the scripts run`, off.length > 0 && on.length > 0, { off: off.slice(0, 2), on: on.slice(0, 2) });
+    }
+    // Scripts that change the CSS once they run, and leave the markup as it was: refused after the scripts run.
+    const runtimeEdits = {
+      "a script that sets a drifting colour on the body": "document.body.style.setProperty('--cyan','#1b7f8d');",
+      "a script that adds a stylesheet with a filter": "var st=document.createElement('style');st.textContent='.vcard{filter:saturate(2)}';document.head.appendChild(st);",
+      "a script that adopts a stylesheet": "var sh=new CSSStyleSheet();sh.replaceSync('.x{color:red}');document.adoptedStyleSheets=[sh];",
+      "a script that attaches a shadow root": "document.querySelector('footer, main, body').attachShadow({mode:'open'});",
+      "a script that inserts a rule into the page's sheet": "document.styleSheets[0].insertRule('.roles{--t:1.3}',document.styleSheets[0].cssRules.length);",
+    };
+    for (const [name, js] of Object.entries(runtimeEdits)) {
+      const f = withSeven(PAGE.replace("</body>", "<script>" + js + "</script></body>"));
+      const off = await cssom(browser, f, { js: false }), on = await cssom(browser, f);
+      check(`the CSSOM check refuses ${name}, after the scripts run`, off.length === 0 && on.length > 0, { off: off.slice(0, 2), on: on.slice(0, 2) });
+    }
+    // Scripts that change what is drawn only in one state the walk visits: each is caught there.
+    const atEnd = (js) => PAGE.replace("</body>", "<script>" + js + "</script></body>");
+    const onSlider = (cond, act) => atEnd(`document.getElementById("axisSlider").addEventListener("input",function(e){if(${cond}){${act}}});`);
+    const tricks = {
+      "--t set on an element with no filter, at ∞": onSlider('e.target.value==="100"', 'document.querySelector("title").style.setProperty("--t","1.3")'),
+      "--sage changed on one element, at ∞": onSlider('e.target.value==="100"', 'document.querySelector("footer, main, body").style.setProperty("--sage","#000000")'),
+      "--amber changed on one element, at 0": onSlider('e.target.value==="0"', 'document.querySelector("footer, main, body").style.setProperty("--amber","#000000")'),
+      "--rust changed on one element, in dark mode": atEnd('if(matchMedia("(prefers-color-scheme: dark)").matches)document.body.style.setProperty("--rust","#000000");'),
+      "a filter set on one element, at 1920 wide": atEnd('if(matchMedia("(min-width: 1600px)").matches)document.body.style.setProperty("filter","saturate(2)");'),
+      "--coral changed on one element, at 390 wide": atEnd('if(matchMedia("(max-width: 500px)").matches)document.body.style.setProperty("--coral","#000000");'),
+      "--t held at rest while the slider moves": onSlider("true", 'document.documentElement.style.setProperty("--t","0.5")'),
+      "a filter on a ::before": PAGE.replace("</style>", ".vcard::before{filter:saturate(2)}</style>"),
+      "a backdrop filter set by a script": atEnd('document.body.style.setProperty("backdrop-filter","saturate(2)");'),
+      "a second rect drawn through the grain's filter": PAGE.replace("</body>", '<svg width="9" height="9"><rect width="9" height="9" filter="url(#gr)" fill="var(--cyan)"/></svg></body>'),
+    };
+    for (const [name, text] of Object.entries(tricks)) {
+      check(`the trick applies: ${name}`, text !== PAGE);
+      const bad = await walkAll(withSeven(text));
+      check(`the walk catches ${name}`, bad.length > 0, bad.slice(0, 2));
     }
     // And each of these edits, written to get past a reading of the CSS as text, is caught in the browser.
     const edits = {
@@ -238,7 +435,7 @@ function check(name, cond, detail) {
       "a self-closing <style/> before the reader": { file: write(around("<style/>", "</style>")), shown: isDefault },
       "a self-closing <script/> before the schedule": { file: write(withToday(PAGE.replace(OPEN, "<script/>" + OPEN))), shown: isDefault, errors: true },
       // The page's main script reads the attribute; the reader clears it, so the axis rests at the midpoint.
-      "an axis rest written in the markup, with no entry today": { file: write(PAGE.replace("<html ", '<html data-axis-rest="100" ')), shown: (r) => isDefault(r) && r.slider === "50" },
+      "an axis rest written in the markup, with no entry today": { file: pageWith(schedule([]), PAGE.replace("<html ", '<html data-axis-rest="100" ')), shown: (r) => isDefault(r) && r.slider === "50" },
     };
     for (const [name, c] of Object.entries(notAsWritten)) {
       const r = await read(browser, c.file);

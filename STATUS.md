@@ -276,7 +276,7 @@ words:
   `tools/page-numbers.json` allows the schedule's dates in its data block
   only (`tools/check_page.py` now tells that block from the page's
   scripts). The colour check also reads the page at the band's ends, 44
-  and 56. Five review rounds asked for these, for a truer account of
+  and 56. Six review rounds asked for these, for a truer account of
   contrast (the page draws these colours under the axis's filter, where
   equal-luminance colours render a few percent apart near the midpoint and
   up to about a fifth apart towards the axis's ends, and the axis rest
@@ -285,9 +285,10 @@ words:
   Chromium draws a colour and as the colour check computes it, and for a
   stricter reading of the page: around the reader, and of the filter, the
   slider and each drifting colour's CSS as a browser reads them, comments
-  included. `tools/test_palette_reader.cjs` also checks, in Chromium, that
-  every element draws each drifting colour, the axis and the filter as the
-  check models them. The default palette can't change without a change to
+  included. `tools/test_palette_reader.cjs` also walks Chromium's own
+  reading of the page's CSS (the CSSOM), the authority on it, and checks
+  that every element draws each drifting colour, the axis and the filter as
+  the check models them. The default palette can't change without a change to
   the visitors-have-seen rule.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by

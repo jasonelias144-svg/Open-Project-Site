@@ -18,7 +18,10 @@ rules on every day. What it checks:
   head) begins, since the reader runs as the page is read and sees only what
   comes before it. Its text holds neither "<!--" nor "<script", and it ends
   at a `</script` that a browser also ends it at. The text is a JSON object
-  with exactly "space" (the path of the space file) and "entries" (a list).
+  with exactly "space" (the path of the space file) and "entries" (a list),
+  read as JavaScript's JSON.parse reads it: no NaN or Infinity, and no key
+  twice in one object (JSON.parse keeps the last, so the check would judge
+  a value the reader never sees).
   The reader's start tag is a bare <script>, so it runs at once as a classic
   script; no self-closing start tag of a raw-text element (<script/>,
   <style/>, <title/> and the like, which a browser reads on past where this
@@ -42,7 +45,8 @@ rules on every day. What it checks:
   - **no new red or blue:** as the page draws it, under the axis's
     saturate() filter at every position of the slider, and unfiltered,
     it never reads as red or as blue where its default's hue doesn't, both
-    as Chromium draws it, in eight bits, and as the rendered colour check
+    as Chromium draws it, in eight bits (to within one step at an exact
+    half-step tie, where its arithmetic and Python's round apart), and as the rendered colour check
     computes it, unrounded. Red and blue are the rendered colour check's bands
     (tools/check_colours.cjs, hue()); a colour counts once it is strong enough
     for that check to read it (OKLCH chroma 0.04, the lower of its floors). A
@@ -64,31 +68,50 @@ rules on every day. What it checks:
   value the page's first :root block sets. Outside the schedule, the page
   declares each drifting colour only there (so no later rule, dark mode
   included, gives it another value), and writes its value only there: not
-  as hex in any case, nor as rgb() or rgba(). So a palette reaches every use
-  of the colour. No drifting colour is declared !important, registered with
-  @property, or declared again under a name written with a CSS escape or
-  behind a comment. The space's
-  axis default is where the page rests without an entry (its :root --t and
-  the axis script's fallback). Each drifting colour, --t and --temp is
-  declared once, in the first :root block. The reader reads the schedule by its id, sets
-  exactly the space's drifting colours (`var drifting=[...]`) and accepts an
-  axis rest only within the space's band (`band=[min,max]`).
+  as hex in any case, in the page's text or in its CSS as read (escapes
+  read), nor as rgb() or rgba() with its channels in any CSS notation
+  (decimals, leading zeros, exponents, percentages). So a palette reaches
+  every use of the colour. No drifting colour is declared !important,
+  registered with @property, or declared again under a name written with a
+  CSS escape or behind a comment, or in a script. The space's axis default
+  is where the page rests without an entry (its :root --t and the axis
+  script's fallback). Each drifting colour, --t and --temp is declared
+  exactly once, and in the first :root block. The reader reads the schedule
+  by its id, sets exactly the space's drifting colours (`var drifting=[...]`)
+  and accepts an axis rest only within the space's band (`band=[min,max]`).
 - **The filter and the slider are the page's.** They are read as the page is
-  parsed, and the CSS as a browser reads it (stylesheets and style
-  attributes, comments dropped and escapes read): it holds exactly two
-  filter declarations, the `.sat` rule `saturate(calc(A + var(--t)*B))` and
-  the timeline bar's (#tlBar's) capped
-  `saturate(min(1, calc(A + var(--t)*B)))` with the same A and B; no <style>
-  sits inside <svg> or <math>, and no filter attribute but the grain's; and
-  the page has exactly one #axisSlider, an <input type=range> whose min, max
-  and step are plain whole numbers, each attribute's first value counting,
-  as in a browser. No script before the reader holds "<!--".
+  parsed, and the CSS as a browser reads it (each stylesheet and style
+  attribute on its own, comments dropped and escapes read): it holds exactly
+  two filter declarations, the whole rule `.sat{...}`, at
+  `saturate(calc(A + var(--t)*B))`, and the timeline bar's (#tlBar's) whole
+  rule `.tl-bar.sat{...}`, capped at `saturate(min(1, calc(A + var(--t)*B)))`
+  with the same A and B (a selector list that merely ends in .sat, such as
+  `.x:hover,.sat`, is not the rule). No stylesheet or style attribute ends
+  inside a comment, and the CSS holds no url() but a plain url(#id), since a
+  browser reads a url's contents as one token, comments and quotes
+  included, where this reading can't. No <style> sits inside <svg> or
+  <math>. The grain's <filter> is the only element with the id gr (url(#gr)
+  draws through the first), and its rect the only element with a filter
+  attribute. The page has exactly one #axisSlider, an <input type=range>
+  whose min, max and step are plain whole numbers, each attribute's first
+  value counting, as in a browser. No script before the reader ends holds
+  "<!--".
 - **What visitors have seen stays** (with --base; in CI on a pull request,
   against main's page, the one live, and on a push to main, against the page
   live until the push): on every UTC date
   up to and including today, the palette the new schedule shows is the one
   the base showed, and who chose it, a day with no entry showing its own
   page's default; and the default palette itself doesn't change.
+
+This is a reading of the page as text, kept narrow enough to refuse what it
+can't read as a browser does. The authority on the page's CSS is Chromium's
+own reading of it: tools/test_palette_reader.cjs walks the CSSOM (every
+stylesheet, into @media, @supports, @layer, @container, nested rules and
+@keyframes, and every style attribute), as markup and after the scripts run,
+and what every element and its ::before and ::after draw, in four views, at
+rest and at the slider's ends. It reads only the states it visits: hover,
+focus, an open menu and the slider's middle positions, and a script that
+changes styles only there, are left to review.
 
 What it can't see: how the palette looks. The rendered colour check
 (tools/check_colours.cjs) reads the page as a browser draws it, with opacity
@@ -131,9 +154,9 @@ RED_FROM, RED_TO = 345, 40
 BLUE_FROM, BLUE_TO = 220, 280
 MIN_CHROMA = 0.04
 # The axis's filter on the colours it draws (index.html, .sat): saturate(A + t * B), t from 0 to 1.
-SAT_RULE = re.compile(r"\.sat\{filter:saturate\(calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\}")
+SAT_RULE = re.compile(r"(?:^|(?<=[{};]))\s*\.sat\{filter:saturate\(calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\}")
 # The timeline bar's (#tlBar's) form of it, capped at 1 (the same A and B).
-TL_RULE = re.compile(r"\.tl-bar\.sat\{filter:saturate\(min\(1,\s*calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\)\}")
+TL_RULE = re.compile(r"(?:^|(?<=[{};]))\s*\.tl-bar\.sat\{filter:saturate\(min\(1,\s*calc\(\s*([\d.]+)\s*\+\s*var\(--t\)\s*\*\s*([\d.]+)\s*\)\)\)\}")
 # Any CSS filter declaration, in a stylesheet or a style attribute.
 FILTER_DECL = re.compile(r"(?<![\w-])(?:-webkit-)?(?:backdrop-)?filter\s*:", re.I)
 # The slider that sets --t (index.html, #axisSlider): --t is its value over 100.
@@ -141,11 +164,29 @@ SLIDER_ID = "axisSlider"
 CSS_ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\(.)", re.S)
 
 
-def css_strip_comments(text):
-    """CSS text with each comment replaced by a space, as a browser drops comments and ends a token
-    at one before reading declarations; strings (and what looks like a comment inside one) and
-    escaped characters are kept."""
-    out, i, n = [], 0, len(text)
+def _no_constant(name):
+    raise ValueError(f"{name} isn't JSON (JavaScript's JSON.parse refuses it)")
+
+
+def _no_duplicates(pairs):
+    seen = {}
+    for k, v in pairs:
+        if k in seen:
+            raise ValueError(f"the key {k!r} appears twice in one object (JavaScript keeps the last, the check would judge one)")
+        seen[k] = v
+    return seen
+
+
+def json_strict(text):
+    """JSON as JavaScript's JSON.parse reads it, or ValueError: no NaN, Infinity or -Infinity,
+    which Python's json.loads accepts and JSON.parse refuses, and no key twice in one object,
+    so the value the check judges is the only one the reader could see."""
+    return json.loads(text, parse_constant=_no_constant, object_pairs_hook=_no_duplicates)
+
+
+def _scan_comments(text):
+    """CSS text with each comment replaced by a space, and whether it ends inside a comment."""
+    out, i, n, open_ = [], 0, len(text), False
     while i < n:
         c = text[i]
         if c in "\"'":
@@ -157,6 +198,7 @@ def css_strip_comments(text):
         elif text.startswith("/*", i):
             j = text.find("*/", i + 2)
             out.append(" ")
+            open_ = j < 0
             i = n if j < 0 else j + 2
         elif c == "\\" and i + 1 < n:
             out.append(text[i:i + 2])
@@ -164,12 +206,51 @@ def css_strip_comments(text):
         else:
             out.append(c)
             i += 1
-    return "".join(out)
+    return "".join(out), open_
+
+
+def css_strip_comments(text):
+    """CSS text with each comment replaced by a space, as a browser drops comments and ends a token
+    at one before reading declarations; strings (and what looks like a comment inside one) and
+    escaped characters are kept."""
+    return _scan_comments(text)[0]
 
 
 def css_read(text):
     """CSS text as a browser reads its declarations: comments dropped, then escapes read."""
     return css_unescape(css_strip_comments(text))
+
+
+def read_styles(sheets):
+    """The page's stylesheets and style attributes, each read on its own as css_read reads it (a
+    comment left open ends with its own sheet, as in a browser), then joined."""
+    return "\n".join(css_read(s) for s in sheets)
+
+
+def css_open_comment(text):
+    """Whether text ends inside a comment, read as css_strip_comments reads it."""
+    return _scan_comments(text)[1]
+
+
+URL_FUNCTION = re.compile(r"url\(", re.I)
+URL_TO_ID = re.compile(r"url\(\s*#[A-Za-z][\w-]*\s*\)", re.I)
+
+
+def _sheet_problems(sheets):
+    """What in the page's CSS this reading can't follow as a browser does, so it refuses: a sheet or
+    style attribute that ends inside a comment, and url() other than url(#id), whose contents a
+    browser reads as a url, not as comments or strings."""
+    out = []
+    for s in sheets:
+        if css_open_comment(s):
+            out.append("a stylesheet or style attribute ends inside a comment, which this check can't read as a browser does")
+        u = css_unescape(s)
+        for m in URL_FUNCTION.finditer(u):
+            if not URL_TO_ID.match(u, m.start()):
+                out.append(f"the page's CSS uses url() ({u[m.start():m.start() + 24]!r}), which this check can't read as a browser does; "
+                           "only url(#id) may appear")
+                break
+    return out
 
 
 def css_unescape(text):
@@ -258,7 +339,7 @@ def saturations(page, finder=None):
     an <input type="range"> outside any <template> or <noscript>, with min, max and step written in
     ASCII digits (each attribute's first value, as a browser keeps it)."""
     f = finder or parse(page)
-    css = css_read("\n".join(f.styles))
+    css = read_styles(f.styles)
     sat, tl = SAT_RULE.findall(css), TL_RULE.findall(css)
     if len(FILTER_DECL.findall(css)) != 2 or len(sat) != 1 or len(tl) != 1 or sat[0] != tl[0]:
         return None
@@ -290,7 +371,7 @@ def new_red_or_blue(v, default, sats):
 
 def page_css(page, finder=None):
     """The page's CSS, its stylesheets and style attributes, as a browser reads its declarations."""
-    return css_read("\n".join((finder or parse(page)).styles))
+    return read_styles((finder or parse(page)).styles)
 
 
 def _first_root(css):
@@ -320,7 +401,7 @@ class _Finder(check_page.Reader):
     def __init__(self):
         super().__init__()
         self.found, self.all_scripts, self.self_closed_raw, self.axis_rest_attrs, self.sliders = [], [], [], [], []
-        self.foreign_styles, self.filter_attrs = [], []
+        self.foreign_styles, self.filter_attrs, self.id_tags = [], [], []
         self._script = None
 
     def handle_startendtag(self, tag, attrs):
@@ -346,6 +427,8 @@ class _Finder(check_page.Reader):
             self.foreign_styles.append(rec)
         if "filter" in a:
             self.filter_attrs.append((tag, a["filter"].strip()))
+        if "id" in a:
+            self.id_tags.append((a["id"], tag))
         if tag == "script":
             self.all_scripts.append(rec)
             self._script = rec
@@ -438,17 +521,21 @@ def _reader_problems(reader, hues, axis):
     return out
 
 
-def _css_problems(css, defaults):
-    """What in the page's CSS, read as a browser reads it (comments dropped, escapes read), could keep a
-    drifting colour, or the axis, from reaching its uses as the reader sets it."""
+def _css_problems(sheets, defaults):
+    """What in the page's CSS, read as a browser reads it (each sheet on its own, comments dropped,
+    escapes read), could keep a drifting colour, or the axis, from reaching its uses as the reader
+    sets it: each must be declared exactly once, in the first :root block."""
     out = []
-    plain = css_read(css)
+    plain = read_styles(sheets)
+    first = _first_root(plain) or ""
     for k in list(defaults) + ["--t", "--temp"]:
         name = re.escape(k)
         n = len(re.findall(rf"(?<![\w-]){name}\s*:", plain))
         if n != 1:
             out.append(f"{k} is declared {n} times in the page's CSS, read as a browser reads it (comments dropped, "
                        f"escapes read); only the first :root block may declare it")
+        elif not re.search(rf"(?<![\w-]){name}\s*:", first):
+            out.append(f"{k} is declared outside the first :root block, where the reader's value can't reach its uses")
         if re.search(rf"(?<![\w-]){name}\s*:[^;}}]*!\s*important", plain, re.I):
             out.append(f"{k} is declared !important, which the reader's inline value can't override")
         if re.search(rf"@property\s+{name}(?![\w-])", plain, re.I):
@@ -467,15 +554,36 @@ def page_axis_default(page, finder=None):
     return int(round(v)) if abs(v - round(v)) < 1e-9 else v
 
 
-def _copies_problems(outside, defaults):
+RGB_FUNCTION = re.compile(r"rgba?\(([^)]*)\)", re.I)
+CSS_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(%?)", re.I)
+
+
+def _rgb_values(text):
+    """The first three channels, 0 to 255, of each rgb() or rgba() in text, with CSS numbers in any
+    notation (decimals, leading zeros, exponents, percentages)."""
+    found = []
+    for m in RGB_FUNCTION.finditer(text):
+        nums = [CSS_NUMBER.fullmatch(t) for t in re.split(r"[\s,/]+", m.group(1).strip()) if t]
+        if len(nums) >= 3 and all(nums[:3]):
+            found.append(tuple(float(x.group(0).rstrip("%")) * (2.55 if x.group(1) else 1) for x in nums[:3]))
+    return found
+
+
+def _copies_problems(outside, defaults, css=""):
+    """A drifting colour's default written anywhere outside its :root definition: in the page's raw
+    text (scripts and markup included) and in its CSS as read (escapes read, comments dropped)."""
     out = []
-    low = outside.lower()
+    low, css_low = outside.lower(), css.lower()
+    rgbs = _rgb_values(low) + _rgb_values(css_low)
     for k, v in defaults.items():
         n = low.count(v)
         if n != 1:
             out.append(f"{k}'s default {v} appears {n} times outside the schedule; only its :root definition may set it")
+        elif css and css_low.count(v) != 1:
+            out.append(f"{k}'s default {v} appears {css_low.count(v)} times in the page's CSS as read (escapes read); "
+                       f"only its :root definition may set it")
         r, g, b = (int(v[i:i + 2], 16) for i in (1, 3, 5))
-        if re.search(rf"rgba?\(\s*{r}[\s,]+{g}[\s,]+{b}\b", low):
+        if any(all(abs(x - y) < 0.5 for x, y in zip(c, (r, g, b))) for c in rgbs):
             out.append(f"{k}'s default {v} is written as rgb() outside its :root definition")
         d = len(re.findall(rf"(?<![\w-]){re.escape(k)}\s*:", outside))
         if d != 1:
@@ -510,11 +618,18 @@ def problems(page, space):
                    "saturate(min(1, calc(A + var(--t)*B))), and the page one #axisSlider range input with whole-number min, max and step")
         sats = [1.0]
     start, text_start, text_end, end = span
-    out += _copies_problems(page[:start] + page[end:], defaults)
-    out += _css_problems("\n".join(parsed.styles), defaults)
+    out += _copies_problems(page[:start] + page[end:], defaults, read_styles(parsed.styles))
+    out += _css_problems(parsed.styles, defaults)
+    out += _sheet_problems(parsed.styles)
     for rec in parsed.foreign_styles:
         out.append("the page has a <style> inside <svg> or <math>, whose text a browser reads as markup (character "
                    "references and all), not as the check reads it")
+    grains = [tag for i, tag in parsed.id_tags if i == "gr"]
+    if grains != ["filter"]:
+        out.append(f"the page needs exactly one element with the id gr, the grain's <filter>; it has {grains}, "
+                   "and url(#gr) draws through the first")
+    if parsed.filter_attrs.count(("rect", "url(#gr)")) > 1:
+        out.append("more than one element draws through the grain's filter; only the grain's rect may")
     for tag, value in parsed.filter_attrs:
         if (tag, value) != ("rect", "url(#gr)"):
             out.append(f"the page sets a filter attribute on <{tag}> ({value}), which draws colours in a way the check doesn't model; "
@@ -527,7 +642,7 @@ def problems(page, space):
                    f"(its :root --t, {rest}, and the axis script's fallback, {fallback.group(1) if fallback else None})")
 
     try:
-        schedule = json.loads(page[text_start:text_end])
+        schedule = json_strict(page[text_start:text_end])
     except ValueError as e:
         out.append(f"the palette schedule isn't JSON: {e}")
         return out
@@ -685,7 +800,7 @@ def schedule_entries(page):
     if span is None:
         return [] if found and found[0].startswith("the page has 0 elements") else None
     try:
-        entries = json.loads(page[span[1]:span[2]])["entries"]
+        entries = json_strict(page[span[1]:span[2]])["entries"]
     except (ValueError, KeyError, TypeError):
         return None
     return entries if isinstance(entries, list) else None

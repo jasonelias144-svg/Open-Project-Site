@@ -315,6 +315,13 @@ test("size is the size on screen: an SVG's viewBox and CSS transforms count", as
   const css = await checkPage(page(`<p style="transform:scale(.3);transform-origin:0 0;font-size:30px;color:#8a8e94">Scaled.</p>`), { views: VIEWS, states: STATES });
   assert.deepEqual(rules(css), ["contrast"]);
 });
+test("a pseudo-element under its own filter can't be read", async () => {
+  const bar = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:#1b7f8c;filter:saturate(2)}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(bar), ["unread"]);
+  const plain = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:#1b7f8c}`), { views: VIEWS, states: STATES });
+  assert.deepEqual(rules(plain), []);
+});
+
 test("a pseudo-element's gradient and a range input's track are read for red and blue", async () => {
   const strip = await checkPage(page(`<div class="s" style="position:relative;height:40px"></div>`, `.s::before{content:"";position:absolute;left:0;top:0;width:120px;height:10px;background:linear-gradient(90deg,#b3261e,#1f3fae)}`), { views: VIEWS, states: STATES });
   assert.deepEqual([rules(strip), isNear(strip)], [[], true]);

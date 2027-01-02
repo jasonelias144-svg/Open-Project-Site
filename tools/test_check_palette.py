@@ -12,7 +12,9 @@ import json
 import re
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -542,6 +544,11 @@ class Broken(unittest.TestCase):
         # A commented-out rule is no rule, in the check as in a browser; a comment inside a string is not a comment.
         self.assertEqual(check_palette.saturations(PAGE.replace(SAT, "/* .sat{filter:saturate(calc(.12 + var(--t)*1.2))} */" + SAT)), check_palette.saturations(PAGE))
         self.assertIsNone(check_palette.saturations(PAGE.replace("</style>", '.vcard::after{content:"/*"} .vcard{filter:saturate(2)} .x::after{content:"*/"}</style>', 1)))
+        # The same in single quotes, a string that holds the other quote, and a "/*/" that doesn't close itself.
+        for x in (".vcard::after{content:'/*'} .vcard{filter:saturate(2)} .x::after{content:'*/'}",
+                  '.vcard::after{content:"it\'s"} .vcard{filter/**/:saturate(2)}',
+                  '/*/ "*/ .vcard{filter/**/:saturate(2)}"'):
+            self.assertIsNone(check_palette.saturations(PAGE.replace("</style>", x + "</style>", 1)), x)
 
     def test_css_read_as_a_browser_reads_it(self):
         # A comment ends a token, as a space does; an escaped "/" opens no comment.
@@ -556,11 +563,106 @@ class Broken(unittest.TestCase):
         # Comments go before escapes are read, so an escaped "/" followed by "*" opens none.
         self.assertEqual(check_palette.css_read("\\2f* x */y"), "/* x */y")
 
+    def test_css_strings_and_comments_at_their_edges(self):
+        # Single-quoted strings keep their text; a string may hold the other quote; "/*/" doesn't close itself.
+        self.assertEqual(check_palette.css_strip_comments("a '/* kept */' b"), "a '/* kept */' b")
+        self.assertEqual(check_palette.css_strip_comments('a \'say "/*"\' /* out */ b'), 'a \'say "/*"\'   b')
+        self.assertEqual(check_palette.css_strip_comments('a "it\'s /* in */" b'), 'a "it\'s /* in */" b')
+        self.assertEqual(check_palette.css_strip_comments("a /*/ b */ c"), "a   c")
+        for text, open_ in (("a /* x", True), ('a "/*" b', False), ("a /* x */ b", False), ('a "x" /* y', True), ("a \\/* b", False)):
+            self.assertEqual(check_palette.css_open_comment(text), open_, text)
+
+    def test_each_stylesheet_is_read_on_its_own(self):
+        # A comment left open ends with its own sheet, as in a browser, so the next sheet is read; the check refuses it.
+        self.assertEqual(check_palette.read_styles(["a /* x", "b"]), "a  \nb")
+        page = PAGE.replace("</head>", "<style>.x{} /* open</style><style>.vcard{filter:saturate(2)}</style></head>", 1)
+        self.assertIsNone(check_palette.saturations(page))
+        self.fails(page, r"ends inside a comment")
+        self.fails(page, r"can't be read as a browser applies them")
+        self.fails(PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="color:red /* open">', 1), r"ends inside a comment")
+
+    def test_no_url_in_the_css(self):
+        # A browser reads url(...) as one token, comments and quotes included; the check can't, so only url(#id) may appear.
+        for x in (".x{background:url(/*)} .vcard{filter:saturate(2)} .y{background:url(*/)}", ".x{background:url(a'b)}",
+                  ".x{background:u\\72l(a)}", ".x{background:URL(a.png)}",
+                  "@media (min-width:1400px){.x{background:url(/*)} :root{--cyan:#000000} .y{background:url(*/)}}"):
+            self.fails(PAGE.replace("</style>", x + "</style>", 1), r"uses url\(\)")
+        self.fails(PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="background:url(x.png)">', 1), r"uses url\(\)")
+        for x in (".x{mask:url(#gr)}", ".x{mask:url( #gr )}"):
+            self.assertEqual([p for p in self.found(PAGE.replace("</style>", x + "</style>", 1)) if "url()" in p], [])
+
+    def test_the_filter_rules_are_whole_rules(self):
+        # A selector list that ends in .sat would filter other elements too, and hover or a pseudo-element the walk doesn't read.
+        for page in (PAGE.replace(SAT, ".role::before," + SAT, 1), PAGE.replace(SAT, ".role:hover,\n" + SAT, 1),
+                     PAGE.replace(SAT, ".a,/**/" + SAT, 1), PAGE.replace(TL, ".x," + TL, 1)):
+            self.assertIsNone(check_palette.saturations(page))
+            self.fails(page, r"can't be read as a browser applies them")
+
+    def test_each_name_in_the_first_root_block(self):
+        # Declared once, but outside the first :root block: the reader's value on the root wouldn't reach its uses.
+        self.fails(PAGE.replace("--temp:.125;", "", 1).replace("</style>", "body{--temp:.125}</style>", 1),
+                   r"--temp is declared outside the first :root block")
+        self.fails(PAGE.replace("--cyan:#1b7f8c;", "", 1).replace("</style>", "html{--cyan:#1b7f8c}</style>", 1),
+                   r"--cyan is declared outside the first :root block")
+
+    def test_copies_in_the_css_as_read(self):
+        # A copy of a default, however the CSS writes it, is found as a browser reads it.
+        for x in ("#1b7f8\\63", "#\\31 b7f8c", "#1B7F8\\43 "):
+            self.fails(PAGE.replace("</style>", ".x{color:" + x + "}</style>", 1), r"--cyan's default #1b7f8c appears 2 times in the page's CSS as read")
+        for x in ("rgb(27.0 127 140)", "rgb(027,127,140)", "rgb(27,/**/127,140)", "\\72gb(27,127,140)", "r\\67 b(27 127 140)",
+                  "rgb(10.59% 49.8% 54.9%)", "rgba(27 127 140 / .5)", "rgb(27 127 140/.5)", "rgb(2.7e1,127,140)"):
+            self.fails(PAGE.replace("</style>", ".x{color:" + x + "}</style>", 1), r"--cyan's default #1b7f8c is written as rgb\(\)")
+        self.fails(PAGE.replace("</body>", '<i style="color:rgb(27.0 127 140)"></i></body>', 1), r"--cyan's default #1b7f8c is written as rgb\(\)")
+        # And in a script, which isn't CSS: the page's text is read for rgb() too.
+        self.fails(PAGE.replace("</body>", '<script>document.body.style.background="rgb(27.0, 127, 140)"</script></body>', 1),
+                   r"--cyan's default #1b7f8c is written as rgb\(\)")
+        self.assertEqual([p for p in self.found(PAGE.replace("</style>", ".x{color:rgb(28,127,140)}</style>", 1)) if "#1b7f8c" in p], [])
+
+    def test_the_grain_filter_is_the_only_gr(self):
+        # url(#gr) draws through the first element with that id, so there must be exactly one, the grain's <filter>.
+        self.assertEqual([p for p in self.found(PAGE) if "id gr" in p or "grain's filter" in p], [])
+        self.fails(PAGE.replace("</body>", '<svg width="0" height="0"><filter id="gr"></filter></svg></body>', 1), r"exactly one element with the id gr")
+        self.fails(PAGE.replace("</body>", '<div id="gr"></div></body>', 1), r"exactly one element with the id gr")
+        self.fails(PAGE.replace("</body>", '<svg><rect width="9" height="9" filter="url(#gr)"/></svg></body>', 1), r"more than one element draws through the grain's filter")
+
+    def test_strict_json(self):
+        # JSON.parse refuses NaN and Infinity, and keeps the last of a repeated key; the check refuses both.
+        s = span(); text = PAGE[s[1]:s[2]]
+        sch = check_palette.json_strict(text)
+        entry = '{"date": "2027-03-01", "chosen_by": "default", "axis_rest": %s, "colours": %s}' % (SPACE["axis_rest"]["default"], json.dumps(DEFAULTS))
+        cases = {
+            '{"space": %s, "entries": [], "space": %s}' % (json.dumps(sch["space"]), json.dumps(sch["space"])): r"appears twice in one object",
+            '{"space": %s, "entries": [%s]}' % (json.dumps(sch["space"]), entry.replace('"date": "2027-03-01"', '"date": "2027-03-01", "date": "2027-03-02"')): r"appears twice in one object",
+        }
+        for const in ("NaN", "Infinity", "-Infinity"):
+            cases['{"space": %s, "entries": [%s]}' % (json.dumps(sch["space"]), entry.replace('"axis_rest": %s' % SPACE["axis_rest"]["default"], '"axis_rest": ' + const))] = r"isn't JSON \(JavaScript's JSON\.parse refuses it\)"
+        for t, pattern in cases.items():
+            page = with_text(t)
+            self.fails(page, r"the palette schedule isn't JSON: .*" + pattern)
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / "index.html"; f.write_text(page, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    palette_schedule.current_entries(f)
+        self.assertEqual(check_palette.json_strict('{"a": [1, {"b": 2}], "c": "NaN"}'), {"a": [1, {"b": 2}], "c": "NaN"})
+
+    def test_the_slider_needs_its_type(self):
+        for page in (PAGE.replace(SLIDER, SLIDER.replace('type="range" ', "", 1).replace(' type="range"', "", 1), 1),
+                     PAGE.replace(SLIDER, SLIDER.replace('type="range"', 'type=" range "'), 1)):
+            self.assertNotEqual(page, PAGE)
+            self.assertIsNone(check_palette.saturations(page))
+            self.fails(page, r"can't be read as a browser applies them")
+
+    def test_no_comment_opener_in_the_reader(self):
+        r0, r1 = reader_span()
+        i = PAGE.index("var drifting=", r0)
+        self.fails(PAGE[:i] + "/* <!-- */" + PAGE[i:], r"a script before the palette reader ends holds \"<!--\"")
+
     def test_no_style_inside_svg_or_math(self):
         # There a browser reads character references, as in markup; the check reads the text as CSS.
         for wrap in ("svg", "math"):
             self.fails(PAGE.replace("</body>", f"<{wrap}><style>.voice-list.sat{{f&#105;lter:saturate(3)}}</style></{wrap}></body>"),
                        r"a <style> inside <svg> or <math>")
+        self.fails(PAGE.replace("</body>", "<svg><g><style>.x{color:red}</style></g></svg></body>"), r"a <style> inside <svg> or <math>")
 
     def test_no_other_filter_attribute(self):
         # Only the grain's rect may carry a filter presentation attribute.
@@ -738,6 +840,9 @@ class Broken(unittest.TestCase):
                    r"the space's default for --cyan \(#1b7f8c\) isn't the page's :root value \(None\)")
         self.fails(PAGE.replace("--t:.5;", "", 1).replace("</style>", "body{--t:.5;}</style>", 1), r"its :root --t, None")
         self.fails(PAGE.replace("--temp:.125;", "", 1), r"--temp is declared 0 times in the page's CSS")
+        # A declaration written anywhere else in the page, a script included, is counted too.
+        self.fails(PAGE.replace("</body>", '<script>document.documentElement.style.cssText+=";--cyan:#1b7f8d"</script></body>', 1),
+                   r"--cyan is declared 2 times outside the schedule")
 
     def test_the_axis_default_is_the_pages(self):
         self.fails(PAGE.replace("--t:.5;", "--t:.505;", 1), r"its :root --t, 50\.5")
@@ -942,6 +1047,37 @@ class Base(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(check_palette.main(["x", str(page), str(check_palette.SPACE), "--base", str(base), "--today", "2027-03-05"]), 1)
                 self.assertEqual(check_palette.main(["x", str(page), str(check_palette.SPACE), "--base", str(base), "--today", "2027-03-04"]), 0)
+
+
+class TodayIsUTC(unittest.TestCase):
+    # Where a machine's clock says it is still yesterday, the check and the writer still judge by the UTC date.
+    def fake_datetime(self):
+        class FakeDate(datetime.date):
+            @classmethod
+            def today(cls):
+                return cls(2027, 3, 4)
+
+        class FakeDatetime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2027, 3, 5, 1, 0, tzinfo=datetime.timezone.utc) if tz is not None else cls(2027, 3, 4, 17, 0)
+
+        return types.SimpleNamespace(date=FakeDate, datetime=FakeDatetime, timezone=datetime.timezone, timedelta=datetime.timedelta)
+
+    def test_main_judges_by_the_utc_date(self):
+        fake = self.fake_datetime()
+        with tempfile.TemporaryDirectory() as d:
+            page, base = Path(d) / "page.html", Path(d) / "base.html"
+            base.write_text(with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))]), encoding="utf-8")
+            page.write_text(with_entries([default("2027-03-05")]), encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch.object(check_palette, "datetime", fake), redirect_stdout(out):
+                self.assertEqual(check_palette.main(["x", str(page), str(check_palette.SPACE), "--base", str(base)]), 1)
+            self.assertIn("as of 2027-03-05 UTC", out.getvalue())
+
+    def test_the_writer_judges_by_the_utc_date(self):
+        with mock.patch.object(palette_schedule, "datetime", self.fake_datetime()):
+            self.assertEqual(palette_schedule._utc_today(), datetime.date(2027, 3, 5))
 
 
 class Writer(unittest.TestCase):

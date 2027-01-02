@@ -119,7 +119,7 @@ def write(entries, page_path=check_palette.PAGE, space_path=check_palette.SPACE,
         raise SystemExit("the page has no palette schedule to rewrite:\n" + "\n".join(found))
     _start, text_start, text_end, _end = span
     try:
-        old = json.loads(page[text_start:text_end]).get("entries", [])
+        old = check_palette.json_strict(page[text_start:text_end]).get("entries", [])
     except (ValueError, AttributeError):
         old = []
     space = json.loads(space_path.read_text(encoding="utf-8"))
@@ -140,7 +140,7 @@ def current_entries(page_path=check_palette.PAGE):
     _found, span = check_palette.locate(page)
     if span is None:
         return []
-    return json.loads(page[span[1]:span[2]])["entries"]
+    return check_palette.json_strict(page[span[1]:span[2]])["entries"]
 
 
 def default_entries(start, days, space):

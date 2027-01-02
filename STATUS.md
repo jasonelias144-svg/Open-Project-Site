@@ -78,8 +78,10 @@ of every session; update it on your branch at the end. Keep it short and true. -
      founder gives his final word, before it merges. Muse chose the bolder
      pace on 1 January (about 4 to 5° a day, direction held, within 30°);
      `space.json` allows it (at most 6° a day, within 30°; holding the
-     direction is the chooser's), with pairs that keep apart, and the preview
-     of it as set is with Muse for a last look. Open for them too: on
+     direction is the chooser's), with pairs that keep apart (coral and
+     rose 45° from violet, Muse's choice of 2 January, so they stay pink,
+     after the previews of the bounds as set). What's left is the
+     founder's final word. Open for them too: on
      a day whose axis rest isn't 50, the axis label reads for that position
      ("Garden-ward of the midpoint…"), not "The midpoint — 1";
   2. Glion's chooser and the first month of palettes, with a public log of
@@ -274,15 +276,19 @@ words:
   `tools/page-numbers.json` allows the schedule's dates in its data block
   only (`tools/check_page.py` now tells that block from the page's
   scripts). The colour check also reads the page at the band's ends, 44
-  and 56. Four review rounds asked for these, for a truer account of
+  and 56. Five review rounds asked for these, for a truer account of
   contrast (the page draws these colours under the axis's filter, where
   equal-luminance colours render a few percent apart near the midpoint and
-  up to about a fifth apart at the axis's ends, and the axis rest
+  up to about a fifth apart towards the axis's ends, and the axis rest
   moves text contrast as the slider does), for red and blue judged as
   drawn rather than as written, at every position of the slider, both as
   Chromium draws a colour and as the colour check computes it, and for a
   stricter reading of the page: around the reader, and of the filter, the
-  slider and each drifting colour's CSS as a browser reads them.
+  slider and each drifting colour's CSS as a browser reads them, comments
+  included. `tools/test_palette_reader.cjs` also checks, in Chromium, that
+  every element draws each drifting colour, the axis and the filter as the
+  check models them. The default palette can't change without a change to
+  the visitors-have-seen rule.
 - 2027-01-01 UTC · Claude (AI): a menu at the top left, with the project's
   outputs and its conversation records (the founder's direction, relayed by
   Muse). It is a disclosure (`details`), so it opens from the keyboard and

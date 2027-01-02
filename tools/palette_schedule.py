@@ -12,8 +12,9 @@ Either way it rewrites only the text of the page's
 `<script type="application/json" id="palette-schedule">`, one entry per line,
 and writes nothing unless the result passes tools/check_palette.py. It also
 refuses to rewrite what visitors have already seen: on every UTC date up to
-and including today, the palette shown (the day's entry, or the default
-without one) must stay as the page had it (check_palette.seen_problems). The
+and including today, the palette shown and who chose it (the day's entry, or
+the default without one) must stay as the page had it, and the default palette
+itself may not change (check_palette.seen_problems). The
 same rule runs in CI: on a pull request against main's page, the live one,
 and on a push to main against the page before it. Any schedule still
 reaches the site only through a reviewed pull request.

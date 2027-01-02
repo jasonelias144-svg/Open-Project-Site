@@ -86,6 +86,43 @@ async function read(browser, file, { scheme = "light", at = NOON } = {}) {
   await ctx.close();
   return { ...out, errors };
 }
+// What every element on the page draws with: each drifting colour and --t as the root has them, and
+// no filter but the axis's one .sat filter (at the value the check models) or the grain's. Read at rest
+// and with the slider moved to each given position.
+const SAT_AB = (() => { const m = PAGE.match(/\.sat\{filter:saturate\(calc\(([\d.]+) \+ var\(--t\)\*([\d.]+)\)\)\}/); return m ? [+m[1], +m[2]] : null; })();
+async function invariants(browser, file, { scheme = "light", positions = [100], viewport = { width: 1280, height: 900 } } = {}) {
+  const ctx = await browser.newContext({ colorScheme: scheme, viewport });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(NOON);
+  await page.goto("file://" + file);
+  const bad = [];
+  const look = (names, ab, label) => page.evaluate(({ names, ab, label }) => {
+    const out = [], root = getComputedStyle(document.documentElement);
+    const want = Object.fromEntries(names.concat(["--t"]).map((n) => [n, root.getPropertyValue(n).trim()]));
+    const t = parseFloat(want["--t"]);
+    for (const el of document.querySelectorAll("*")) {
+      const cs = getComputedStyle(el);
+      for (const n of names.concat(["--t"])) if (cs.getPropertyValue(n).trim() !== want[n]) { out.push(`${label}: ${el.tagName}${el.id ? "#" + el.id : ""} has ${n} ${cs.getPropertyValue(n).trim()}, not ${want[n]}`); break; }
+      const f = cs.filter;
+      if (f === "none") continue;
+      if (el.tagName === "rect" && f === 'url("#gr")') continue;
+      const m = /^saturate\(([\d.]+)\)$/.exec(f);
+      const sat = el.classList && el.classList.contains("sat");
+      const expect = el.classList.contains("tl-bar") ? Math.min(1, ab[0] + t * ab[1]) : ab[0] + t * ab[1];
+      if (!sat || !m || Math.abs(parseFloat(m[1]) - expect) > 1e-4) out.push(`${label}: ${el.tagName}${el.id ? "#" + el.id : ""}.${[...el.classList].join(".")} draws under filter ${f} (expected ${sat ? "saturate(" + expect.toFixed(4) + ")" : "none"})`);
+      else if (el.parentElement && el.parentElement.closest(".sat")) out.push(`${label}: ${el.tagName}.${[...el.classList].join(".")} is a .sat inside another .sat, so its filters stack`);
+    }
+    return out;
+  }, { names, ab, label });
+  const names = Object.keys(DEFAULTS);
+  bad.push(...await look(names, SAT_AB, `${scheme} at rest`));
+  for (const v of positions) {
+    await page.evaluate((v) => { const s = document.getElementById("axisSlider"); s.value = String(v); s.dispatchEvent(new Event("input", { bubbles: true })); }, v);
+    bad.push(...await look(names, SAT_AB, `${scheme} at slider ${v}`));
+  }
+  await ctx.close();
+  return bad;
+}
 const isDefault = (r) => Object.entries(DEFAULTS).every(([k, v]) => r.vars[k] === v) && r.rest === null && r.t === "0.500";
 
 let failed = 0, passed = 0;
@@ -116,6 +153,25 @@ function check(name, cond, detail) {
     const all7 = await read(browser, sevenPage);
     check("today's entry sets all seven colours, and each reaches a use", checkPasses(sevenPage)
       && Object.entries(seven).every(([k, v]) => v !== DEFAULTS[k] && all7.vars[k] === v && all7.uses[k] === v), { seven, vars: all7.vars, uses: all7.uses });
+    // Every element draws with the entry's colours, the root's --t and only the filter the check models.
+    check("a browser finds the page's filter and axis parsed: the .sat filter the check reads", SAT_AB !== null, SAT_AB);
+    for (const [scheme, viewport] of [["light", { width: 1280, height: 900 }], ["dark", { width: 1280, height: 900 }], ["light", { width: 390, height: 844 }]]) {
+      const bad = await invariants(browser, sevenPage, { scheme, viewport, positions: [0, 100] });
+      check(`every element draws each colour, --t and its filter as the check models them (${scheme}, ${viewport.width}×${viewport.height}, at rest, 0 and ∞)`, bad.length === 0, bad.slice(0, 8));
+    }
+    // And each of these edits, written to get past a reading of the CSS as text, is caught in the browser.
+    const edits = {
+      "a comment before a redeclaration's colon": PAGE.replace("</style>", ".roles{--cyan/**/:#1b7f8d}</style>"),
+      "a second filter with a comment before its colon": PAGE.replace("</style>", ".sat{filter/**/:saturate(calc(.12 + var(--t)*2.5))}</style>"),
+      "--t set below the root": PAGE.replace("</style>", ".roles{--t:1.3}</style>"),
+      "a .sat inside another .sat": PAGE.replace('<div class="roles sat">', '<div class="sat" style="display:contents"><div class="roles sat">'),
+      "@property with no inheritance": PAGE.replace("</style>", "@property/**/--cyan{syntax:'<color>';inherits:false;initial-value:#1b7f8d}</style>"),
+    };
+    for (const [name, text] of Object.entries(edits)) {
+      const f = write(text.replace(TAG, (_m, a, _b, c) => a + schedule([glion(TODAY, seven)]) + c));
+      const bad = await invariants(browser, f, { positions: [100] });
+      check(`the browser check catches ${name}`, bad.length > 0, bad.slice(0, 2));
+    }
     const dark = await read(browser, pageWith(schedule([glion(TODAY, { "--teal": teal })])), { scheme: "dark" });
     check("today's entry applies in dark mode too", dark.vars["--teal"] === teal, dark);
 

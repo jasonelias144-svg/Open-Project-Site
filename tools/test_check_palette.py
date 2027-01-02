@@ -521,19 +521,56 @@ class Broken(unittest.TestCase):
         other = PAGE.replace(SAT, SAT.replace(".12 + var(--t)*1.55", ".2 + var(--t)*1.2")).replace(TL, TL.replace(".12 + var(--t)*1.55", ".2 + var(--t)*1.2"))
         self.assertAlmostEqual(min(check_palette.saturations(other)), 0.2)
         self.assertAlmostEqual(max(check_palette.saturations(other)), 1.4)
-        # The role bars' rule must be the same filter, capped.
+        # The timeline bar's rule must be the same filter, capped.
         self.assertIsNone(check_palette.saturations(PAGE.replace(SAT, SAT.replace("*1.55", "*1.2"))))
 
     def test_no_other_filter(self):
         # Any other filter, wherever the CSS holds it, would draw the colours differently from the check's model.
         dark = "@media (prefers-color-scheme: dark){ .sat{ filter: saturate(calc(.12 + var(--t) * 1.9)) } }"
-        for page in (PAGE.replace("</style>", dark + "</style>", 1),
-                     PAGE.replace(SAT, "/* .sat{filter:saturate(calc(.12 + var(--t)*1.2))} */" + SAT),
-                     PAGE.replace("</style>", ".vcard{f\\69lter:saturate(2)}</style>", 1),
-                     PAGE.replace("</style>", ".vcard{-webkit-filter:saturate(2)}</style>", 1),
-                     PAGE.replace('<article class="vcard" style="--vc:var(--cyan)">', '<article class="vcard" style="--vc:var(--cyan);filter:saturate(2)">', 1)):
+        extra = (dark, ".vcard{f\\69lter:saturate(2)}", ".vcard{-webkit-filter:saturate(2)}", ".vcard{backdrop-filter:saturate(2)}",
+                 ".vcard{FILTER:saturate(2)}", ".vcard{filter :saturate(2)}", ".vcard{fil\\ter:saturate(2)}",
+                 ".vcard{\\000066ilter:saturate(2)}", ".vcard{fi\\6Cter:saturate(2)}", ".vcard{fi\\6cter:saturate(2)}",
+                 ".sat{filter/**/:saturate(calc(.12 + var(--t)*2.5))}", ".vcard{filter /* night */ :saturate(2)}")
+        pages = [PAGE.replace("</style>", x + "</style>", 1) for x in extra]
+        pages += [PAGE.replace('<article class="vcard" style="--vc:var(--cyan)">', '<article class="vcard" style="--vc:var(--cyan);filter:saturate(2)">', 1),
+                  PAGE.replace("</head>", "<style>.vcard{filter:saturate(2)}</style></head>", 1)]
+        for page in pages:
             self.assertIsNone(check_palette.saturations(page))
             self.fails(page, r"can't be read as a browser applies them")
+        # The timeline bar's capped rule must carry the same A as well as the same B.
+        self.assertIsNone(check_palette.saturations(PAGE.replace(TL, TL.replace(".12 +", ".2 +"))))
+        # A commented-out rule is no rule, in the check as in a browser; a comment inside a string is not a comment.
+        self.assertEqual(check_palette.saturations(PAGE.replace(SAT, "/* .sat{filter:saturate(calc(.12 + var(--t)*1.2))} */" + SAT)), check_palette.saturations(PAGE))
+        self.assertIsNone(check_palette.saturations(PAGE.replace("</style>", '.vcard::after{content:"/*"} .vcard{filter:saturate(2)} .x::after{content:"*/"}</style>', 1)))
+
+    def test_css_read_as_a_browser_reads_it(self):
+        # A comment ends a token, as a space does; an escaped "/" opens no comment.
+        self.assertEqual(check_palette.css_strip_comments('a/* x */b "/* kept */" \\/* c */ d'), 'a b "/* kept */" \\/* c */ d')
+        self.assertEqual(check_palette.css_read("f\\69lter \\000066 fi\\6Cter fil\\ter"), "filter ffilter filter")  # a six-digit escape takes the one space after it
+        self.assertEqual(check_palette.css_strip_comments("a /* never closed"), "a  ")
+        self.assertEqual(check_palette.css_read("fil/**/ter:x"), "fil ter:x")
+        # A string ends at its closing quote, not at an escaped one, and at a newline if it is never closed;
+        # what follows it is CSS again, comments and all.
+        self.assertEqual(check_palette.css_strip_comments('a "b\\"/* in */" c'), 'a "b\\"/* in */" c')
+        self.assertEqual(check_palette.css_strip_comments('a "never closed\n/* out */b'), 'a "never closed\n b')
+        # Comments go before escapes are read, so an escaped "/" followed by "*" opens none.
+        self.assertEqual(check_palette.css_read("\\2f* x */y"), "/* x */y")
+
+    def test_no_style_inside_svg_or_math(self):
+        # There a browser reads character references, as in markup; the check reads the text as CSS.
+        for wrap in ("svg", "math"):
+            self.fails(PAGE.replace("</body>", f"<{wrap}><style>.voice-list.sat{{f&#105;lter:saturate(3)}}</style></{wrap}></body>"),
+                       r"a <style> inside <svg> or <math>")
+
+    def test_no_other_filter_attribute(self):
+        # Only the grain's rect may carry a filter presentation attribute.
+        self.assertEqual([p for p in self.found(PAGE) if "filter attribute" in p], [])
+        self.fails(PAGE.replace('<svg viewBox="0 0 300 100" aria-hidden="true"', '<svg viewBox="0 0 300 100" aria-hidden="true" filter="url(#s3)"', 1)
+                   if '<svg viewBox="0 0 300 100" aria-hidden="true"' in PAGE else PAGE.replace("</body>", '<svg><rect filter="url(#s3)"/></svg></body>'),
+                   r"sets a filter attribute on <(svg|rect)>")
+        self.fails(PAGE.replace('filter="url(#gr)"', 'filter="url(#s3)"', 1), r"sets a filter attribute on <rect> \(url\(#s3\)\)")
+        self.fails(PAGE.replace("</body>", '<svg><circle r="9" filter="url(#gr)"/></svg></body>'), r"sets a filter attribute on <circle> \(url\(#gr\)\)")
+        self.assertEqual([p for p in self.found(PAGE.replace('filter="url(#gr)"', 'filter=" url(#gr) "', 1)) if "filter attribute" in p], [])
 
     def test_every_slider_position_is_judged(self):
         # One saturate() for each of the slider's 101 positions, and unfiltered.
@@ -547,7 +584,12 @@ class Broken(unittest.TestCase):
         self.assertAlmostEqual(min(check_palette.saturations(higher)), 0.12 + 1.55 * 0.1)
         self.assertEqual(len(check_palette.saturations(higher)), 92)
         for broken in (slider.replace('step="1"', 'step="any"'), slider.replace('step="1"', 'step="0"'),
-                       slider.replace('min="0"', 'min="0.5"'), slider.replace(' max="100"', "")):
+                       slider.replace('min="0"', 'min="0.5"'), slider.replace(' max="100"', ""),
+                       # Spellings Python's int() reads but a browser doesn't: it falls back to its own max and step.
+                       slider.replace('max="100"', 'max="8_0"'), slider.replace('max="100"', 'max=" 80"'), slider.replace('max="100"', 'max="+80"'),
+                       slider.replace('max="100"', 'max="\u0668\u0660"'), slider.replace('step="1"', 'step="10 "'),
+                       slider.replace('max="100"', 'max="-1"'), slider.replace('type="range"', 'type="number"'),
+                       slider.replace("<input", "<select", 1)):
             self.fails(PAGE.replace(slider, broken), r"can't be read as a browser applies them")
         self.fails(PAGE.replace('id="axisSlider"', 'id="axisSlider2"'), r"can't be read as a browser applies them")
         self.fails(PAGE.replace(slider, slider + slider.replace("axisSlider", "axisSlider", 1)), r"can't be read as a browser applies them")
@@ -561,6 +603,9 @@ class Broken(unittest.TestCase):
                      PAGE.replace(slider, '<!-- was: <input type="range" id="axisSlider" min="40" max="60" step="1"> -->' + slider)):
             self.assertEqual(check_palette.saturations(page), check_palette.saturations(PAGE))
             self.fails(with_entries([glion("2027-03-01", cyan="#147f91")], page), r"--cyan #147f91 reads as blue")
+        # A browser reads the type in any case.
+        upper = PAGE.replace(slider, slider.replace('type="range"', 'type="RANGE"'))
+        self.assertEqual(check_palette.saturations(upper), check_palette.saturations(PAGE))
 
     def test_colours_between_the_old_samples(self):
         # Round 3's cases: each reads as red or blue at a slider position the check once skipped.
@@ -670,12 +715,35 @@ class Broken(unittest.TestCase):
         self.fails(PAGE[:m.end()] + "--teal:#3fb89c;" + PAGE[m.end():], r"--teal is declared 2 times")
 
     def test_a_declaration_the_reader_cant_override(self):
-        self.fails(PAGE.replace("--cyan:#1b7f8c", "--cyan:#1b7f8c !important", 1), r"--cyan is declared !important")
-        self.fails(PAGE.replace("</style>", "@property --cyan{syntax:'<color>';inherits:false;initial-value:#1b7f8d}</style>", 1),
-                   r"--cyan is registered with @property")
-        self.fails(PAGE.replace("</style>", "body{--\\63 yan:#1b7f8d}</style>", 1), r"--cyan is declared with a CSS escape in its name")
+        for imp in (" !important", " !IMPORTANT", " ! important", " !\\69mportant", " /*c*/ !important", " !/**/important"):
+            self.fails(PAGE.replace("--cyan:#1b7f8c", "--cyan:#1b7f8c" + imp, 1), r"--cyan is declared !important")
+        prop = "{syntax:'<color>';inherits:false;initial-value:#1b7f8d}"
+        for at in ("@property --cyan", "@PROPERTY --cyan", "@property\n--cyan", "@property --\\63 yan", "@property/**/--cyan"):
+            self.fails(PAGE.replace("</style>", at + prop + "</style>", 1), r"--cyan is registered with @property")
+        self.fails(PAGE.replace("</head>", "<style>@property --cyan" + prop + "</style></head>", 1), r"--cyan is registered with @property")
+        # A second declaration, however it is written, in a later stylesheet or in a style attribute.
+        for decl in ("body{--\\63 yan:#1b7f8d}", "body{--cyan/**/:#1b7f8d}", ".roles{--cyan /* x */ :#1b7f8d}", "body{--CYAN:#1b7f8d}"):
+            page = PAGE.replace("</style>", decl + "</style>", 1)
+            if "CYAN" in decl:
+                self.assertFalse(any("--cyan is declared 2 times" in p for p in self.found(page)))  # a different name: custom properties are case-sensitive
+            else:
+                self.fails(page, r"--cyan is declared 2 times in the page's CSS")
+        self.fails(PAGE.replace('<div class="roles sat">', '<div class="roles sat" style="--cyan:#1b7f8d">', 1), r"--cyan is declared 2 times in the page's CSS")
+        # Only the first :root block sets where the axis rests.
+        for decl in (".roles{--t:1.3}", ".roles{--t/**/:1.3}", "html{--temp:.5}"):
+            self.fails(PAGE.replace("</style>", decl + "</style>", 1), r"--(t|temp) is declared 2 times in the page's CSS")
+        self.fails(PAGE.replace("--t:.5;", "--t:.5 !important;", 1), r"--t is declared !important")
+        # Declared once, but not in the first :root block: its uses would not see the reader's value.
+        self.fails(PAGE.replace("--cyan:#1b7f8c;", "", 1).replace("</style>", "body{--cyan:#1b7f8c}</style>", 1),
+                   r"the space's default for --cyan \(#1b7f8c\) isn't the page's :root value \(None\)")
+        self.fails(PAGE.replace("--t:.5;", "", 1).replace("</style>", "body{--t:.5;}</style>", 1), r"its :root --t, None")
+        self.fails(PAGE.replace("--temp:.125;", "", 1), r"--temp is declared 0 times in the page's CSS")
 
     def test_the_axis_default_is_the_pages(self):
+        self.fails(PAGE.replace("--t:.5;", "--t:.505;", 1), r"its :root --t, 50\.5")
+        self.fails(PAGE.replace("</script>", 'x=getAttribute("data-axis-rest")||50);</script>', 1) if False else
+                   PAGE.replace('getAttribute("data-axis-rest")||50)', 'getAttribute("data-axis-rest")||50); var y=el.getAttribute("data-axis-rest")||56)', 1),
+                   r"the axis script's fallback, None")
         space = copy.deepcopy(SPACE); space["axis_rest"]["default"] = 56
         self.fails(PAGE, r"the space's axis_rest default \(56\) isn't where the page rests without an entry", space)
         self.fails(PAGE.replace("--t:.5;", "--t:.56;", 1), r"axis_rest default \(50\) isn't where the page rests without an entry \(its :root --t, 56")
@@ -776,6 +844,14 @@ class Broken(unittest.TestCase):
         self.fails(PAGE.replace("band=[44,56]", "band=[44,57]"), r"doesn't limit the axis rest")
         self.fails(PAGE.replace("band=[44,56]", "band=[43,56]"), r"doesn't limit the axis rest")
 
+    def test_an_end_tag_a_browser_reads_on_past(self):
+        # A browser ends a script only at "</script" followed by tab, LF, FF, CR, space, "/" or ">".
+        for after in ("\u00a0", "\x0b", "x"):
+            self.fails(with_text('{"space": "palette/space.json", "entries": []}</script' + after + '"'), r"a browser doesn't end it at")
+
+    def test_no_comment_opener_in_a_script_before_the_reader(self):
+        self.fails(PAGE.replace("<head>", "<head><script>/*<!--<script>*/</script>", 1), r'a script before the palette reader ends holds "<!--"')
+
     def test_the_schedules_end_tag_as_a_browser_reads_it(self):
         # ASCII letters in any case end it, as in the parser and a browser; other letters don't.
         page = with_entries([glion("2027-03-01", teal=turned("--teal", 1.5, 2.6))])
@@ -827,6 +903,24 @@ class Base(unittest.TestCase):
         resting = (PAGE[:s[0]] + PAGE[s[3]:]).replace("--t:.5;", "--t:.56;", 1)
         found = check_palette.base_problems(with_entries([]), resting, self.TODAY, SPACE)
         self.assertTrue(any("today's palette would be changed by a change to the default palette" in f for f in found), found)
+
+    def test_a_change_to_the_default_with_todays_entry_glions(self):
+        # Both pages carry the same Glion entry for today, yet every past day without an entry showed the old default.
+        today = glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))
+        base = with_entries([today])
+        for old, new in (("--amber:#9c4f16", "--amber:#9a510d"), ("--cyan:#1b7f8c", "--cyan:#1b808c")):
+            page = with_entries([today], PAGE.replace(old, new, 1))
+            found = check_palette.base_problems(page, base, self.TODAY, SPACE)
+            self.assertTrue(any("the default palette would change" in f for f in found), found)
+        # The default is its axis rest too: moving it alone is refused, even with today's entry on both pages.
+        found = check_palette.base_problems(with_entries([today], PAGE.replace("--t:.5;", "--t:.52;", 1)), base, self.TODAY, SPACE)
+        self.assertTrue(any("the default palette would change" in f for f in found), found)
+
+    def test_who_chose_a_palette_is_part_of_the_record(self):
+        base = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6))])
+        relabelled = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6)) | {"chosen_by": "default"}])
+        self.assertTrue(any("today's entry would be changed" in f for f in check_palette.seen_problems(
+            check_palette.schedule_entries(base), check_palette.schedule_entries(relabelled), self.TODAY, SPACE)))
 
     def test_only_the_axis_rest_changes(self):
         base = with_entries([glion("2027-03-05", teal=turned("--teal", 1.5, 2.6)) | {"axis_rest": 52}])
